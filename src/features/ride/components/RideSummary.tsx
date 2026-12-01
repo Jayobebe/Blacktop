@@ -12,6 +12,7 @@ import { useExperience, badgeVisible } from '@/features/experience';
 import { BTLogo } from '@/components/BTLogo';
 import { GForceGraph } from '@/components/GForceGraph';
 import { GForceSample } from '@/types/blacktop';
+import type { RideSession } from '@/types/blacktop';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { tr } from '@/lib/i18n';
@@ -51,6 +52,8 @@ interface RideSummaryProps {
   variant?: 'overlay' | 'embedded';
   /** Track Day session: prints on pink stock. */
   trackDay?: boolean;
+  /** Ridden as someone's passenger: printed on yellow stock, with whose and in what. */
+  passenger?: RideSession['passenger'] | null;
   /** A convoy ride: printed on blue stock. */
   convoy?: boolean;
   /** A leg of a trip (ride/lib/trips): printed on mint stock, with the trip and the leg. */
@@ -81,20 +84,22 @@ function formatLapTime(ms: number | null | undefined): string {
   return `${m}:${sec}`;
 }
 
-export function RideSummary({ members, currentUserId, rideStats, bikeName, bikePhoto, gForceSamples, earnedBadges, printedAt, orderId: orderIdProp, onBadgesEarned, onClose, variant = 'overlay', trackDay = false, track = null, hideActions = false, convoy = false, leg = null, fills }: RideSummaryProps) {
-  // The paper: Track Day pink, a trip's legs mint, a convoy blue (in that order when more than one applies).
-  const stock = trackDay ? 'track' : leg ? 'trip' : convoy ? 'convoy' : null;
+export function RideSummary({ members, currentUserId, rideStats, bikeName, bikePhoto, gForceSamples, earnedBadges, printedAt, orderId: orderIdProp, onBadgesEarned, onClose, variant = 'overlay', trackDay = false, track = null, hideActions = false, convoy = false, leg = null, fills, passenger = null }: RideSummaryProps) {
+  // The paper: a passenger's yellow whatever else it was, then Track Day pink, a trip's legs mint, a convoy blue (in that order when more than one applies).
+  const stock = passenger ? 'passenger' : trackDay ? 'track' : leg ? 'trip' : convoy ? 'convoy' : null;
   const { settings } = useSettings();
   const { terms, canLean } = useExperience();
   // Each receipt section follows the rider's setup answers.
-  const showVehicle = settings.garageEnabled;
+  const showVehicle = settings.garageEnabled && !passenger;
+  // A passenger's receipt has the picture of what they rode in, the rider's own (no Garage of theirs needed).
+  const showRodeIn = !!passenger && !!bikePhoto;
   const showSpeed = settings.speedFocusEnabled;
   // Public Road Privacy: peaks read "--" (a Track Day receipt always shows its numbers).
   const privacy = usePeaksHidden();
-  const peaksHidden = privacy && !trackDay;
-  const showLean = canLean && settings.leanAngleEnabled;
-  const showG = settings.gForceEnabled;
-  const showBadges = settings.collectiblesEnabled;
+  const peaksHidden = (privacy && !trackDay) || (!!passenger && !passenger.peaks);
+  const showLean = canLean && settings.leanAngleEnabled && !passenger;
+  const showG = settings.gForceEnabled && !passenger;
+  const showBadges = settings.collectiblesEnabled && !passenger;
 
   const shouldCalculateBadges = members.length >= 2;
   const badgesMap = useMemo(
@@ -213,7 +218,9 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
           <div className="text-center mb-1">
             <div className="text-3xl font-bold tracking-[0.15em]">{tr("BLACKTOP STORE")}</div>
             <div className="text-sm tracking-[0.3em] opacity-70 mt-1">
-              {trackDay
+              {passenger
+              ? tr("— PASSENGER RECEIPT —")
+              : trackDay
                 ? tr("— TRACK DAY RECEIPT —")
                 : leg
                   ? tr("— TRIP LEG RECEIPT —")
@@ -227,6 +234,14 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
           {showVehicle && (
             <div className="mt-4" data-bike-slot>
               <ReceiptRow label={tr("Vehicle")} value={bikeName || '—'} />
+            </div>
+          )}
+
+          {/* Ridden as a passenger: in what, and with whom */}
+          {passenger && (
+            <div className="mt-4 space-y-1">
+              {passenger.vehicle && <ReceiptRow label={tr("Rode in")} value={passenger.vehicle} />}
+              <ReceiptRow label={tr("With")} value={passenger.rider || tr("Rider")} />
             </div>
           )}
 
@@ -312,7 +327,7 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
             </div>
           )}
 
-          {(showVehicle || (showG && (rideStats?.gEnvelope || (gForceSamples && gForceSamples.length > 1)))) && (<>
+          {(showVehicle || showRodeIn || (showG && (rideStats?.gEnvelope || (gForceSamples && gForceSamples.length > 1)))) && (<>
           {/* Divider */}
           <div className="my-4 border-t-2 border-dashed border-[--ink] opacity-60" />
 
@@ -336,13 +351,13 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
               )}
             </div>
             <div className="relative z-10 min-w-0">
-            {showVehicle && (
+            {(showVehicle || showRodeIn) && (
             <div className="w-full">
               {bikePhoto ? (
                 <div className="flex items-center justify-center py-2">
                   <img
                     src={bikePhoto}
-                    alt={bikeName || tr("Vehicle")}
+                    alt={passenger?.vehicle || bikeName || tr("Vehicle")}
                     crossOrigin="anonymous"
                     className="max-h-28 max-w-full w-auto object-contain"
                     style={{ filter: 'grayscale(100%) contrast(1.15)' }}

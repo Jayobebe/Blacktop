@@ -9,12 +9,15 @@ import { useProfile } from '@/features/profile';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useRescue, RescueAlert, CrashCheckPrompt, HoldRescueButton } from '@/features/rescue';
 import { useConvoyMergeSync, useProximityState } from '@/features/proximity';
-import { useRideRole, setPillionRiding, clearRideRole, useReactionsListener, sendReaction, REACTIONS, WAVE } from '@/features/pillion';
+import { useRideRole, setPillionRiding, clearRideRole, useReactionsListener, sendReaction, REACTIONS, WAVE, rideWith, usePassengerRide, usePassengerCopy, savePassengerRide } from '@/features/pillion';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useBackgroundAudio } from '@/hooks/useBackgroundAudio';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { PageTips } from '@/features/guide';
+import { flyReceipt } from '@/features/ride';
+import { autoNameRide } from '@/features/ride/lib/rideNames';
+import { milesText } from '@/lib/units';
 
 // The map loads on demand: this screen opens eagerly, and MapLibre must stay out of its first load.
 const PassengerMap = lazy(() => import('@/features/pillion/components/PassengerMap'));
@@ -41,6 +44,9 @@ export default function PillionRide() {
     name,
   );
   useReactionsListener(convoy.id, userId);
+  // This passenger's copy of their rider's ride (pillion/lib/passengerRide).
+  const copy = usePassengerRide();
+  usePassengerCopy(convoy.id, { id: userId, name });
   // Follow the convoy through a merge/unmerge like any other member.
   useConvoyMergeSync({
     convoy,
@@ -67,6 +73,29 @@ export default function PillionRide() {
     if (role.role === 'pillion' && !role.riding) setPillionRiding(true);
   }, [role.role, role.riding]);
 
+  // The ride goes in this passenger's History, and its receipt prints over Home.
+  const finishRide = () => {
+    const ride = savePassengerRide();
+    if (!ride) return;
+    void autoNameRide(ride.id, null);
+    flyReceipt({
+      rideId: ride.id,
+      members: [],
+      rideStats: { duration: ride.duration, distance: ride.distance, maxSpeed: ride.maxSpeed, averageSpeed: ride.averageSpeed },
+      bikeName: ride.passenger?.vehicle ?? null,
+      bikePhoto: ride.passenger?.photo ?? null,
+      passenger: ride.passenger,
+    });
+  };
+  // Only one other rider: that's who they're with. A scanned rider's name comes from the member list.
+  const riders = convoy.members.filter((m) => m.userId !== userId);
+  const withMember = riders.find((m) => m.userId === copy.rider?.userId);
+  useEffect(() => {
+    if (copy.rider && withMember && copy.rider.name !== withMember.name) rideWith({ ...copy.rider, name: withMember.name });
+    else if (!copy.rider && riders.length === 1) rideWith({ userId: riders[0].userId, name: riders[0].name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copy.rider?.userId, withMember?.name, riders.length]);
+
   // Ride over: the leader ended it (convoy goes inactive). Ignore the brief
   // gap while moving between convoys in a merge.
   const endedRef = useRef(false);
@@ -76,6 +105,7 @@ export default function PillionRide() {
       if (endedRef.current || getConvoySnapshot().isActive) return;
       endedRef.current = true;
       disconnect();
+      finishRide();
       clearRideRole();
       toast.info(tr("Ride over"), { description: tr("Thanks for riding pillion.") });
       navigate('/', { replace: true });
@@ -122,6 +152,7 @@ export default function PillionRide() {
     }
     endedRef.current = true;
     disconnect();
+    finishRide();
     await leaveConvoy();
     clearRideRole();
     navigate('/', { replace: true });
@@ -157,6 +188,12 @@ export default function PillionRide() {
         page="pillion-more"
         when={!confirmRescue && !showMap && rescueRequests.length === 0}
         tips={[{ target: '[data-tip="pillion-map"]', text: tr("A map that follows the bike, with the other riders on it. Pan it to look around; it comes back by itself.") }]}
+      />
+
+      <PageTips
+        page="pillion-with"
+        when={!confirmRescue && !showMap && rescueRequests.length === 0}
+        tips={[{ target: '[data-tip="pillion-with"]', text: tr("This ride goes in your History too, on yellow paper with the vehicle you rode in. It never counts as your own riding.") }]}
       />
 
       <PageHeader
@@ -209,6 +246,34 @@ export default function PillionRide() {
           </div>
         )}
       </div>
+
+      {/* Whose ride goes in this passenger's History */}
+      {riders.length > 0 && (
+        <div data-tip="pillion-with" className="mb-4 rounded-2xl border border-[hsl(48_90%_55%)]/30 bg-card p-3 space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {copy.startedAt
+              ? tr("Riding with {0}: {1} so far. It goes in your History at the end.", [copy.rider?.name || tr("Rider"), milesText(copy.distance)])
+              : copy.rider
+                ? tr("Riding with {0}. Waiting for their phone to share the ride.", [copy.rider.name || tr("Rider")])
+                : tr("Who are you riding with? Their ride goes in your History, as a passenger.")}
+          </p>
+          {riders.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tr("Riding with")}>
+              {riders.map((m) => (
+                <button
+                  key={m.userId}
+                  role="radio"
+                  aria-checked={copy.rider?.userId === m.userId}
+                  onClick={() => rideWith({ userId: m.userId, name: m.name })}
+                  className={cn('min-h-11 px-3 rounded-xl border text-sm', copy.rider?.userId === m.userId ? 'border-[hsl(48_90%_55%)] bg-[hsl(48_90%_55%)]/15' : 'border-border text-muted-foreground')}
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Wave + reactions */}
       <div className="space-y-3">

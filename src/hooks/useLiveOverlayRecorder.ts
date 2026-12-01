@@ -1,8 +1,14 @@
 import { useRef, useCallback, useEffect } from 'react';
 import { drawMiniMap } from '@/lib/overlayMiniMap';
 import { drawOverlayFrame, MINI_MAP_SIZE, OVERLAY_SIZE, TRANSPARENT_OVERLAY_TYPE, type OverlayBackground, type OverlayShape, type OverlayStats } from '@/lib/overlayFrame';
+import { addOverlayPiece, type OverlayRecording } from '@/lib/overlayStore';
 import { speedUnitText } from '@/lib/units';
 import { tr } from '@/lib/i18n';
+
+/** A part's length: at the end of one a new video starts, so a long drive's can be downloaded (and edited) a piece at a time. */
+const PART_MS = 15 * 60_000;
+/** How much is held before it's put away. */
+const PIECE_MS = 5_000;
 
 interface LiveOverlayRecorderOptions {
   speedUnit: 'mph' | 'kph';
@@ -37,7 +43,10 @@ export function useLiveOverlayRecorder(options: LiveOverlayRecorderOptions) {
   const getVoiceStreamsRef = useRef(getVoiceStreams);
   getVoiceStreamsRef.current = getVoiceStreams;
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  /** The recording going on: where its pieces go, the part being made, and what's still being put away. */
+  const sessionRef = useRef<{ id: string; part: number; seq: number; parts: number[]; writing: Promise<void>; lost: boolean } | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const partTimerRef = useRef<number | null>(null);
   const isRecordingRef = useRef(false);
   const animationFrameRef = useRef<number | null>(null);
   const latestStatsRef = useRef<OverlayStats>({
@@ -142,8 +151,6 @@ export function useLiveOverlayRecorder(options: LiveOverlayRecorderOptions) {
     canvas.height = height;
     canvasRef.current = canvas;
 
-    // Clear the chunks
-    chunksRef.current = [];
     routeRef.current = [];
 
     // Get stream from canvas
@@ -194,22 +201,39 @@ export function useLiveOverlayRecorder(options: LiveOverlayRecorderOptions) {
       mimeType = 'video/webm';
     }
 
-    const recorder = new MediaRecorder(stream, {
-      mimeType,
-      videoBitsPerSecond: 8000000,
-    });
-
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) {
-        chunksRef.current.push(e.data);
-      }
-    };
-
-    recorderRef.current = recorder;
+    streamRef.current = stream;
+    sessionRef.current = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, part: 0, seq: 0, parts: [], writing: Promise.resolve(), lost: false };
     isRecordingRef.current = true;
 
-    // Start recording with timeslice for regular data collection
-    recorder.start(1000); // Collect data every second
+    const startPart = () => {
+      const session = sessionRef.current;
+      if (!session || !streamRef.current) return;
+      const part = session.part++;
+      session.parts.push(part);
+      let seq = 0;
+      // 5 Mbps: the frame is mostly one colour, and an hour of it has to fit on the phone.
+      const recorder = new MediaRecorder(streamRef.current, { mimeType, videoBitsPerSecond: 5_000_000 });
+      recorder.ondataavailable = (e) => {
+        if (e.data.size === 0) return;
+        const n = seq++;
+        session.writing = session.writing
+          .then(() => (session.lost ? undefined : addOverlayPiece(session.id, part, n, e.data)))
+          .catch((err) => {
+            // No room: what's put away so far is kept, the rest of the ride isn't filmed.
+            session.lost = true;
+            console.warn('[OverlayRecorder] Could not put a piece away', err);
+          });
+      };
+      recorderRef.current = recorder;
+      recorder.start(PIECE_MS);
+    };
+    startPart();
+    partTimerRef.current = window.setInterval(() => {
+      const done = recorderRef.current;
+      if (!isRecordingRef.current || sessionRef.current?.lost) return;
+      startPart(); // the new one is going before the old one stops: nothing is missed between them
+      if (done && done.state !== 'inactive') done.stop();
+    }, PART_MS);
 
     // Start animation loop
     animate();
@@ -252,15 +276,20 @@ export function useLiveOverlayRecorder(options: LiveOverlayRecorderOptions) {
   }, []);
 
 
-  // Stop recording and return the blob
-  const stopRecording = useCallback((): Promise<Blob | null> => {
+  // Stop recording: what was recorded, for finishOverlay to give to the ride (null when nothing was).
+  const stopRecording = useCallback((): Promise<OverlayRecording | null> => {
     return new Promise((resolve) => {
-      if (!recorderRef.current || !isRecordingRef.current) {
+      const session = sessionRef.current;
+      if (!recorderRef.current || !isRecordingRef.current || !session) {
         resolve(null);
         return;
       }
 
       isRecordingRef.current = false;
+      if (partTimerRef.current) {
+        clearInterval(partTimerRef.current);
+        partTimerRef.current = null;
+      }
       glMiniMapRef.current?.destroy();
       glMiniMapRef.current = null;
 
@@ -283,16 +312,19 @@ export function useLiveOverlayRecorder(options: LiveOverlayRecorderOptions) {
         audioCtxRef.current = null;
       }
 
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: recordingBackgroundRef.current === 'transparent' ? TRANSPARENT_OVERLAY_TYPE : 'video/webm' });
-        chunksRef.current = [];
+      const done = () => {
         recorderRef.current = null;
         canvasRef.current = null;
-        console.log('[OverlayRecorder] Stopped recording, size:', blob.size);
-        resolve(blob);
+        streamRef.current = null;
+        sessionRef.current = null;
+        // Once the last piece is put away.
+        void session.writing.then(() =>
+          resolve({ session: session.id, parts: session.parts, mimeType: recordingBackgroundRef.current === 'transparent' ? TRANSPARENT_OVERLAY_TYPE : 'video/webm' }),
+        );
       };
-
-      recorder.stop();
+      recorder.onstop = done;
+      if (recorder.state === 'inactive') done();
+      else recorder.stop();
     });
   }, []);
 
@@ -309,6 +341,10 @@ export function useLiveOverlayRecorder(options: LiveOverlayRecorderOptions) {
         if (recorderRef.current && recorderRef.current.state !== 'inactive') {
           recorderRef.current.stop();
         }
+      }
+      if (partTimerRef.current) {
+        clearInterval(partTimerRef.current);
+        partTimerRef.current = null;
       }
       if (voicePollRef.current) {
         clearInterval(voicePollRef.current);

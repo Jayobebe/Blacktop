@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import type { Html5Qrcode } from 'html5-qrcode';
 import { loadQrScanner } from '@/lib/qrScanner';
 import { PageHeader } from '@/components/PageHeader';
-import { setRideRole, type RideRole } from '@/features/pillion';
+import { readConvoyQr, rideWith, setRideRole, type RideRole } from '@/features/pillion';
 import { tr } from '@/lib/i18n';
 import { PageTips } from '@/features/guide';
 
@@ -25,6 +25,7 @@ export default function JoinConvoy() {
   const [isJoining, setIsJoining] = useState(false);
   const role: RideRole = params.get('role') === 'pillion' ? 'pillion' : 'operator';
   const [showScanner, setShowScanner] = useState(false);
+  const scannedRef = useRef<ReturnType<typeof readConvoyQr>>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerId = 'qr-scanner';
 
@@ -47,6 +48,9 @@ export default function JoinConvoy() {
       const success = await joinConvoy(joinCode);
       if (success) {
         setRideRole(role);
+        // A passenger rides with whoever's phone they scanned; a typed code says nobody yet (asked on their screen).
+        const scanned = scannedRef.current;
+        rideWith(role === 'pillion' && scanned?.rider && scanned.code === joinCode ? { userId: scanned.rider.userId, name: '', word: scanned.rider.word } : null);
         toast.success(tr("Joined convoy successfully"));
         navigate('/lobby');
       }
@@ -74,9 +78,11 @@ export default function JoinConvoy() {
         },
         (decodedText) => {
           // Extract convoy code (expecting 6 alphanumeric chars)
-          const scannedCode = decodedText.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-          if (scannedCode.length === 6) {
+          const read = readConvoyQr(decodedText);
+          const scannedCode = read?.code ?? '';
+          if (read) {
             stopScanner();
+            scannedRef.current = read;
             setCode(scannedCode);
             toast.success(tr("Code scanned!"));
             // Auto-join after successful scan
@@ -131,7 +137,7 @@ export default function JoinConvoy() {
             target: '[data-tip="join-role"]',
             text:
               role === 'pillion'
-                ? tr("You're joining as a passenger: voice, waves and rescue, without tracking a ride of your own.")
+                ? tr("You're joining as a passenger: voice, waves and rescue. Scan your rider's own QR and the ride goes in your History too, on their phone's tracking.")
                 : tr("You're joining as the operator. Going as a passenger instead? Go back and switch the Join Convoy tile to Passenger."),
           },
         ]}
@@ -179,7 +185,7 @@ export default function JoinConvoy() {
           <p data-tip="join-role" className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground text-center">
             {role === 'pillion' ? <UserRound className="w-3.5 h-3.5 text-accent shrink-0" /> : <Bike className="w-3.5 h-3.5 text-accent shrink-0" />}
             {role === 'pillion'
-              ? tr("On the back: voice, waves and rescue alerts. No map or stats.")
+              ? tr("Passenger: voice, waves, rescue and a map. Your rider's phone does the tracking.")
               : tr("Riding: map, stats and the full ride screen.")}
           </p>
 

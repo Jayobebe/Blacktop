@@ -32,6 +32,8 @@ import {
   MaintenanceList,
 } from '@/features/garage';
 import { BikePhotos, type Bike } from '@/features/garage';
+import { OfficialChecks, useCheckCountries } from '@/features/garage/components/OfficialChecks';
+import { forgetCheck } from '@/features/garage/lib/officialChecks';
 import { buildNickLines } from '@/features/garage/lib/nickLines';
 import { toast } from 'sonner';
 import { useSettings } from '@/features/settings';
@@ -107,6 +109,9 @@ export default function Garage() {
   }, [activeBike, stats.odometerKm]);
 
   const exp = useExperience();
+  // Official checks: only once the server has the registers, and for something with plates.
+  const countries = useCheckCountries(exp.motorised && !!activeBike);
+  const showChecks = exp.motorised && countries.length > 0;
   const { settings } = useSettings();
   const nickCtx = {
     vehicle: exp.primary.id,
@@ -182,6 +187,12 @@ export default function Garage() {
           { target: '[data-tip="garage-tabs"]', text: tr("Two tabs: this vehicle's stats, and its maintenance, which warns you when a service is due.") },
           { target: '[data-tip="garage-logbook"]', text: tr("The logbook holds every ride and service for this vehicle. Selling it? The hand-over at the back passes the history to the new owner.") },
         ]}
+      />
+      <PageTips
+        page="garage-checks"
+        scroll
+        when={showChecks && !addOpen}
+        tips={[{ target: '[data-tip="garage-tabs"]', text: tr("Checks looks your vehicle up in the official register: tax, inspections and recalls, with a tap to put the dates on your calendar.") }]}
       />
       <LogbookReceiver
         trigger={(open) => {
@@ -334,12 +345,13 @@ export default function Garage() {
       ) : (
         <div className="mt-4 flex-1 min-h-0">
           <Tabs value={tab} onValueChange={setTab} className="w-full">
-            <TabsList data-tip="garage-tabs" className="grid grid-cols-2 w-full">
+            <TabsList data-tip="garage-tabs" className={cn('grid w-full', showChecks ? 'grid-cols-3' : 'grid-cols-2')}>
               <TabsTrigger value="stats">{tr("Stats")}</TabsTrigger>
               {/* Glows while a service is overdue or due soon and the tab isn't open: the way to it from Home's glow. */}
               <TabsTrigger value="maint" className={cn(tab !== 'maint' && dueItems(activeBike.maintenance, stats.odometerKm).length > 0 && 'news-glow')}>
                 {tr("Maintenance")}
               </TabsTrigger>
+              {showChecks && <TabsTrigger value="checks">{tr("Checks")}</TabsTrigger>}
             </TabsList>
             <TabsContent value="stats" className="mt-3">
               <StatsPanel stats={stats} baseOdometerKm={activeBike.baseOdometerKm} />
@@ -347,6 +359,11 @@ export default function Garage() {
             <TabsContent value="maint" className="mt-3">
               <MaintenanceList bike={activeBike} odometerKm={stats.odometerKm} />
             </TabsContent>
+            {showChecks && (
+              <TabsContent value="checks" className="mt-3">
+                <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />
+              </TabsContent>
+            )}
           </Tabs>
 
           <div className="mt-4 pt-3 border-t border-border/30 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -397,6 +414,7 @@ export default function Garage() {
                   <AlertDialogCancel>{tr("Cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() => {
+                      forgetCheck(activeBike.id);
                       deleteBike(activeBike.id);
                       toast.success(tr("Vehicle removed"));
                     }}

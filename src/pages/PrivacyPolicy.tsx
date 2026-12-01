@@ -227,6 +227,27 @@ export default function PrivacyPolicy() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Road ratings")}</h2>
+          <p className="text-muted-foreground">
+            {tr("Only if you turn on Help rate roads: after a ride, your phone sends our server each corner's square on the map (about 55 m across), its corner report score, how far it turns and how tight it is. Nothing within 800 m of where the ride started or ended is sent, and nothing at all with your peaks private. We add them to that square's running total and keep no account, ride, vehicle, speed, direction or time with it, only the month it was last added to. Because nothing links a rating to you, one already sent can't be taken back out. A square is only shown once it has three ratings, and goes after two years without a new one.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Official vehicle checks")}</h2>
+          <p className="text-muted-foreground">
+            {tr("Only when you press Check: the number plate (in the US, the VIN) goes through our server to that country's public vehicle register (DVLA and DVSA, RDW, Statens vegvesen, data.gov.il or NHTSA) and nothing else does, not your name or account. Our server doesn't store or log it. The number and the answer stay on your phone, and in a backup if you make one, until you press Forget or remove the vehicle.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Passengers")}</h2>
+          <p className="text-muted-foreground">
+            {tr("If a passenger scans the QR on your phone, or you let them in, your phone sends them a copy of that ride while it's on: its line, distance and times, your vehicle's name and picture from the Garage, and its speeds unless your peaks are private. It goes over the convoy's live channel, which only the convoy's members can join, is kept on the passenger's phone, and isn't stored on our server.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Third parties")}</h2>
           <ul className="space-y-1.5 text-muted-foreground list-disc pl-5">
             <li><span className="text-foreground">{tr("Lovable Cloud")}</span>{" "}{tr("— hosts the realtime convoy backend")}</li>

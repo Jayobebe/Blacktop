@@ -15,7 +15,7 @@ import { useProfile } from '@/features/profile';
 import { formatDistance, formatDuration, formatSpeed, getSpeedLabel } from '@/lib/format';
 import { convertWebmToMp4 } from '@/lib/convertToMp4';
 import type { RideSession } from '@/types/blacktop';
-import { buildFlyoverFrames, memberPositionAt, MemberTrack, FlyoverFrame, trackAt } from '../lib/flyover';
+import { buildFlyoverFrames, flyoverParts, memberPositionAt, MemberTrack, FlyoverFrame, trackAt } from '../lib/flyover';
 import { roadMatchForRide, withRoadMatch, type RoadMatch } from '../lib/roadMatch';
 import { placeAt, placesAlongRide, type RidePlace } from '../lib/rideNames';
 import { roadGapsForRide, withRoadGaps, type RoadGap } from '../lib/roadGaps';
@@ -43,7 +43,7 @@ const FPS = 30;
 /** Terrain only for rides with this much climb between their lowest and highest ground (lib/flyoverRelief). */
 const RELIEF_M = 60;
 
-const DURATIONS = [10, 15, 30] as const;
+const DURATIONS = [10, 15, 30, 60] as const;
 /** How fast it plays on screen, and how fast the downloaded video runs (percent of the length chosen). */
 const RATES = [0.5, 1, 2, 4] as const;
 const VIDEO_SPEEDS = [100, 125, 150, 175, 200] as const;
@@ -122,7 +122,10 @@ interface RideFlyoverProps {
   onClose: () => void;
 }
 
-export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
+export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
+  // The ride as it was opened: what's looked up while it plays (its roads, its towns) is saved on the stored one,
+  // and a new copy part-way would start the replay, or a video being made, again.
+  const [ride] = useState(opened);
   const { settings } = useSettings();
   const { profile } = useProfile();
   const { canLean } = useExperience();
@@ -161,7 +164,13 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
   const chunksRef = useRef<Blob[]>([]);
   const recordingResolveRef = useRef<((b: Blob | null) => void) | null>(null);
 
-  const [duration, setDuration] = useState<number>(10);
+  // A long ride is watched, and downloaded, in parts of a quarter of an hour (null: the whole ride).
+  const parts = useMemo(() => flyoverParts((ride.gpsPoints ?? []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))), [ride]);
+  const [partIndex, setPartIndex] = useState<number | null>(() => (parts.length > 1 ? 0 : null));
+  const part = partIndex == null ? null : (parts[partIndex] ?? null);
+  /** Parts saved so far when they're all being downloaded, one after another. */
+  const [allParts, setAllParts] = useState<number | null>(null);
+  const [duration, setDuration] = useState<number>(() => (parts.length > 1 ? 30 : 10));
   // Sensor looks: the map's picture through one WebGL pass (never under Thermal mode).
   const thermal = isThermal();
   const [look, setLookState] = useState<SensorLookId>(() => (thermal ? 'normal' : (savedLook() ?? settings.mapLook)));
@@ -225,23 +234,34 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
   }, [ride]);
   // The fixes snapped onto the roads they were on (roadMatch), so the pin and trail keep to the roads; asked
   // once a ride alongside the gaps, the map waiting for it the same 8 s at most (undefined: still asking).
+  // A long ride's a part at a time: the whole of one was dozens of requests before it could be shown.
   const [match, setMatch] = useState<RoadMatch | null | undefined>(() => ride.roadMatch);
+  const [matchFor, setMatchFor] = useState<number | null | undefined>(undefined);
+  /** The part's roads are still being asked for. */
+  const settling = !ride.roadMatch && matchFor !== partIndex;
   useEffect(() => {
-    if (match !== undefined) return;
+    if (ride.roadMatch) return;
     let live = true;
-    const giveUp = window.setTimeout(() => live && setMatch(null), 8000);
-    void roadMatchForRide(ride)
+    // The first answer wins: one that comes after giving up would start the replay again.
+    const take = (m: RoadMatch | null) => {
+      if (!live) return;
+      live = false;
+      setMatch((had) => m ?? had ?? null);
+      setMatchFor(partIndex);
+    };
+    const giveUp = window.setTimeout(() => take(null), 8000);
+    void roadMatchForRide(ride, part)
       .catch(() => null)
       .then((m) => {
         window.clearTimeout(giveUp);
-        if (live) setMatch((cur) => (cur === undefined ? m : cur));
+        take(m);
       });
     return () => {
       live = false;
       window.clearTimeout(giveUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ride]);
+  }, [ride, partIndex]);
   const points = useMemo(
     () =>
       gaps && match !== undefined
@@ -257,17 +277,28 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
         fps: FPS,
         leanSamples: ride.leanSamples,
         gForceSamples: ride.gForceSamples,
+        from: part?.[0],
+        to: part?.[1],
       }),
-    [ride, points, duration],
+    [ride, points, duration, part],
   );
+  /** Where the part starts in the track: its trail is drawn from there. */
+  const trailFrom = useMemo(() => {
+    if (!part) return 0;
+    const i = points.findIndex((p) => p.timestamp >= part[0]);
+    return Math.max(0, i - 1);
+  }, [points, part]);
 
   const routeCoords = useMemo(() => points.map(p => [p.lng, p.lat] as [number, number]), [points]);
+  const coordsRef = useRef(routeCoords);
+  coordsRef.current = routeCoords;
+  const hasCoords = routeCoords.length >= 2;
 
   const rideStartTs = ride.gpsPoints?.[0]?.timestamp ?? 0;
-  const rideEndTs = ride.gpsPoints?.[ride.gpsPoints.length - 1]?.timestamp ?? 0;
 
   // ---- Map setup -----------------------------------------------------------
   useEffect(() => {
+    const routeCoords = coordsRef.current;
     if (!mapContainerRef.current || mapRef.current || routeCoords.length < 2) return;
 
     // The same dark basemap as the Blacktop map (contrast lifted), so replays match.
@@ -381,7 +412,14 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, [routeCoords, accentColor]);
+    // Made once: another part, or the line moved onto its roads, only changes what's drawn on it (below).
+  }, [hasCoords, accentColor]);
+
+  useEffect(() => {
+    if (!ready || !hasCoords) return;
+    const src = mapRef.current?.getSource('flyover-route-full') as maplibregl.GeoJSONSource | undefined;
+    src?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: routeCoords } });
+  }, [ready, routeCoords, hasCoords]);
 
   // ---- Frame compositing ---------------------------------------------------
   const drawStatCard = useCallback(
@@ -517,11 +555,11 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       const speedLabel = getSpeedLabel(settings.speedUnit);
       // What the rider has switched on, as everywhere else: speed with speed focus, lean only on a vehicle that leans.
       const lines: Array<[string, string]> = [];
-      if (settings.speedFocusEnabled) lines.push([tr("Speed"), `${Math.round(formatSpeed(frame.speed, settings.speedUnit))} ${speedLabel}`]);
+      if (settings.speedFocusEnabled && ride.passenger?.peaks !== false) lines.push([tr("Speed"), `${Math.round(formatSpeed(frame.speed, settings.speedUnit))} ${speedLabel}`]);
       lines.push([tr("Dist"), formatDistance(frame.distance, settings.distanceUnit)]);
       lines.push([tr("Time"), formatDuration(Math.round(frame.elapsed))]);
-      if (canLean && settings.leanAngleEnabled) lines.push([tr("Lean"), `${Math.abs(Math.round(frame.lean))}°`]);
-      if (settings.gForceEnabled) lines.push(['G', `${(frame.gForce || 0).toFixed(1)}G`]);
+      if (canLean && settings.leanAngleEnabled && !ride.passenger) lines.push([tr("Lean"), `${Math.abs(Math.round(frame.lean))}°`]);
+      if (settings.gForceEnabled && !ride.passenger) lines.push(['G', `${(frame.gForce || 0).toFixed(1)}G`]);
 
       // The cards grow as the camera zooms in on the rider (and shrink a little zoomed out). On screen they're
       // also drawn bigger for the canvas being shrunk to the phone's width; a download keeps them as they are.
@@ -530,7 +568,7 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       const cardScale = zoomScale * onScreen;
 
       // Convoy member pins first so the rider card renders on top.
-      const ts = rideStartTs + (rideEndTs - rideStartTs) * (frame.elapsed / Math.max(0.001, (rideEndTs - rideStartTs) / 1000));
+      const ts = rideStartTs + frame.elapsed * 1000;
       for (const track of memberTracks) {
         const pos = memberPositionAt(track, ts);
         if (!pos) continue;
@@ -549,7 +587,7 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       ctx.fillStyle = accentColor;
       ctx.fillRect(0, CANVAS_H - 6, CANVAS_W * progress, 6);
     },
-    [accentColor, canLean, drawStatCard, frames.length, memberTracks, profile.name, ride, rideEndTs, rideStartTs, settings],
+    [accentColor, canLean, drawStatCard, frames.length, memberTracks, profile.name, ride, rideStartTs, settings],
   );
 
   const lastRouteIndexRef = useRef(-1);
@@ -565,19 +603,21 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       // Let go, the camera stays wherever the rider put it and the marker rides through the view.
       // Route geometry only needs updating when we pass a new GPS vertex —
       // re-uploading it every animation frame is what made playback stutter.
-      if (frame.index !== lastRouteIndexRef.current) {
+      // Nor for every vertex of a long ride seen whole: its line is thousands of points, taken apart again each time.
+      const every = Math.max(1, Math.floor(frames.length ? (points.length - trailFrom) / 2500 : 1));
+      if (Math.abs(frame.index - lastRouteIndexRef.current) >= every || lastRouteIndexRef.current < 0) {
         lastRouteIndexRef.current = frame.index;
         const src = map.getSource('flyover-route') as maplibregl.GeoJSONSource | undefined;
         if (src) {
           src.setData({
             type: 'Feature',
             properties: {},
-            geometry: { type: 'LineString', coordinates: routeCoords.slice(0, Math.max(2, frame.index + 2)) },
+            geometry: { type: 'LineString', coordinates: routeCoords.slice(trailFrom, Math.max(trailFrom + 2, frame.index + 2)) },
           });
         }
       }
     },
-    [routeCoords],
+    [routeCoords, trailFrom, frames.length, points.length],
   );
   const applyFrame = useCallback(
     (frame: FlyoverFrame) => {
@@ -882,26 +922,31 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
   };
 
   const saveVideo = async (mp4: Blob) => {
+    // Parts are numbered in order, so an editor lines them up to be joined.
+    const n = partIndex == null ? '' : `-part-${String(partIndex + 1).padStart(2, '0')}-of-${String(parts.length).padStart(2, '0')}`;
     const base = (ride.name || 'ride').replace(/[/\\?%*:|"<>]/g, '-').trim();
+    const file = `${base}-3d-overview${n}.mp4`;
     if (isNativeApp()) {
-      await shareFileNative(`${base}-3d-overview.mp4`, mp4);
-      return;
+      return shareFileNative(file, mp4);
     }
     const url = URL.createObjectURL(mp4);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${base}-3d-overview.mp4`;
+    a.download = file;
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
-    toast.success(tr("3D overview downloaded"));
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    if (allParts == null) toast.success(tr("3D overview downloaded"));
+    return true;
   };
 
-  const handleDownload = async () => {
+  /** The video of what's chosen: false when it wasn't made or saved. */
+  const handleDownload = async (): Promise<boolean> => {
     const canvas = canvasRef.current;
-    if (!canvas || !frames.length || recording) return;
+    if (!canvas || !frames.length || recording) return false;
+    let saved = false;
 
     // Frame by frame where the phone has a video encoder.
     const config = await pickEncoder();
@@ -913,7 +958,7 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       setConvertProgress(0);
       try {
         const mp4 = await renderVideo(config);
-        if (mp4) await saveVideo(mp4);
+        if (mp4) saved = await saveVideo(mp4);
       } catch (e) {
         console.error('[Flyover] video failed', e);
         toast.error(tr("Failed to render the 3D overview"));
@@ -923,9 +968,10 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
         setRecording(false);
         redraw();
       }
-      return;
+      return saved;
     }
 
+    if (partIndex != null && allParts != null) setAllParts(null); // filmed as it plays: one at a time
     stopLoop();
     setRecording(true);
     setPlaying(true);
@@ -969,13 +1015,13 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       setPlaying(false);
       if (!blob || blob.size === 0) {
         toast.error(tr("Could not record the flyover"));
-        return;
+        return false;
       }
 
       setConvertProgress(0);
       toast.info(tr("Converting flyover to MP4..."));
       const mp4 = await convertWebmToMp4(blob, p => setConvertProgress(p));
-      await saveVideo(mp4);
+      saved = await saveVideo(mp4);
     } catch (e) {
       console.error('[Flyover] download failed', e);
       toast.error(tr("Failed to render the 3D overview"));
@@ -987,7 +1033,36 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       setPlaying(false);
       redraw();
     }
+    return saved;
   };
+
+  // Every part, one after another: each is chosen, its roads waited for and its frames made, then its video.
+  const downloadRef = useRef(handleDownload);
+  downloadRef.current = handleDownload;
+  useEffect(() => {
+    if (allParts == null || recording || partIndex !== allParts || settling || !ready || !frames.length) return;
+    let live = true;
+    // After the first frame of the part has been drawn.
+    const t = window.setTimeout(async () => {
+      const ok = await downloadRef.current();
+      if (!live && !ok) return;
+      if (!ok || exportStopRef.current) return setAllParts(null);
+      if (allParts + 1 >= parts.length) {
+        setAllParts(null);
+        toast.success(tr("Every part is saved. Join them in order in your video editor."));
+        return;
+      }
+      setAllParts(allParts + 1);
+      setPartIndex(allParts + 1);
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+    // Not `recording`: it changes while a part's being made, and this would start over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allParts, partIndex, settling, ready, frames]);
+  const busy = recording || allParts != null;
 
   const hasRoute = routeCoords.length >= 2;
 
@@ -1034,9 +1109,9 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
               onWheel={onWheel}
             />
             <p className="absolute bottom-1 right-2 z-10 text-[9px] text-white/50 pointer-events-none">{tr("Map © OpenStreetMap contributors, OpenFreeMap")}</p>
-            {!ready && (
+            {(!ready || settling) && (
               <div className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground text-sm">
-                <PixelLoader className="w-4 h-4" />{" "}{tr("Loading terrain…")}
+                <PixelLoader className="w-4 h-4" />{" "}{ready ? null : tr("Loading terrain…")}
               </div>
             )}
           </div>
@@ -1048,6 +1123,39 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
       </div>
 
       <div className="p-4 safe-bottom space-y-3 relative z-10">
+        {/* A long ride, a quarter of an hour at a time. */}
+        {parts.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide -mx-1 px-1" data-tip="flyover-parts" role="radiogroup" aria-label={tr("Part of the ride")}>
+            {[...parts.map((_, i) => i as number | null), null].map((i) => (
+              <button
+                key={i ?? 'all'}
+                role="radio"
+                aria-checked={partIndex === i}
+                disabled={busy}
+                onClick={() => {
+                  stopLoop();
+                  setPlaying(false);
+                  setPartIndex(i);
+                }}
+                className={cn(
+                  'shrink-0 min-h-11 px-3 rounded-lg text-xs border transition-colors font-mono',
+                  partIndex === i ? 'bg-accent/20 border-accent text-accent' : 'border-border text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {i == null
+                  ? tr("Whole ride")
+                  : `${formatDuration(Math.round((parts[i][0] - parts[0][0]) / 1000))}–${formatDuration(Math.round((parts[i][1] - parts[0][0]) / 1000))}`}
+              </button>
+            ))}
+          </div>
+        )}
+        {parts.length > 1 && (
+          <PageTips
+            page="flyover-parts"
+            when={ready && !busy}
+            tips={[{ target: '[data-tip="flyover-parts"]', text: tr("Long rides come in parts of 15 minutes, so each one plays at a watchable pace. Download one, or all of them to join in your editor.") }]}
+          />
+        )}
         {/* Where the replay is: drag to any moment. */}
         <input
           type="range"
@@ -1056,26 +1164,26 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
           step={0.01}
           value={pos}
           onChange={(e) => handleScrub(Number(e.target.value))}
-          disabled={!ready || !hasRoute || recording}
+          disabled={!ready || !hasRoute || busy || settling}
           aria-label={tr("Replay position")}
           className="w-full accent-[hsl(var(--accent))] h-6"
         />
 
         <div className="flex items-center justify-center gap-2">
-          <Button variant="secondary" size="icon" className="h-12 w-12 rounded-xl" onClick={handleRestart} disabled={!ready || !hasRoute || recording} aria-label={tr("Back to the start")}>
+          <Button variant="secondary" size="icon" className="h-12 w-12 rounded-xl" onClick={handleRestart} disabled={!ready || !hasRoute || busy || settling} aria-label={tr("Back to the start")}>
             <SkipBack className="w-5 h-5" />
           </Button>
-          <Button variant={playing && reverse ? 'default' : 'secondary'} size="icon" className="h-12 w-12 rounded-xl" onClick={handleRewind} disabled={!ready || !hasRoute || recording} aria-label={tr("Rewind")} aria-pressed={playing && reverse}>
+          <Button variant={playing && reverse ? 'default' : 'secondary'} size="icon" className="h-12 w-12 rounded-xl" onClick={handleRewind} disabled={!ready || !hasRoute || busy || settling} aria-label={tr("Rewind")} aria-pressed={playing && reverse}>
             <Rewind className="w-5 h-5" />
           </Button>
-          <Button className="h-12 flex-1 max-w-[9rem] rounded-xl" onClick={handlePlay} disabled={!ready || !hasRoute || recording}>
+          <Button className="h-12 flex-1 max-w-[9rem] rounded-xl" onClick={handlePlay} disabled={!ready || !hasRoute || busy || settling}>
             {playing && !reverse ? <Pause className="w-5 h-5 mr-2" /> : <Play className="w-5 h-5 mr-2" />}
             {playing && !reverse ? tr("Pause") : tr("Play")}
           </Button>
           <Button variant="secondary" className="h-12 w-14 rounded-xl font-mono text-sm px-0" onClick={handleRate} disabled={recording} aria-label={tr("Playback speed")}>
             {rate}×
           </Button>
-          <Button variant={locked ? 'default' : 'secondary'} size="icon" className="h-12 w-12 rounded-xl" onClick={handleLock} disabled={!ready || !hasRoute || recording} aria-pressed={locked} aria-label={locked ? tr("Let go of the rider and look around") : tr("Lock the camera on the rider")}>
+          <Button variant={locked ? 'default' : 'secondary'} size="icon" className="h-12 w-12 rounded-xl" onClick={handleLock} disabled={!ready || !hasRoute || busy || settling} aria-pressed={locked} aria-label={locked ? tr("Let go of the rider and look around") : tr("Lock the camera on the rider")}>
             {locked ? <LocateFixed className="w-5 h-5" /> : <Move3d className="w-5 h-5" />}
           </Button>
         </div>
@@ -1097,7 +1205,7 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
             {SENSOR_LOOKS.map(v => (
               <button
                 key={v}
-                disabled={recording}
+                disabled={busy}
                 onClick={() => setLook(v)}
                 aria-pressed={look === v}
                 className={cn(
@@ -1118,7 +1226,7 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
           {DURATIONS.map(d => (
             <button
               key={d}
-              disabled={recording}
+              disabled={busy}
               onClick={() => setDuration(d)}
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs border transition-colors',
@@ -1138,7 +1246,7 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
           {VIDEO_SPEEDS.map(v => (
             <button
               key={v}
-              disabled={recording}
+              disabled={busy}
               onClick={() => setVideoSpeed(v)}
               aria-pressed={videoSpeed === v}
               className={cn(
@@ -1153,24 +1261,44 @@ export function RideFlyover({ ride, onClose }: RideFlyoverProps) {
           ))}
         </div>
 
-        <Button
-          className="w-full h-12 rounded-xl"
-          onClick={handleDownload}
-          disabled={!ready || !hasRoute || recording || convertProgress !== null}
-        >
-          {recording || convertProgress !== null ? (
-            <PixelLoader className="w-4 h-4 mr-2" />
-          ) : (
-            <Download className="w-4 h-4 mr-2" />
+        <div className="flex gap-2">
+          <Button className="flex-1 min-w-0 h-12 rounded-xl" onClick={() => void handleDownload()} disabled={!ready || !hasRoute || busy || settling || convertProgress !== null}>
+            {busy || convertProgress !== null ? <PixelLoader className="w-4 h-4 mr-2" /> : <Download className="w-4 h-4 mr-2" />}
+            <span className="truncate">
+              {allParts != null
+                ? tr("Part {0} of {1}: {2}%", [allParts + 1, parts.length, convertProgress ?? 0])
+                : convertProgress !== null
+                  ? recording
+                    ? tr("Making the video {0}%", [convertProgress])
+                    : tr("Converting {0}%", [convertProgress])
+                  : recording
+                    ? tr("Recording…")
+                    : partIndex != null
+                      ? tr("Download this part")
+                      : tr("Download MP4")}
+            </span>
+          </Button>
+          {/* Without a video encoder each part is filmed as it plays, so only one at a time is offered. */}
+          {parts.length > 1 && (allParts != null || typeof VideoEncoder !== 'undefined') && (
+            <Button
+              variant="secondary"
+              className="h-12 rounded-xl shrink-0"
+              disabled={!ready || !hasRoute || (recording && allParts == null)}
+              onClick={() => {
+                if (allParts != null) {
+                  exportStopRef.current = true;
+                  setAllParts(null);
+                  return;
+                }
+                exportStopRef.current = false;
+                setAllParts(0);
+                setPartIndex(0);
+              }}
+            >
+              {allParts != null ? tr("Stop") : tr("All {0} parts", [parts.length])}
+            </Button>
           )}
-          {convertProgress !== null
-            ? recording
-              ? tr("Making the video {0}%", [convertProgress])
-              : tr("Converting {0}%", [convertProgress])
-            : recording
-              ? tr("Recording…")
-              : tr("Download MP4")}
-        </Button>
+        </div>
       </div>
     </div>
   );

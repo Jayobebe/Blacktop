@@ -4,6 +4,8 @@ import { QrCode, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
+import { useProfile } from '@/features/profile';
+import { convoyQr } from '@/features/pillion/lib/passengerRide';
 import { PixelLoader } from '@/components/PixelLoader';
 
 /**
@@ -12,8 +14,8 @@ import { PixelLoader } from '@/components/PixelLoader';
  * as a QR over the screen with a close button, for a rider who turns up
  * mid-ride. On a solo ride there's no convoy yet: `getCode` makes one (a convoy
  * of one, the ride already going) and the ride becomes a convoy ride the moment
- * someone joins, as a ride from an unlocked solo lobby does. The QR is the bare
- * code, which Join Convoy's scanner reads.
+ * someone joins, as a ride from an unlocked solo lobby does. The QR is the
+ * code and whose phone it's on (pillion/lib/passengerRide): a passenger who scans it gets that rider's ride.
  */
 export function ConvoyQrButton({
   code,
@@ -25,6 +27,7 @@ export function ConvoyQrButton({
   getCode?: () => Promise<string | null>;
   className?: string;
 }) {
+  const { user } = useProfile();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,11 +85,11 @@ export function ConvoyQrButton({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="bg-white p-5 short:p-3 rounded-3xl shadow-2xl">
-                <QRCodeSVG value={qr} size={220} level="H" includeMargin bgColor="#ffffff" fgColor="#000000" className="short:w-[180px] short:h-[180px]" />
+                <QRCodeSVG value={convoyQr(qr, user?.id)} size={220} level="M" includeMargin bgColor="#ffffff" fgColor="#000000" className="short:w-[180px] short:h-[180px]" />
               </div>
               <div className="flex flex-col items-center short:items-start gap-3 text-center short:text-left">
                 <p className="font-mono text-3xl font-black tracking-[0.25em] text-foreground">{qr}</p>
-                <p className="text-sm text-muted-foreground max-w-[16rem]">{tr("Scan this from Join Convoy to join the ride.")}</p>
+                <p className="text-sm text-muted-foreground max-w-[16rem]">{tr("Scan this from Join Convoy to join the ride. A passenger who scans it gets a copy of your ride.")}</p>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}

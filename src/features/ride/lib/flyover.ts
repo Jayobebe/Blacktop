@@ -50,18 +50,15 @@ function lerp(a: number, b: number, t: number) {
 
 function sampleAt<T extends { timestamp: number }>(samples: T[] | undefined, ts: number): T | null {
   if (!samples || samples.length === 0) return null;
-  // Samples are chronological; a linear scan with a cached cursor is overkill
-  // for the frame counts we build here (≤ 900).
-  let best = samples[0];
-  let bestDelta = Math.abs(samples[0].timestamp - ts);
-  for (let i = 1; i < samples.length; i++) {
-    const d = Math.abs(samples[i].timestamp - ts);
-    if (d < bestDelta) {
-      best = samples[i];
-      bestDelta = d;
-    }
-    if (samples[i].timestamp > ts && d > bestDelta) break;
+  // Chronological: halved to the one nearest (a long ride has thousands, for every frame).
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid].timestamp <= ts) lo = mid;
+    else hi = mid;
   }
+  const best = Math.abs(samples[lo].timestamp - ts) <= Math.abs(samples[hi].timestamp - ts) ? samples[lo] : samples[hi];
   return best;
 }
 
@@ -76,6 +73,9 @@ export function buildFlyoverFrames(
     fps?: number;
     leanSamples?: LeanSample[];
     gForceSamples?: GForceSample[];
+    /** Only this stretch of the ride (ms): a part of a long one. Times and distances still count from the ride's start. */
+    from?: number;
+    to?: number;
   },
 ): FlyoverFrame[] {
   const fps = opts.fps ?? 30;
@@ -90,15 +90,20 @@ export function buildFlyoverFrames(
 
   const t0 = clean[0].timestamp;
   const t1 = clean[clean.length - 1].timestamp;
-  const span = Math.max(1, t1 - t0);
+  const from = Math.max(t0, opts.from ?? t0);
+  const to = Math.min(t1, opts.to ?? t1);
+  const span = Math.max(1, to - from);
 
-  const totalFrames = Math.max(2, Math.round(durationClamp(opts.durationSec) * fps));
+  const shown = Math.max(2, Math.round(durationClamp(opts.durationSec) * fps));
+  // A part is worked out with a moment of the ride either side of it, left off at the end: smoothed the same
+  // either side of the join, the camera doesn't jump between one part and the next.
+  const pad = from > t0 || to < t1 ? Math.round(fps * 2.5) : 0;
+  const totalFrames = shown + pad * 2;
   const frames: FlyoverFrame[] = [];
 
   let cursor = 0;
   for (let f = 0; f < totalFrames; f++) {
-    const progress = f / (totalFrames - 1);
-    const ts = t0 + span * progress;
+    const ts = Math.max(t0, Math.min(t1, from + (span * (f - pad)) / (shown - 1)));
 
     while (cursor < clean.length - 2 && clean[cursor + 1].timestamp < ts) cursor++;
 
@@ -129,7 +134,30 @@ export function buildFlyoverFrames(
   }
 
   smoothFrames(frames, fps);
-  return frames;
+  return pad ? frames.slice(pad, pad + shown) : frames;
+}
+
+/** A part of a long ride's flyover is this much riding. */
+export const PART_MS = 15 * 60_000;
+
+/**
+ * A ride in parts of a quarter of an hour for the flyover (a long one squeezed
+ * into a few seconds went past too fast to see, and drew its whole line again
+ * every frame): `[from, to]` in ms. A last stretch under four minutes joins the
+ * part before it. One part for a ride of about a quarter of an hour or less.
+ */
+export function flyoverParts(points: Array<{ timestamp: number }>): Array<[number, number]> {
+  if (points.length < 2) return [];
+  const start = points[0].timestamp;
+  const end = points[points.length - 1].timestamp;
+  const out: Array<[number, number]> = [];
+  for (let t = start; t < end; t += PART_MS) out.push([t, Math.min(end, t + PART_MS)]);
+  if (out.length > 1 && out[out.length - 1][1] - out[out.length - 1][0] < 4 * 60_000) {
+    out.pop();
+    out[out.length - 1][1] = end;
+  }
+  // Parts nothing was recorded in (a long stop with the GPS off) aren't worth watching.
+  return out.filter(([a, b]) => points.some((p) => p.timestamp > a && p.timestamp < b) || out.length === 1);
 }
 
 /**
@@ -218,7 +246,7 @@ function movingAverage(values: number[], window: number): number[] {
 }
 
 function durationClamp(sec: number) {
-  return Math.max(5, Math.min(60, sec || 10));
+  return Math.max(5, Math.min(90, sec || 10));
 }
 
 /** Position of a convoy member at a given absolute timestamp, or null before they start. */

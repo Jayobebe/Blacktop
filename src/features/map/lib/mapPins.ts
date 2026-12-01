@@ -1,5 +1,10 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import type { LucideIcon } from 'lucide-react';
+import {
+  BatteryCharging, BedDouble, Beer, Bike, Binoculars, BookOpen, Bookmark, Car, Castle, Clapperboard, Clock3, Coffee, Cross, Croissant, Drama, Droplet, Flower2, Fuel, Gift, Hammer,
+  IceCreamCone, Info, Landmark, MapPin, Music, Palette, PawPrint, Pill, Shirt, ShoppingBag, ShoppingCart, Sofa, SquareParking, Star, Stethoscope, Tent, TentTree,
+  Trees, Trophy, UtensilsCrossed, Wine, Wrench, Flag, TowerControl, Fish, Beef,
+} from 'lucide-react';
 import type { SavedPOI } from './poiStore';
 import type { MapSearchResult } from './placeSearch';
 import { lucideImage } from '@/lib/iconImage';
@@ -16,8 +21,11 @@ import { tr } from '@/lib/i18n';
  *   - a quick search's results (fuel, food, open 24h…): every place it found,
  *     as a tile in the category's colour with its icon, the nearest one bigger.
  *     While they're up the basemap's own places step aside.
- * Pin images are drawn here: a coloured circle per category with the style's
- * own icon recoloured white (the sprite's icons are dark, for light maps).
+ * Every pin is the same tile: rounded, in its category's colour, its own icon in
+ * white, the same colour and icon the quick searches use for that kind of place
+ * (a fuel station is the blue pump whichever way it got on the map; a saved place
+ * the bookmark). The basemap's pins used to borrow the style's icons, which has
+ * none for many kinds, so those were a bare dot of colour.
  * Hidden while the rider is moving, like the search bar.
  */
 
@@ -41,8 +49,11 @@ interface Group {
 }
 
 const GROUPS: Group[] = [
-  { color: '#f97316', label: tr("Food & drink"), classes: ['restaurant', 'fast_food', 'cafe', 'bar', 'beer', 'pub', 'ice_cream', 'bakery', 'food_court', 'biergarten'] },
-  { color: '#3b82f6', label: tr("Fuel & vehicles"), classes: ['fuel', 'charging_station', 'car', 'motorcycle', 'bicycle', 'parking', 'parking_garage', 'car_repair', 'bicycle_rental'] },
+  { color: '#f97316', label: tr("Food & drink"), classes: ['restaurant', 'fast_food', 'bar', 'beer', 'pub', 'ice_cream', 'bakery', 'food_court', 'biergarten'] },
+  { color: '#d97706', label: tr("Food & drink"), classes: ['cafe'] }, // the Coffee quick search's amber
+  { color: '#3b82f6', label: tr("Fuel & vehicles"), classes: ['fuel', 'charging_station', 'car', 'motorcycle', 'bicycle', 'bicycle_rental', 'drinking_water'] },
+  { color: '#6366f1', label: tr("Parking"), classes: ['parking', 'parking_garage', 'motorcycle_parking', 'bicycle_parking'] },
+  { color: '#64748b', label: tr("Repairs"), classes: ['car_repair', 'tyres', 'motorcycle_repair'] },
   { color: '#22c55e', label: tr("Places to see"), classes: ['attraction', 'museum', 'castle', 'monument', 'viewpoint', 'park', 'garden', 'campsite', 'picnic_site', 'art_gallery', 'zoo', 'aquarium', 'lighthouse', 'information', 'theatre', 'cinema', 'stadium', 'golf'] },
   { color: '#ec4899', label: tr("Shops"), classes: ['shop', 'grocery', 'clothing_store', 'alcohol_shop', 'gift', 'furniture', 'hardware', 'florist', 'butcher', 'convenience', 'mall', 'music', 'books'] },
   { color: '#8b5cf6', label: tr("Places to stay"), classes: ['lodging'] },
@@ -52,116 +63,49 @@ const OTHER: Group = { color: '#9ca3af', label: tr("Place"), classes: [] };
 const GROUP_OF = new Map(GROUPS.flatMap((g) => g.classes.map((c) => [c, g] as const)));
 export const groupOf = (cls: string) => GROUP_OF.get(cls) ?? OTHER;
 
+/** Each kind's icon; the quick searches' own where they have the kind (experience/lib/places). */
+const ICONS: Record<string, LucideIcon> = {
+  restaurant: UtensilsCrossed, fast_food: UtensilsCrossed, food_court: UtensilsCrossed, cafe: Coffee, bar: Wine, beer: Beer, pub: Beer, biergarten: Beer, ice_cream: IceCreamCone, bakery: Croissant,
+  fuel: Fuel, charging_station: BatteryCharging, car: Car, motorcycle: Bike, bicycle: Bike, bicycle_rental: Bike, drinking_water: Droplet,
+  parking: SquareParking, parking_garage: SquareParking, motorcycle_parking: SquareParking, bicycle_parking: SquareParking,
+  car_repair: Wrench, tyres: Wrench, motorcycle_repair: Wrench,
+  attraction: Star, museum: Landmark, castle: Castle, monument: Landmark, viewpoint: Binoculars, park: Trees, garden: Flower2, campsite: Tent, picnic_site: TentTree, art_gallery: Palette, zoo: PawPrint,
+  aquarium: Fish, lighthouse: TowerControl, information: Info, theatre: Drama, cinema: Clapperboard, stadium: Trophy, golf: Flag,
+  shop: ShoppingBag, grocery: ShoppingCart, convenience: ShoppingCart, mall: ShoppingBag, clothing_store: Shirt, alcohol_shop: Wine, gift: Gift, furniture: Sofa, hardware: Hammer, florist: Flower2,
+  butcher: Beef, music: Music, books: BookOpen,
+  lodging: BedDouble, hospital: Cross, pharmacy: Pill, doctors: Stethoscope, dentist: Stethoscope, veterinary: PawPrint,
+};
+/** The tiles' subclasses that are a kind of their own here (their class is broader: a charger is filed under fuel, a tyre shop under shop). */
+const BY_SUBCLASS = ['charging_station', 'motorcycle_parking', 'bicycle_parking', 'car_repair', 'tyres', 'motorcycle', 'bicycle', 'viewpoint', 'museum', 'drinking_water', 'convenience', 'pharmacy', 'pub', 'ice_cream', 'bakery'];
+const kindOf = ['case', ['in', ['get', 'subclass'], ['literal', BY_SUBCLASS]], ['get', 'subclass'], ['get', 'class']];
+
 /** Classes that are clutter to a rider (stops, doors, schools…). */
 const HIDDEN = ['bus', 'railway', 'entrance', 'school', 'college', 'kindergarten', 'place_of_worship', 'cemetery', 'post', 'atm', 'toilets', 'playground', 'pitch', 'town_hall', 'aerialway', 'office', 'bench', 'waste_basket', 'swimming', 'laundry', 'hairdresser', 'bank', 'library', 'police', 'fire_station', 'prison', 'embassy'];
 
-// ── sprite (the style's own icons) ───────────────────────────────────────────
+// ── icons ────────────────────────────────────────────────────────────────────
 
-interface Sprite {
-  img: HTMLImageElement;
-  index: Record<string, { x: number; y: number; width: number; height: number; pixelRatio?: number }>;
-}
-let sprite: Sprite | null = null;
-
-async function loadSprite(url: string): Promise<void> {
-  if (sprite) return;
-  const [index, img] = await Promise.all([
-    fetch(`${url}@2x.json`).then((r) => r.json()),
-    new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      i.crossOrigin = 'anonymous';
-      i.onload = () => resolve(i);
-      i.onerror = reject;
-      i.src = `${url}@2x.png`;
-    }),
-  ]);
-  sprite = { img, index };
-}
-
-function circleCanvas(color: string, size: number) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d')!;
-  g.beginPath();
-  g.arc(size / 2, size / 2, size / 2 - 2 * PR, 0, Math.PI * 2);
-  g.fillStyle = color;
-  g.fill();
-  g.lineWidth = 1.5 * PR;
-  g.strokeStyle = 'rgba(0,0,0,0.85)';
-  g.stroke();
-  return { c, g };
-}
-
-/** A coloured pin with the class's icon (white) in the middle. */
-function drawPoiPin(cls: string): ImageData {
-  const size = 24 * PR;
-  const { c, g } = circleCanvas(groupOf(cls).color, size);
-  const icon = sprite && (sprite.index[`${cls}_11`] ?? sprite.index[cls]);
-  if (sprite && icon) {
-    const tmp = document.createElement('canvas');
-    tmp.width = icon.width;
-    tmp.height = icon.height;
-    const t = tmp.getContext('2d')!;
-    t.drawImage(sprite.img, icon.x, icon.y, icon.width, icon.height, 0, 0, icon.width, icon.height);
-    t.globalCompositeOperation = 'source-in';
-    t.fillStyle = '#ffffff';
-    t.fillRect(0, 0, icon.width, icon.height);
-    const box = 13 * PR;
-    const scale = Math.min(box / icon.width, box / icon.height);
-    const w = icon.width * scale;
-    const h = icon.height * scale;
-    g.drawImage(tmp, (size - w) / 2, (size - h) / 2, w, h);
-  } else {
-    g.beginPath();
-    g.arc(size / 2, size / 2, 3 * PR, 0, Math.PI * 2);
-    g.fillStyle = '#fff';
-    g.fill();
+/** Icons drawn so far, white, by kind; a pin asked for before its icon is ready is redrawn with it. */
+const drawn = new Map<string, HTMLImageElement>();
+const drawing = new Map<string, Promise<void>>();
+function wantIcon(kind: string, Icon: LucideIcon): Promise<void> {
+  let p = drawing.get(kind);
+  if (!p) {
+    p = lucideImage(Icon, { color: '#ffffff', strokeWidth: 2.4 })
+      .then((img) => void drawn.set(kind, img))
+      .catch(() => void drawing.delete(kind));
+    drawing.set(kind, p);
   }
-  return g.getImageData(0, 0, size, size);
+  return p;
 }
 
-/** Saved place: accent pin with a star. Recent: grey pin with a clock. */
-function drawMinePin(kind: 'saved' | 'recent', accent: string): ImageData {
-  const size = 28 * PR;
-  const { c, g } = circleCanvas(kind === 'saved' ? accent : '#64748b', size);
-  void c;
-  const cx = size / 2;
-  const cy = size / 2;
-  g.fillStyle = '#fff';
-  g.strokeStyle = '#fff';
-  if (kind === 'saved') {
-    const R = 7 * PR;
-    const r = 3 * PR;
-    g.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rad = i % 2 ? r : R;
-      g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
-    }
-    g.closePath();
-    g.fill();
-  } else {
-    g.lineWidth = 1.8 * PR;
-    g.beginPath();
-    g.arc(cx, cy, 6.5 * PR, 0, Math.PI * 2);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(cx, cy - 4 * PR);
-    g.lineTo(cx, cy);
-    g.lineTo(cx + 3 * PR, cy + 2 * PR);
-    g.stroke();
-  }
-  return g.getImageData(0, 0, size, size);
-}
-
-/** A quick search's pin: a rounded tile in the category's colour, its icon in white; the nearest ringed in white. */
-async function drawCategoryPin(color: string, Icon: LucideIcon, nearest: boolean): Promise<ImageData> {
-  const size = 26 * PR;
+/** The one pin: a rounded tile in `color`, its icon in the middle (a dot until it's ready), ringed in white for the nearest. */
+function tile(color: string, icon: HTMLImageElement | undefined, sizePx: number, ringed = false): ImageData {
+  const size = sizePx * PR;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
   const inset = 1.5 * PR;
-  const r = 7 * PR;
+  const r = 0.27 * size;
   // A rounded square by hand: canvas roundRect is missing from older Android web views.
   const x0 = inset;
   const x1 = size - inset;
@@ -174,14 +118,13 @@ async function drawCategoryPin(color: string, Icon: LucideIcon, nearest: boolean
   g.closePath();
   g.fillStyle = color;
   g.fill();
-  g.lineWidth = (nearest ? 2 : 1.5) * PR;
-  g.strokeStyle = nearest ? '#ffffff' : 'rgba(0,0,0,0.85)';
+  g.lineWidth = (ringed ? 2 : 1.5) * PR;
+  g.strokeStyle = ringed ? '#ffffff' : 'rgba(0,0,0,0.85)';
   g.stroke();
-  try {
-    const img = await lucideImage(Icon, { color: '#ffffff', strokeWidth: 2.4 });
-    const box = 15 * PR;
-    g.drawImage(img, (size - box) / 2, (size - box) / 2, box, box);
-  } catch {
+  if (icon) {
+    const box = Math.round(0.58 * size);
+    g.drawImage(icon, (size - box) / 2, (size - box) / 2, box, box);
+  } else {
     g.beginPath();
     g.arc(size / 2, size / 2, 3 * PR, 0, Math.PI * 2);
     g.fillStyle = '#fff';
@@ -190,10 +133,36 @@ async function drawCategoryPin(color: string, Icon: LucideIcon, nearest: boolean
   return g.getImageData(0, 0, size, size);
 }
 
+const POI_PX = 24;
+const MINE_PX = 28;
+const poiTile = (kind: string) => tile(groupOf(kind).color, drawn.get(kind), POI_PX);
+/** A saved place is a bookmark in the accent; somewhere been recently a grey clock. */
+const MINE = { saved: Bookmark, recent: Clock3 } as const;
+const mineTile = (kind: 'saved' | 'recent', accent: string) => tile(kind === 'saved' ? accent : '#64748b', drawn.get(`mine-${kind}`), MINE_PX);
+
+/** The same tile for what the map draws as markers (the destination, cameras). */
+export async function markerTile(kind: string, Icon: LucideIcon, color: string, px: number, ringed = false): Promise<HTMLCanvasElement> {
+  await wantIcon(kind, Icon);
+  const data = tile(color, drawn.get(kind), px, ringed);
+  const c = document.createElement('canvas');
+  c.width = data.width;
+  c.height = data.height;
+  c.getContext('2d')!.putImageData(data, 0, 0);
+  c.style.width = c.style.height = `${px}px`;
+  return c;
+}
+export const destinationTile = (color: string) => markerTile('destination', Flag, color, 34, true);
+
+/** A quick search's pin: a rounded tile in the category's colour, its icon in white; the nearest ringed in white. */
+async function drawCategoryPin(id: string, color: string, Icon: LucideIcon, nearest: boolean): Promise<ImageData> {
+  await wantIcon(`cat-${id}`, Icon);
+  return tile(color, drawn.get(`cat-${id}`), 26, nearest);
+}
+
 // ── layers ───────────────────────────────────────────────────────────────────
 
 function textColor(): unknown {
-  const expr: unknown[] = ['match', ['get', 'class']];
+  const expr: unknown[] = ['match', kindOf];
   for (const g of GROUPS) expr.push(g.classes, lighten(g.color));
   expr.push('hsl(0, 0%, 78%)');
   return expr;
@@ -212,28 +181,29 @@ export function addPinLayers(map: MapLibreMap, accent: string, onPick: (pin: Pin
   const style = map.getStyle();
   // Same message MapLibre uses, so whenStyleReady retries once the style is in.
   if (!style) throw new Error('Style is not done loading');
+  /** The map may have been taken down by the time an icon is drawn. */
+  let gone = false;
   // MapLibre 6: only the resolver can supply an image mid-request (a
   // `styleimagemissing` listener is notify-only).
   map.setMissingStyleImageResolver((id) => {
     if (!id.startsWith(PIN_PREFIX) || map.hasImage(id)) return;
-    map.addImage(id, drawPoiPin(id.slice(PIN_PREFIX.length)), { pixelRatio: PR });
+    const kind = id.slice(PIN_PREFIX.length);
+    map.addImage(id, poiTile(kind), { pixelRatio: PR });
+    if (drawn.has(kind)) return;
+    void wantIcon(kind, ICONS[kind] ?? MapPin).then(() => {
+      if (!gone && map.hasImage(id)) map.updateImage(id, poiTile(kind));
+    });
   });
-  const spriteUrl = typeof style.sprite === 'string' ? style.sprite : null;
-  if (spriteUrl) {
-    // Pins drawn before the icons arrive get redrawn with them.
-    loadSprite(spriteUrl)
-      .then(() => {
-        for (const id of map.listImages?.() ?? []) {
-          if (id.startsWith(PIN_PREFIX)) map.updateImage(id, drawPoiPin(id.slice(PIN_PREFIX.length)));
-        }
-      })
-      .catch(() => {
-        /* plain dots then */
-      });
-  }
 
   for (const kind of ['saved', 'recent'] as const) {
-    if (!map.hasImage(`btpin-${kind}`)) map.addImage(`btpin-${kind}`, drawMinePin(kind, accent), { pixelRatio: PR });
+    const id = `btpin-${kind}`;
+    if (!map.hasImage(id)) map.addImage(id, mineTile(kind, accent), { pixelRatio: PR });
+    else map.updateImage(id, mineTile(kind, accent));
+    if (!drawn.has(`mine-${kind}`)) {
+      void wantIcon(`mine-${kind}`, MINE[kind]).then(() => {
+        if (!gone && map.hasImage(id)) map.updateImage(id, mineTile(kind, accent));
+      });
+    }
   }
 
   const hasTiles = !!map.getSource('openmaptiles');
@@ -252,7 +222,7 @@ export function addPinLayers(map: MapLibreMap, accent: string, onPick: (pin: Pin
         ['<=', ['coalesce', ['get', 'rank'], 99], ['step', ['zoom'], 2, 14, 6, 15, 14, 16, 40, 17, 999]],
       ],
       layout: {
-        'icon-image': ['concat', PIN_PREFIX, ['get', 'class']],
+        'icon-image': ['concat', PIN_PREFIX, kindOf] as never,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 13, 0.8, 16, 1],
         'icon-padding': 3,
         'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name']],
@@ -327,7 +297,7 @@ export function addPinLayers(map: MapLibreMap, accent: string, onPick: (pin: Pin
     const level = Number(p.price);
     onPick({
       name: String(p.name ?? p['name:latin'] ?? 'Place'),
-      category: mine ? (p.kind === 'saved' ? tr("Saved place") : tr("Visited recently")) : found ? String(p.label ?? '') : groupOf(String(p.class)).label,
+      category: mine ? (p.kind === 'saved' ? tr("Saved place") : tr("Visited recently")) : found ? String(p.label ?? '') : groupOf(BY_SUBCLASS.includes(String(p.subclass)) ? String(p.subclass) : String(p.class)).label,
       kind: mine ? (p.kind as 'saved' | 'recent') : 'poi',
       id: mine ? String(p.id) : undefined,
       address: mine || found ? String(p.address ?? '') : undefined,
@@ -348,6 +318,7 @@ export function addPinLayers(map: MapLibreMap, accent: string, onPick: (pin: Pin
     map.on('mouseleave', id, leave);
   }
   return () => {
+    gone = true;
     map.setMissingStyleImageResolver(null);
     for (const id of [POI_LAYER, MINE_LAYER, CAT_LAYER]) {
       map.off('click', id, click as never);
@@ -418,7 +389,7 @@ export async function showCategoryPins(map: MapLibreMap, cat: PinCategory, resul
   for (const nearest of [false, true]) {
     const id = `${CAT_PREFIX}${cat.id}${nearest ? '-near' : ''}`;
     if (map.hasImage(id)) continue;
-    const data = await drawCategoryPin(cat.color, cat.Icon, nearest);
+    const data = await drawCategoryPin(cat.id, cat.color, cat.Icon, nearest);
     if (!map.hasImage(id)) map.addImage(id, data, { pixelRatio: PR });
   }
   const src = map.getSource(CAT_SOURCE) as GeoJSONSource | undefined;

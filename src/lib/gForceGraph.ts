@@ -1,8 +1,11 @@
+import { keepPeaks } from '@/features/ride/lib/trackCodec';
 export interface GraphPoint {
   x: number;
   y: number;
 }
 
+
+const MAX_POINTS = 600;
 const MIN_SCALE_G = 1.5; // sane floor so a flat/calm ride doesn't blow up the trace
 const HEADROOM = 1.1; // 10% headroom above the ride's own peak
 
@@ -11,10 +14,13 @@ const HEADROOM = 1.1; // 10% headroom above the ride's own peak
  * (y=0 at top, increasing downward - matches both SVG and Canvas2D conventions).
  * Auto-scales to the series' own peak so calm rides still show a legible trace.
  */
-export function buildGForcePoints(values: number[], width: number, height: number): GraphPoint[] {
-  if (values.length === 0) return [];
+export function buildGForcePoints(all: number[], width: number, height: number): GraphPoint[] {
+  if (all.length === 0) return [];
+  // A long ride has a hundred thousand readings: spread into Math.max they overflowed the stack and took the whole
+  // page down as its receipt came up (2026-12-01), and no graph shows more than one a pixel. The peaks are kept.
+  const values = all.length > MAX_POINTS ? keepPeaks(all, MAX_POINTS, (g) => g) : all;
 
-  const peak = Math.max(...values, 0);
+  const peak = values.reduce((m, g) => Math.max(m, g), 0);
   const scale = Math.max(peak * HEADROOM, MIN_SCALE_G);
 
   if (values.length === 1) {

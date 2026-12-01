@@ -60,6 +60,10 @@ export interface AppSettings {
   windWarnings: boolean | null;
   /** The wind on the Blacktop map as arrows, like the rain radar (map/hooks/useWindOverlay). */
   windOverlayEnabled: boolean;
+  /** Riders' road ratings on the Blacktop map (map/hooks/useRoadRatings). */
+  roadRatingsEnabled: boolean;
+  /** Opt-in: this rider's corner reports rate the roads they rode (map/lib/roadRatings). */
+  rateRoads: boolean;
   /** Route preferences: steer routes off these where there's another way. */
   navAvoidMotorways: boolean;
   navAvoidTolls: boolean;
@@ -196,6 +200,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   weatherRoutingEnabled: false,
   windWarnings: null,
   windOverlayEnabled: false,
+  roadRatingsEnabled: false,
+  rateRoads: false,
   navAvoidMotorways: false,
   navAvoidTolls: false,
   navAvoidFerries: false,

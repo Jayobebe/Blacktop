@@ -12,7 +12,7 @@ import { useProfile } from '@/features/profile';
 import { useActiveRide, useRideHistory } from '@/features/ride';
 import { useLiveOverlayRecorder } from '@/hooks/useLiveOverlayRecorder';
 import { hasServerCap } from '@/lib/serverCaps';
-import { saveRideOverlayBlob } from '@/lib/overlayStore';
+import { finishOverlay } from '@/lib/overlayStore';
 import { getActiveBikeIdSnapshot } from '@/features/garage';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useLeanAngle } from '@/hooks/useLeanAngle';
@@ -267,10 +267,10 @@ export function RacerView() {
     setFlyoverOnOpen(wantFlyover);
     setViewing(session);
     haptics.success();
-    const blob = await video.catch(() => null);
-    if (blob && rideId) {
+    const recorded = await video.catch(() => null);
+    if (recorded && rideId) {
       try {
-        await saveRideOverlayBlob(rideId, blob);
+        if (!(await finishOverlay(recorded, rideId))) return;
         setRideOverlayAvailable(rideId, true);
         toast.success(tr("Overlay video ready"), {
           description: tr("It's saved with this session's ride in History."),

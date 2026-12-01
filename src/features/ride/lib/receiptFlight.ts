@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { ConvoyMemberInfo } from '@/types/convoy';
-import type { GForceSample } from '@/types/blacktop';
+import type { GForceSample, RideSession } from '@/types/blacktop';
 
 /**
  * The receipt of a ride that's just ended, on its way to Home: it prints over
@@ -17,6 +17,7 @@ export interface ReceiptFlightData {
   gForceSamples?: GForceSample[];
   /** The paper it prints on: a convoy ride, a trip's leg. */
   convoy?: boolean;
+  passenger?: RideSession['passenger'] | null;
   leg?: { name: string; from: number; to: number; total: number } | null;
 }
 

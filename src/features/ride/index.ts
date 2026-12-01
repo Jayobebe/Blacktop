@@ -1,4 +1,4 @@
-export { useActiveRide, useRideSpeed, attachRideToConvoy, subscribeRawFixes, setGpsHighRate, setActiveRidePaused, getActiveRideStatus } from './hooks/useActiveRide';
+export { useActiveRide, useRideSpeed, useRideBasics, recordLean, recordG, attachRideToConvoy, subscribeRawFixes, setGpsHighRate, setActiveRidePaused, getActiveRideStatus } from './hooks/useActiveRide';
 export type { RawFix } from './hooks/useActiveRide';
 export { useRideHistory } from './hooks/useRideHistory';
 export { keepPeakTelemetry, usePeaksHidden, PEAK_HIDDEN } from './lib/telemetryPrivacy';
@@ -31,3 +31,4 @@ export { flyReceipt } from './lib/receiptFlight';
 export { placeName } from './lib/rideNames';
 export { WrappedPanel } from './components/WrappedPanel';
 export { finishedWraps, useWrappedSeen } from './lib/wrapped';
+export { packOldRides } from './lib/rideStore';

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { useActiveRide, useRideHistory, useSoloRoute, clearSoloRoute, flyReceipt } from '@/features/ride';
+import { useActiveRide, recordLean, recordG, useRideHistory, useSoloRoute, clearSoloRoute, flyReceipt } from '@/features/ride';
 import { RideWrapUp } from '@/features/ride/components/RideWrapUp';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useConvoyState, useRegroupListener, getConvoySnapshot, ConvoyQrButton } from '@/features/convoy';
@@ -9,8 +9,8 @@ import { useProximity, useConvoyMergeSync, announceMergeToConvoy, type ConvoyAct
 import { attachRideToConvoy, subscribeRawFixes } from '@/features/ride';
 import { armTripForRide, trackTripFix, lastTripLeg, type RideTripLeg } from '@/features/ride/lib/trips';
 import { notify } from '@/lib/inbox';
-import { useReactionsListener } from '@/features/pillion';
-import { openBlacktopMap, clearMapDestination, closeBlacktopMap } from '@/features/map';
+import { finishCarrying, useCarryPassengers, useReactionsListener } from '@/features/pillion';
+import { openBlacktopMap, clearMapDestination, closeBlacktopMap, useMapOverlay } from '@/features/map';
 import { isTwistyLeg } from '@/features/map/lib/routeStyle';
 import { useNextWaypoint } from '@/features/waypoints';
 import { useSettings, ACCENT_COLORS } from '@/features/settings';
@@ -38,7 +38,8 @@ import { useOrientationLock } from '@/hooks/useOrientationLock';
 import { useLeanAngle } from '@/hooks/useLeanAngle';
 import { useGForce } from '@/hooks/useGForce';
 import { useLiveOverlayRecorder } from '@/hooks/useLiveOverlayRecorder';
-import { saveRideOverlayBlob } from '@/lib/overlayStore';
+import { shareRoadRatings } from '@/features/map/lib/roadRatings';
+import { finishOverlay, type OverlayRecording } from '@/lib/overlayStore';
 import { warmPilotVoice } from '@/lib/pilotVoice';
 
 import { LeanAngleBar } from '@/components/LeanAngleBar';
@@ -150,7 +151,7 @@ const NO_G_MAX = { left: 0, right: 0, brake: 0, accel: 0 };
 export default function ActiveRide() {
   const peaksHidden = usePeaksHidden();
   const navigate = useNavigate();
-  const { rideState, endRide, setRidePaused, updateLeanAngle, updateGForce } = useActiveRide();
+  const { rideState, endRide, setRidePaused, updateGForce } = useActiveRide();
   // The radio plays across the whole app during a ride and stops when the ride ends, however
   // it ends (the floating button goes with it: lib resetRadio clears the loaded station).
   const stopRadio = resetRadio;
@@ -159,7 +160,7 @@ export default function ActiveRide() {
   const voiceChannel = useVoiceChannel(rideState.isConvoyMode ? convoy.id ?? undefined : undefined, { priority: convoy.isLeader });
   const { isConnected, isMuted, speakingUsers, peerLinks, mutedUsers, peerSound, micSound, playBlocked, connect, disconnect, toggleMute, getAudioStreams } = voiceChannel;
   const { settings } = useSettings();
-  const { terms, canLean, showGroup } = useExperience();
+  const { terms, canLean, showGroup, motorised } = useExperience();
   // Riders who said they don't care about speed get distance as the hero number.
   const speedHero = settings.speedFocusEnabled;
   // The road's limit (lib/speedLimit): its sign by the speed, and the amber / red it sets when the rider has that on.
@@ -174,6 +175,11 @@ export default function ActiveRide() {
   useRegroupListener(rideState.isConvoyMode ? convoy.id : null, user?.id ?? null);
   // Waves / emoji reactions from pillions (and anyone else in the convoy).
   useReactionsListener(rideState.isConvoyMode ? convoy.id : null, user?.id ?? null);
+  // Passengers riding with this rider get the ride as it goes.
+  const carriedIn = settings.garageEnabled ? activeBike?.name ?? null : null;
+  const carryRef = useRef({ id: user?.id, vehicle: carriedIn });
+  carryRef.current = { id: user?.id, vehicle: carriedIn };
+  useCarryPassengers(rideState.isConvoyMode ? convoy.id : null, user?.id ?? null, carriedIn, settings.garageEnabled ? activeBike?.photos?.hero ?? null : null, convoy.members.map((m) => m.userId));
 
   // Nearby riders (opt-in, Blacktop map): pair up with riders close by, merge
   // convoys between leaders. Merge sync runs for every convoy rider so members
@@ -244,29 +250,44 @@ export default function ActiveRide() {
   // 10Hz is enough for the gauge and matches the 10Hz lean recording; each update re-renders this screen.
   // Also runs for the G meter on bikes (cornering G comes from the lean), even with the lean gauge off.
   const leanSensorOn = canLean && (settings.leanAngleEnabled || settings.gForceEnabled);
-  const leanAngle = useLeanAngle(leanSensorOn && rideState.isActive, 100);
+  // Under the map nothing here is seen, so it's drawn once a second (the overlay video still wants every reading);
+  // what's recorded comes straight from the sensors (recordLean / recordG) and isn't slowed.
+  const { isOpen: mapOver } = useMapOverlay();
+  const gaugeMs = mapOver && !settings.rideOverlayEnabled ? 1000 : 100;
   const leanForGRef = useRef<number | null>(null);
-  leanForGRef.current = canLean && leanAngle.isSupported && leanAngle.permissionGranted ? leanAngle.currentLean : null;
+  const leanOnRef = useRef(false);
+  const onLean = useCallback((lean: number) => {
+    leanForGRef.current = lean;
+    if (leanOnRef.current) recordLean(lean);
+  }, []);
+  const leanAngle = useLeanAngle(leanSensorOn && rideState.isActive, gaugeMs, onLean);
+  if (!canLean) leanForGRef.current = null;
 
   // G-force sensor - shared by the live gauge AND auto-rescue crash detection,
   // so there's a single devicemotion listener regardless of which feature(s) need it.
   // React state only updates while the G gauge is on (≈10Hz is plenty for a gauge); crash
   // detection reads each sample directly, so with only auto-rescue on the sensor never re-renders the screen.
+  const gOnRef = useRef(false);
+  gOnRef.current = settings.gForceEnabled;
   const crashSampleRef = useRef<(g: number) => void>(() => {});
   // Ground speed in m/s for the meter's cornering G (the ride's speed is in mph).
   const speedForGRef = useRef<number | null>(null);
   speedForGRef.current = rideState.isActive ? rideState.currentSpeed * 0.44704 : null;
   const gForce = useGForce(rideState.isActive && (settings.gForceEnabled || settings.autoRescueEnabled), {
     display: settings.gForceEnabled,
-    displayIntervalMs: 100,
+    displayIntervalMs: gaugeMs,
     leanRef: leanForGRef,
     speedRef: speedForGRef,
     initialVector: rideState.gEnvelope && rideState.gMax ? { envelope: rideState.gEnvelope, max: rideState.gMax } : undefined,
     initialMaxG: rideState.maxGForce,
-    onSample: useCallback((g: number) => crashSampleRef.current(g), []),
+    onSample: useCallback((g: number) => {
+      crashSampleRef.current(g);
+      if (gOnRef.current) recordG(g);
+    }, []),
   });
 
   // Check if ride has lean / G-force data for overlay
+  leanOnRef.current = leanOn;
   const hasLeanData = leanOn && leanAngle.isSupported;
   const hasGForceData = settings.gForceEnabled && gForce.isSupported;
 
@@ -351,7 +372,7 @@ export default function ActiveRide() {
   overlayRecorderRef.current = overlayRecorder;
   
   // Pending overlay blob to save after ride ID is available
-  const [pendingOverlayBlob, setPendingOverlayBlob] = useState<Blob | null>(null);
+  const [pendingOverlay, setPendingOverlay] = useState<OverlayRecording | null>(null);
   
   // Orientation tracking (respects system rotation lock)
   const { orientation } = useOrientationLock();
@@ -468,21 +489,20 @@ export default function ActiveRide() {
 
   // Save pending overlay blob once savedRideId becomes available
   useEffect(() => {
-    if (savedRideId && pendingOverlayBlob) {
+    if (savedRideId && pendingOverlay) {
       (async () => {
         try {
           console.log('[ActiveRide] Saving pending overlay to ride:', savedRideId);
-          await saveRideOverlayBlob(savedRideId, pendingOverlayBlob);
-          setRideOverlayAvailable(savedRideId, true);
+          if (await finishOverlay(pendingOverlay, savedRideId)) setRideOverlayAvailable(savedRideId, true);
         } catch (error) {
           console.error('[ActiveRide] Failed to persist overlay blob:', error);
           toast.error(tr("Failed to save overlay"));
         } finally {
-          setPendingOverlayBlob(null);
+          setPendingOverlay(null);
         }
       })();
     }
-  }, [savedRideId, pendingOverlayBlob, setRideOverlayAvailable]);
+  }, [savedRideId, pendingOverlay, setRideOverlayAvailable]);
 
   // The ride is saved: show the wrap-up card when there's something on it, else go Home.
   const wrapUpText = settings.safeArrivalText && !!cleanPhone(settings.emergencyContactPhone ?? '');
@@ -493,7 +513,7 @@ export default function ActiveRide() {
   }, [showSummary, savedRideId, wrapUpText, wrapUpPark]);
   // Home once the overlay video (if any) is stored: the receipt flies into History there.
   useEffect(() => {
-    if (!finishing || !savedRideId || pendingOverlayBlob) return;
+    if (!finishing || !savedRideId || pendingOverlay) return;
     flyReceipt({
       rideId: savedRideId,
       members: finalMembers,
@@ -509,7 +529,7 @@ export default function ActiveRide() {
     // Finished convoy lobbies are burned, so never route back into the lobby.
     navigate('/');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishing, savedRideId, pendingOverlayBlob]);
+  }, [finishing, savedRideId, pendingOverlay]);
 
   // Keep screen awake during active ride
   useEffect(() => {
@@ -550,13 +570,6 @@ export default function ActiveRide() {
     // Lists the fields it reads; the hook's return object is new every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideState.isActive, leanSensorOn, leanAngle.permissionGranted, leanAngle.requestPermission]);
-
-  // Sync lean angle to ride state for recording
-  useEffect(() => {
-    if (rideState.isActive && leanOn && leanAngle.isSupported) {
-      updateLeanAngle(leanAngle.currentLean);
-    }
-  }, [rideState.isActive, leanOn, leanAngle.isSupported, leanAngle.currentLean, leanAngle.maxLeanLeft, leanAngle.maxLeanRight, updateLeanAngle]);
 
   // Request G-force sensor permission when needed (iOS requires user gesture; falls
   // back to a request here if the Settings-time prompt was skipped/denied/reloaded)
@@ -674,13 +687,12 @@ export default function ActiveRide() {
     console.log('[ActiveRide] Ride ended by leader');
     stopRadio();
     toast.info(tr("Leader ended the {0}", [liveTerms().ride]));
+    await finishCarrying(carryRef.current.id, carryRef.current.vehicle);
     
     // Stop overlay recording and get the blob
-    const overlayBlob = await overlayRecorderRef.current.stopRecording();
+    const recorded = await overlayRecorderRef.current.stopRecording();
     overlayStartedRef.current = false;
-    if (overlayBlob) {
-      setPendingOverlayBlob(overlayBlob);
-    }
+    if (recorded) setPendingOverlay(recorded);
     
     // Use flushSync to ensure state updates are applied BEFORE endRide() triggers external store re-render
     flushSync(() => {
@@ -798,12 +810,13 @@ export default function ActiveRide() {
     // Kill any radio playback the moment the rider ends the ride
     stopRadio();
 
+    // A passenger's copy: the last of the ride, while the convoy's still there to send it through.
+    await finishCarrying(carryRef.current.id, carryRef.current.vehicle);
+
     // Stop overlay recording and get the blob first
-    const overlayBlob = await overlayRecorderRef.current.stopRecording();
+    const recorded = await overlayRecorderRef.current.stopRecording();
     overlayStartedRef.current = false;
-    if (overlayBlob) {
-      setPendingOverlayBlob(overlayBlob);
-    }
+    if (recorded) setPendingOverlay(recorded);
 
     // Use flushSync to ensure state updates are applied BEFORE endRide() triggers external store re-render
     flushSync(() => {
@@ -1150,6 +1163,8 @@ export default function ActiveRide() {
    */
   const afterRideSaved = (rideId: string, target: { name: string } | null) => {
     void autoNameRide(rideId, target);
+    const saved = storedRide(rideId);
+    if (saved) void shareRoadRatings(saved, endRef.current.settings, motorised).catch(() => {});
     setEndTarget(target);
     const ride = storedRide(rideId);
     const last = ride?.gpsPoints?.[ride.gpsPoints.length - 1];

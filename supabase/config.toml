@@ -12,6 +12,9 @@ verify_jwt = true
 [functions.place-search]
 verify_jwt = true
 
+[functions.vehicle-check]
+verify_jwt = true
+
 [functions.what3words]
 verify_jwt = true
 

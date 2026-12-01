@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useConvoyState, MAX_CONVOY_MEMBERS } from '@/features/convoy';
 import { useActiveRide } from '@/features/ride';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
-import { useRideRole, getRideRole } from '@/features/pillion';
+import { useRideRole, getRideRole, convoyQr } from '@/features/pillion';
 import { LobbyChat } from '@/features/convoy/components/LobbyChat';
 import { useWaypoints, WaypointList, DestinationSearch } from '@/features/waypoints';
 import { useSettings } from '@/features/settings';
@@ -411,7 +411,8 @@ export default function Lobby() {
     }
     if (!hasStartedRide.current) {
       hasStartedRide.current = true;
-      const success = beginRide();
+      // A ride already under way (backed out to the lobby) just gets its map; starting again would wipe it.
+      const success = rideState.isActive || beginRide();
       if (!success) return;
       // Mount the active-ride screen first, then lay the map overlay on top of
       // it so the rider can flip between map and ride UI.
@@ -419,8 +420,10 @@ export default function Lobby() {
       queueMicrotask(() => (dest ? openBlacktopMap(dest) : openBlacktopMap()));
       return;
     }
-    if (dest) openBlacktopMap(dest);
-    else openBlacktopMap();
+    // Set off already (everyone was ready, or the leader started while the waypoints were going in): the ride
+    // screen goes under the map, or closing the map landed back in the lobby.
+    if (rideState.isActive) navigate(rideRoute());
+    queueMicrotask(() => (dest ? openBlacktopMap(dest) : openBlacktopMap()));
   };
 
   const waitForControlChannel = async (timeoutMs = 1500) => {
@@ -710,9 +713,9 @@ export default function Lobby() {
         >
           <div className="bg-white p-6 rounded-3xl shadow-2xl">
             <QRCodeSVG
-              value={convoy.code}
+              value={convoyQr(convoy.code, user?.id)}
               size={220}
-              level="H"
+              level="M"
               includeMargin
               bgColor="#ffffff"
               fgColor="#000000"

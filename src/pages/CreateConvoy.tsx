@@ -2,6 +2,7 @@ import { shareOrigin } from '@/lib/platform';
 import { useNavigate } from 'react-router-dom';
 import { useConvoyState } from '@/features/convoy';
 import { useProfile } from '@/features/profile';
+import { convoyQr } from '@/features/pillion';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Users, Copy, Check, MessageSquare } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ const CREATE_COOLDOWN_AFTER_FAILURE_MS = 5000;
 export default function CreateConvoy() {
   const navigate = useNavigate();
   const { createConvoy } = useConvoyState();
-  const { profile } = useProfile();
+  const { profile, user } = useProfile();
   const { integration } = useDiscordIntegration();
   const [copied, setCopied] = useState(false);
   const [convoyCode, setConvoyCode] = useState<string | null>(null);
@@ -151,9 +152,9 @@ export default function CreateConvoy() {
               {/* QR Code */}
               <div className="bg-white p-4 rounded-2xl mb-4 landscape:mb-3">
                 <QRCodeSVG
-                  value={convoyCode}
-                  size={140}
-                  level="H"
+                  value={convoyQr(convoyCode, user?.id)}
+                  size={150}
+                  level="M"
                   includeMargin={false}
                   bgColor="#ffffff"
                   fgColor="#000000"

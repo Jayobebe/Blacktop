@@ -154,7 +154,7 @@ function RescueDrillScreens({ onClose }: { onClose: () => void }) {
               onSendNow={() => finish('timeout')}
               onTimeout={() => finish('timeout')}
             />
-            <div className="fixed top-0 inset-x-0 z-[61] flex justify-center safe-top pointer-events-none" role="dialog" data-state="open" aria-label={tr("Rescue drill")}>
+            <div className="fixed top-0 inset-x-0 z-[9001] flex justify-center safe-top pointer-events-none" role="dialog" data-state="open" aria-label={tr("Rescue drill")}>
               <span className="mt-3 rounded-full bg-accent text-accent-foreground px-4 py-1.5 text-xs font-black tracking-widest">
                 {tr("DRILL · NOTHING IS SENT")}
               </span>

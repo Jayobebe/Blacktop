@@ -32,6 +32,29 @@ interface Reaction {
   emoji: string;
 }
 
+/** Other small convoy messages that ride on the same channel (passengerRide); heard wherever the listener is mounted. */
+const EVENTS = ['passenger-ask', 'passenger-ride', 'passenger-photo'] as const;
+type ConvoyEvent = (typeof EVENTS)[number];
+const heard = new Map<ConvoyEvent, Set<(payload: unknown) => void>>();
+
+export function onConvoyMessage(event: ConvoyEvent, cb: (payload: unknown) => void): () => void {
+  const set = heard.get(event) ?? new Set();
+  heard.set(event, set);
+  set.add(cb);
+  return () => {
+    set.delete(cb);
+  };
+}
+
+export async function sendConvoyMessage(event: ConvoyEvent, payload: object): Promise<boolean> {
+  if (!channel) return false;
+  try {
+    return (await channel.send({ type: 'broadcast', event, payload })) === 'ok';
+  } catch {
+    return false;
+  }
+}
+
 let channel: ReturnType<typeof supabase.channel> | null = null;
 let lastSentAt = 0;
 
@@ -61,7 +84,9 @@ export function useReactionsListener(convoyId: string | null, userId: string | n
       const urgent = r.emoji === '🛑';
       if (urgent) haptics.heavy();
       toast(`${r.emoji}  ${describe(r)}`, { duration: urgent ? 6000 : 2500 });
-    }).subscribe();
+    });
+    for (const event of EVENTS) ch.on('broadcast', { event }, ({ payload }) => heard.get(event)?.forEach((cb) => cb(payload)));
+    ch.subscribe();
     channel = ch;
     return () => {
       if (channel === ch) channel = null;

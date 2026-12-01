@@ -5,6 +5,7 @@ import { useProximityState } from '@/features/proximity';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { metresText } from '@/lib/units';
+import { useMapOverlay } from '@/features/map/hooks/useMapOverlay';
 import { useNavShare } from '@/features/map/lib/navShare';
 import { useWindWarning, windColour } from '@/features/map/lib/windWarning';
 import { windText } from '@/lib/units';
@@ -138,6 +139,8 @@ export function RideDial({ gauge, position, members, accent, distanceUnit, rescu
   }, [position?.lat, position?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nav = useNavShare();
+  // Nothing to keep up to date under the big map.
+  const { isOpen: covered } = useMapOverlay();
 
   const flip = () => {
     if (!gauge) return;
@@ -240,7 +243,7 @@ export function RideDial({ gauge, position, members, accent, distanceUnit, rescu
           >
             {mapLoaded && (
               <Suspense fallback={null}>
-                <RideMiniMap position={position} heading={heading} zoom={zoom} route={nav.route} members={members} accent={accent} active={showing === 'map'} />
+                <RideMiniMap position={position} heading={heading} zoom={zoom} route={nav.route} members={members} accent={accent} active={showing === 'map' && !covered} />
               </Suspense>
             )}
             {/* The rider: always the middle of the map, pointing the way they're going (up). */}

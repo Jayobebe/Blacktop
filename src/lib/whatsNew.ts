@@ -43,6 +43,26 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-01b',
+      version: '1.37',
+      lines: [
+        { icon: 'map', text: tr("Every place on the map wears its own icon now: fuel the blue pump, a saved place the bookmark, cameras, coffee, all of them.") },
+        { icon: 'route', text: tr("Road ratings: see which roads ride best on the map, and help rate them if you like. Settings, Navigation.") },
+        { icon: 'garage', text: tr("Official checks in the Garage: tax, inspections and recalls from your country's register, with the dates on your calendar in a tap."), to: '/garage', link: tr("Garage") },
+        { icon: 'ride', text: tr("Passengers: scan your rider's QR and the ride goes in your History, on yellow paper with the vehicle you rode in.") },
+      ],
+    },
+    {
+      id: '2026-12-01',
+      version: '1.36',
+      lines: [
+        { icon: 'map', text: tr("The map holds still on you while you ride: no more small zooms in and out, and your pin stays on the road.") },
+        { icon: 'ride', text: tr("Long rides are safe: a whole day's track is kept in full, in a tenth of the room, and survives the app closing.") },
+        { icon: 'video', text: tr("Long rides' 3D flyovers and overlay videos come in parts of 15 minutes, to download one at a time or all together.") },
+        { icon: 'battery', text: tr("Easier on the battery: nothing plays under the map, and the backdrop keeps its own pace while you ride.") },
+      ],
+    },
+    {
       id: '2026-10-29f',
       version: '1.35',
       lines: [

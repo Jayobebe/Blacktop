@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, ChevronLeft } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useActiveRide } from '@/features/ride';
+import { useRideBasics } from '@/features/ride';
 import { useMapOverlay, closeBlacktopMap, resetBlacktopMap } from '../hooks/useMapOverlay';
 import { BlacktopMap } from './BlacktopMap';
 import { cn } from '@/lib/utils';
@@ -11,7 +11,7 @@ import { tr } from '@/lib/i18n';
 
 export function BlacktopMapOverlay() {
   const { isOpen, destination, ready, resetSeq } = useMapOverlay();
-  const { rideState } = useActiveRide();
+  const rideState = useRideBasics();
   const navigate = useNavigate();
   const location = useLocation();
   const [mountKey, setMountKey] = useState(0);

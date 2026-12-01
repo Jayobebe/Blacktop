@@ -4,9 +4,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useRideHistory, RidePhotos, RideSummary } from '@/features/ride';
 import { useGarage } from '@/features/garage';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Users, Trash2, Video, Download, Check, Film, Box, Share2, IdCard, Zap, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Users, UserRound, Trash2, Video, Download, Check, Film, Box, Share2, IdCard, Zap, ChevronRight } from 'lucide-react';
 import { formatDate, formatTime, formatDuration } from '@/lib/format';
-import { deleteRideOverlayBlob, getRideOverlayBlob } from '@/lib/overlayStore';
+import { deleteRideOverlayBlob, getRideOverlayParts } from '@/lib/overlayStore';
 import { convertWebmToMp4 } from '@/lib/convertToMp4';
 import { isTransparentOverlay } from '@/lib/overlayFrame';
 import { useEffect, useState } from 'react';
@@ -34,7 +34,7 @@ export default function RideDetail() {
   useEffect(() => {
     if (id) markRidesSeen([id]);
   }, [id]);
-  const { rides, deleteRide, addRidePhoto, removeRidePhoto, markRecordingSaved, removeRideRecording, clearRideOverlay } = useRideHistory();
+  const { allRides: rides, deleteRide, addRidePhoto, removeRidePhoto, markRecordingSaved, removeRideRecording, clearRideOverlay } = useRideHistory();
   const { bikes } = useGarage();
   const { settings } = useSettings();
   const { terms, canLean } = useExperience();
@@ -156,7 +156,13 @@ export default function RideDetail() {
                 {tr("Track")}
               </span>
             )}
-            {ride.isConvoyRide && (
+            {ride.passenger && (
+              <span className="flex items-center gap-1 text-xs font-medium text-[hsl(48_90%_60%)] bg-[hsl(48_90%_55%)]/10 px-2.5 py-1 rounded-lg">
+                <UserRound className="w-3.5 h-3.5" />
+                {tr("Passenger")}
+              </span>
+            )}
+            {ride.isConvoyRide && !ride.passenger && (
               <span className="flex items-center gap-1 text-xs font-medium text-accent bg-accent/10 px-2.5 py-1 rounded-full">
                 <Users className="w-3.5 h-3.5" />
                 {tr("Convoy")}
@@ -187,7 +193,7 @@ export default function RideDetail() {
               gMax: ride.gMax,
             }}
             bikeName={rideBike?.name ?? null}
-            bikePhoto={rideBike?.photos?.hero ?? null}
+            bikePhoto={ride.passenger ? ride.passenger.photo ?? null : rideBike?.photos?.hero ?? null}
             gForceSamples={ride.gForceSamples}
             earnedBadges={ride.earnedBadges}
             printedAt={ride.endedAt ?? ride.startedAt}
@@ -196,6 +202,7 @@ export default function RideDetail() {
             track={ride.track ?? null}
             convoy={!!ride.isConvoyRide}
             leg={ride.trip ?? null}
+            passenger={ride.passenger ?? null}
           />
         </div>
 
@@ -336,7 +343,7 @@ export default function RideDetail() {
         )}
 
         {/* Corner Report — scored from this ride's own GPS/lean trace */}
-        {(settings.leanAngleEnabled || settings.gForceEnabled) && !peaksHidden && <CornerReportCard ride={ride} />}
+        {(settings.leanAngleEnabled || settings.gForceEnabled) && !peaksHidden && !ride.passenger && <CornerReportCard ride={ride} />}
 
         {/* Shareable recap card */}
         <button
@@ -406,62 +413,64 @@ export default function RideDetail() {
               // Generate filename from ride name (same sanitization as recording)
               const baseName = ride.name || formatDate(ride.startedAt);
               const sanitized = baseName.replace(/[/\\?%*:|"<>]/g, '-').trim();
-              let filename = `${sanitized}-overlay.mp4`;
 
               try {
-                // Prefer persisted overlay blob (survives refresh)
-                let webmBlob = await getRideOverlayBlob(ride.id);
+                // A long ride's video is in parts, a quarter of an hour each.
+                const parts = await getRideOverlayParts(ride.id);
 
                 // Backward compat: try legacy blob URL if present
-                if (!webmBlob && ride.overlayBlobUrl) {
+                if (!parts.length && ride.overlayBlobUrl) {
                   const resp = await fetch(ride.overlayBlobUrl);
-                  webmBlob = await resp.blob();
+                  parts.push(await resp.blob());
                 }
 
-                if (!webmBlob) {
+                if (!parts.length) {
                   toast.error(tr("Overlay not available on this device anymore"));
                   return;
                 }
 
-                // A transparent overlay is the WebM as recorded: an MP4 can't keep transparency.
-                let mp4Blob: Blob;
-                if (isTransparentOverlay(webmBlob)) {
-                  filename = `${sanitized}-overlay.webm`;
-                  mp4Blob = new Blob([webmBlob], { type: 'video/webm' });
-                } else {
-                  // Convert WebM to MP4
-                  setOverlayProgress(0);
-                  toast.info(tr("Converting overlay to MP4..."));
-                  mp4Blob = await convertWebmToMp4(webmBlob, (progress) => {
-                    setOverlayProgress(progress);
-                  });
-                }
-
-                // Native app: the share sheet; the overlay is only cleared once it's been saved or sent.
-                if (isNativeApp()) {
-                  const shared = await shareFileNative(filename, mp4Blob);
-                  setOverlayProgress(null);
-                  if (shared) {
-                    await deleteRideOverlayBlob(ride.id);
-                    clearRideOverlay(ride.id);
+                let allSaved = true;
+                for (let i = 0; i < parts.length; i++) {
+                  const webmBlob = parts[i];
+                  // A transparent overlay is the WebM as recorded: an MP4 can't keep transparency.
+                  const transparent = isTransparentOverlay(webmBlob);
+                  const filename = `${sanitized}-overlay${parts.length > 1 ? `-${String(i + 1).padStart(2, '0')}` : ''}.${transparent ? 'webm' : 'mp4'}`;
+                  let file: Blob;
+                  if (transparent) {
+                    file = new Blob([webmBlob], { type: 'video/webm' });
+                  } else {
+                    setOverlayProgress(0);
+                    if (i === 0) toast.info(tr("Converting overlay to MP4..."));
+                    file = await convertWebmToMp4(webmBlob, (progress) => setOverlayProgress(Math.round(((i + progress / 100) / parts.length) * 100)));
                   }
-                  return;
+
+                  // Native app: the share sheet; the overlay is only cleared once every part's been saved or sent.
+                  if (isNativeApp()) {
+                    if (!(await shareFileNative(filename, file))) {
+                      allSaved = false;
+                      break;
+                    }
+                    continue;
+                  }
+
+                  const url = URL.createObjectURL(file);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = filename;
+                  a.style.display = 'none';
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  // A moment each: a browser drops downloads fired all at once.
+                  await new Promise((r) => setTimeout(r, 800));
+                  URL.revokeObjectURL(url);
                 }
 
-                const url = URL.createObjectURL(mp4Blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = filename;
-                a.style.display = 'none';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-
+                setOverlayProgress(null);
+                if (!allSaved) return;
                 await deleteRideOverlayBlob(ride.id);
                 clearRideOverlay(ride.id);
-                setOverlayProgress(null);
-                toast.success(tr("Overlay video downloaded!"));
+                if (!isNativeApp()) toast.success(tr("Overlay video downloaded!"));
               } catch (error) {
                 console.error('Failed to download overlay video:', error);
                 setOverlayProgress(null);

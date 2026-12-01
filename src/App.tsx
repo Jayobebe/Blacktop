@@ -15,7 +15,7 @@ import { MaintenanceNotifier } from "@/features/garage";
 import { EnterpriseSync } from "@/features/enterprise/components/EnterpriseSync";
 import { useProfile } from "@/features/profile";
 import { useSettings } from "@/features/settings";
-import { burnExpiredTrips, useRideSpeed } from "@/features/ride";
+import { burnExpiredTrips, getActiveRideStatus, packOldRides } from "@/features/ride";
 import { useMapOverlay, useMapPresenceTracker } from "@/features/map";
 import { RadioOverlay, PlayerProvider, FloatingRadioLayer } from "@/features/radio";
 
@@ -24,6 +24,7 @@ import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { AppBootSkeleton } from "@/components/skeletons";
 import { AppBackdrop } from "@/components/AppBackdrop";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { setMotionHeld } from "@/lib/homeHold";
 import { setBackdropCruise, surgeBackdrop } from "@/lib/backdropMotion";
 import { MapLoading } from "@/components/MapLoading";
 import { RouteMeta } from "@/components/RouteMeta";
@@ -38,7 +39,6 @@ import { StorageWatch } from "@/components/StorageWatch";
 import { ReceiptFlight } from "@/features/ride/components/ReceiptFlight";
 import { RouteRequestHost } from "@/features/convoy/components/RouteRequestHost";
 import { SpeedLimitFeed } from "@/components/SpeedLimitFeed";
-import { speedBands, useSpeedLimit } from "@/lib/speedLimit";
 import { NimiqFullscreenPrompt } from "@/components/NimiqFullscreenPrompt";
 import { BurnReveal } from "@/components/BurnFlameOverlay";
 import Onboarding from "./pages/Onboarding";
@@ -200,15 +200,11 @@ function PageTransition({ children }: { children: React.ReactNode }) {
  * Pull-to-refresh lives here too since it drives the same backdrop.
  */
 const CRUISE_MAP_LOADING = 6;
-const CRUISE_AMBER = 3.5;
-const CRUISE_RED = 7;
 const RIDE_SCREENS = new Set(["/ride", "/pillion"]);
 
 function BackdropHost({ mapOpen }: { mapOpen: boolean }) {
   const { pathname } = useLocation();
   const { ready: mapReady } = useMapOverlay();
-  const rideState = useRideSpeed();
-  const { settings } = useSettings();
   const mapLoading = mapOpen && !mapReady;
 
   useEffect(() => {
@@ -235,19 +231,20 @@ function BackdropHost({ mapOpen }: { mapOpen: boolean }) {
   }, [mapOpen]);
 
   const rideScreen = RIDE_SCREENS.has(pathname);
-  const onRide = pathname === "/ride" && rideState.isActive && settings.speedFocusEnabled;
-  const speed = rideState.currentSpeed;
-  const bands = speedBands(settings, useSpeedLimit());
-  const cruise = mapLoading
-    ? CRUISE_MAP_LOADING
-    : onRide && speed >= bands.red
-      ? CRUISE_RED
-      : onRide && speed >= bands.amber
-        ? CRUISE_AMBER
-        : 1;
+  // The lettering goes at its own pace on a ride too, whatever the vehicle's doing (the speed isn't read here at all).
+  const cruise = mapLoading ? CRUISE_MAP_LOADING : 1;
   useEffect(() => setBackdropCruise(cruise), [cruise]);
 
   const paused = mapOpen && mapReady;
+  // The page under the map isn't drawn and none of its animations run (.map-over in index.css).
+  useEffect(() => {
+    document.documentElement.classList.toggle("map-over", paused);
+    setMotionHeld(paused); // Home's globe and its lettering, drawn by script
+    return () => {
+      document.documentElement.classList.remove("map-over");
+      setMotionHeld(false);
+    };
+  }, [paused]);
   return (
     <>
       <AppBackdrop paused={paused} front={mapLoading} flat={rideScreen && !mapLoading} />
@@ -261,7 +258,16 @@ function AppRoutes() {
   useSettings(); // Initialize accent color on app load
 
   // Burn trips: drop unstarred rides past the chosen window (no-op when off).
-  useEffect(() => { burnExpiredTrips(); }, []);
+  useEffect(() => {
+    burnExpiredTrips();
+    // Rides saved before tracks were packed, once the app has settled.
+    const t = window.setTimeout(() => {
+      packOldRides();
+      // Pieces of an overlay video no ride will claim (the app closed mid-recording).
+      if (!getActiveRideStatus().isActive) void import("@/lib/overlayStore").then((m) => m.dropOverlayPieces());
+    }, 4000);
+    return () => window.clearTimeout(t);
+  }, []);
   useEffect(() => { if (!isLoading) prefetchPages(); }, [isLoading]);
 
   // Skeleton of Home while checking auth/profile status

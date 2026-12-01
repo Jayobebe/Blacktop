@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { MapPin, Navigation, UserPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RescueRequest } from '@/features/rescue';
@@ -23,8 +24,9 @@ interface RescueAlertProps {
 export function RescueAlert({ requests, isLeader, onAddWaypoint, onRespond, onDismiss }: RescueAlertProps) {
   if (requests.length === 0) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 safe-frame flex items-center justify-center p-3 bg-background/80 backdrop-blur-sm animate-fade-in">
+  // On the body, over the map too: a call for help mustn't wait for the map to be closed.
+  return createPortal(
+    <div className="fixed inset-0 z-[8900] safe-frame flex items-center justify-center p-3 bg-background/80 backdrop-blur-sm animate-fade-in">
       <div className="w-full max-w-sm max-h-full overflow-y-auto space-y-3 animate-scale-in">
         {requests.map((request) => (
           <div
@@ -83,6 +85,7 @@ export function RescueAlert({ requests, isLeader, onAddWaypoint, onRespond, onDi
           </div>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

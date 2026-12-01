@@ -22,6 +22,7 @@ import { isDemoModeActive } from '@/lib/demoMode';
 const WRITE_RPCS = new Set([
   'create_crew_event',
   'report_fuel_price',
+  'submit_road_ratings',
   'delete_crew_event',
   'rsvp_crew_event',
   'set_profile_country',
@@ -76,6 +77,7 @@ const WRITE_RPCS = new Set([
 ]);
 
 const WRITE_FUNCTIONS = new Set([
+  'vehicle-check',
   'burn-account',
   'account-recovery',
   'send-push',

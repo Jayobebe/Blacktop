@@ -24,6 +24,9 @@ export interface Corner {
   score: number;
   /** Seconds from ride start. */
   atSec: number;
+  /** The middle of it, for road ratings (map/lib/roadRatings). */
+  lat: number;
+  lng: number;
 }
 
 export interface CornerReport {
@@ -157,6 +160,8 @@ export function analyseCorners(ride: Pick<RideSession, 'gpsPoints' | 'distance' 
           maxLean: Math.round(maxLean),
           score: scoreCorner({ arc, radius, entrySpeed, apexSpeed, exitSpeed, maxLean }),
           atSec: Math.max(0, Math.round((slice[0].timestamp - startTs) / 1000)),
+          lat: slice[slice.length >> 1].lat,
+          lng: slice[slice.length >> 1].lng,
         });
         totalArc += arc;
       }
@@ -173,7 +178,7 @@ export function analyseCorners(ride: Pick<RideSession, 'gpsPoints' | 'distance' 
     corners,
     count: corners.length,
     averageScore: Math.round(avg),
-    bestScore: Math.max(...corners.map((c) => c.score)),
+    bestScore: corners.reduce((m, c) => Math.max(m, c.score), 0),
     grade: gradeFor(avg),
     cornersPerMile: Number((corners.length / miles).toFixed(1)),
     totalArc: Math.round(totalArc),

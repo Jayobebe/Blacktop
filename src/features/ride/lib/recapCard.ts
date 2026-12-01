@@ -52,10 +52,10 @@ function drawRoute(
 
   const lats = pts.map((p) => p.lat);
   const lngs = pts.map((p) => p.lng);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
+  const minLat = lats.reduce((a, b) => Math.min(a, b));
+  const maxLat = lats.reduce((a, b) => Math.max(a, b));
+  const minLng = lngs.reduce((a, b) => Math.min(a, b));
+  const maxLng = lngs.reduce((a, b) => Math.max(a, b));
   const latSpan = Math.max(1e-5, maxLat - minLat);
   const lngSpan = Math.max(1e-5, maxLng - minLng);
   const scale = Math.min(box.w / lngSpan, box.h / latSpan) * 0.86;

@@ -93,7 +93,12 @@ export function useRadarOverlay(
   currentSpeedMph: number,
   enabled = true,
   guiding = false,
+  /** The map is on screen: hidden, it neither plays nor asks for newer frames (it used to all ride long under the ride screen). */
+  visible = true,
 ) {
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const onVisibleRef = useRef<(v: boolean) => void>(() => {});
   const opacityRef = useRef(RADAR_OPACITY);
   opacityRef.current = guiding ? RADAR_OPACITY_GUIDING : RADAR_OPACITY;
   const frameCountRef = useRef(0);
@@ -114,8 +119,8 @@ export function useRadarOverlay(
     let stationarySince: number | null = null;
 
     // Combined freeze state: animate only while none of these are true.
-    const pauseFlags = { background: false, stationary: false };
-    let isFrozen = false;
+    const pauseFlags = { background: false, stationary: false, hidden: !visibleRef.current };
+    let isFrozen = pauseFlags.hidden;
 
     function clearFrames() {
       if (timerRef.current) {
@@ -172,7 +177,7 @@ export function useRadarOverlay(
     }
 
     function recomputeFrozenState() {
-      const shouldFreeze = pauseFlags.background || pauseFlags.stationary;
+      const shouldFreeze = pauseFlags.background || pauseFlags.stationary || pauseFlags.hidden;
       if (shouldFreeze === isFrozen) return;
       isFrozen = shouldFreeze;
       if (isFrozen) {
@@ -234,6 +239,7 @@ export function useRadarOverlay(
     }
 
     async function refreshTimeline() {
+      if (!visibleRef.current) return; // asked for as it's shown
       const data = await fetchTimelineThrottled();
       if (cancelled || !data) return;
       whenStyleReady(map, () => {
@@ -247,6 +253,15 @@ export function useRadarOverlay(
     // Re-check every 5 minutes; fetchTimelineThrottled() is a no-op network-wise
     // if a fetch already happened that recently (e.g. via another mount).
     refreshTimer = setInterval(refreshTimeline, TIMELINE_REFRESH_MS);
+    let shownAt = lastFetchedAt;
+    onVisibleRef.current = (v) => {
+      setPauseFlag('hidden', !v);
+      // Newer frames than the ones drawn (or none drawn yet).
+      if (v && (frameCountRef.current === 0 || Date.now() - Math.max(shownAt, lastFetchedAt) >= TIMELINE_REFRESH_MS)) {
+        shownAt = Date.now();
+        void refreshTimeline();
+      }
+    };
 
     // --- Guard 2: pause while backgrounded or stationary 2+ minutes ---
     App.addListener('appStateChange', ({ isActive }) => {
@@ -281,12 +296,15 @@ export function useRadarOverlay(
 
     return () => {
       cancelled = true;
+      onVisibleRef.current = () => {};
       if (refreshTimer) clearInterval(refreshTimer);
       if (stationaryCheckTimer) clearInterval(stationaryCheckTimer);
       appStateHandle?.remove();
       clearFrames();
     };
   }, [mapOrNull, enabled]);
+
+  useEffect(() => onVisibleRef.current(visible), [visible]);
 
   // Guiding on or off: the frame on screen takes the new strength straight away.
   useEffect(() => {

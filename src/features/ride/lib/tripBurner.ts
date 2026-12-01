@@ -1,4 +1,6 @@
 import { dropTripRides } from './trips';
+import { readRides, writeRides } from './rideStore';
+
 import { RideSession } from '@/types/blacktop';
 
 /**
@@ -10,7 +12,7 @@ import { RideSession } from '@/types/blacktop';
 
 export type BurnTripsInterval = 'off' | 'week' | 'month';
 
-export const RIDES_KEY = 'blacktop_rides';
+
 export const BURNED_TOTALS_KEY = 'blacktop_burned_ride_totals';
 /** Burned rides' logbook lines (no GPS), keyed by bikeId: the logbook keeps them after a burn. */
 export const BURNED_LOG_KEY = 'blacktop_burned_log_rides';
@@ -169,19 +171,20 @@ export function burnExpiredTrips(interval: BurnTripsInterval = readInterval(), n
   if (interval === 'off') return 0;
   const cutoff = now - INTERVAL_MS[interval];
 
-  const rides = readJson<RideSession[]>(RIDES_KEY, []);
+  const rides = readRides();
   const expired = (r: RideSession) =>
     !r.starred && r.endedAt !== null && new Date(r.endedAt).getTime() < cutoff;
   const burned = rides.filter(expired);
   if (burned.length === 0) return 0;
 
   const totals = { ...readJson<BurnedTotals>(BURNED_TOTALS_KEY, {}) };
-  for (const ride of burned) {
+  // (A ride as a passenger was never in the totals.)
+  for (const ride of burned.filter((r) => !r.passenger)) {
     const key = ride.bikeId || NO_BIKE;
     totals[key] = addRide(totals[key] ?? emptyAggregate(), ride);
   }
   const log = readBurnedLog();
-  for (const ride of burned) {
+  for (const ride of burned.filter((r) => !r.passenger)) {
     const key = ride.bikeId || NO_BIKE;
     log[key] = [...(log[key] ?? []).filter((x) => x.id !== ride.id), toBurnedLog(ride)];
   }
@@ -196,19 +199,17 @@ export function burnExpiredTrips(interval: BurnTripsInterval = readInterval(), n
     // and would be counted twice, so roll the totals back.
     const prevTotals = localStorage.getItem(BURNED_TOTALS_KEY);
     localStorage.setItem(BURNED_TOTALS_KEY, JSON.stringify(totals));
-    try {
-      localStorage.setItem(RIDES_KEY, JSON.stringify(rides.filter((r) => !expired(r))));
-    } catch (error) {
+    if (!writeRides(rides.filter((r) => !expired(r)))) {
       if (prevTotals === null) localStorage.removeItem(BURNED_TOTALS_KEY);
       else localStorage.setItem(BURNED_TOTALS_KEY, prevTotals);
-      throw error;
+      throw new Error('rides not written');
     }
   } catch (error) {
     console.error('[TripBurner] Failed to burn trips', error);
     return 0;
   }
 
-  for (const key of [BURNED_TOTALS_KEY, BURNED_LOG_KEY, RIDES_KEY]) {
+  for (const key of [BURNED_TOTALS_KEY, BURNED_LOG_KEY]) {
     window.dispatchEvent(new CustomEvent('bt-local-storage-change', { detail: { key } }));
   }
   // Burned rides come out of their trips too (lib/trips); a trip left with none goes. A saved route's

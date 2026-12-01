@@ -8,6 +8,8 @@ import "./blacktopMap.css";
 import { closeBlacktopMap, clearMapDestination, setBlacktopMapReady } from "../hooks/useMapOverlay";
 import { useRadarOverlay } from "../hooks/useRadarOverlay";
 import { useWindOverlay } from "../hooks/useWindOverlay";
+import { useServerCap } from "@/lib/serverCaps";
+import { useRoadRatings } from "../hooks/useRoadRatings";
 import { registerTileCacheProtocol, toCachedTileUrl } from "../lib/tileCache";
 import { calculateDistance, getCountryCode, getRecentLocations, placeDetails, saveRecentLocation, type MapSearchResult } from "../lib/placeSearch";
 import {
@@ -44,7 +46,7 @@ import { MapDestination } from "../types";
 import { deletePOI, getSavedPOIs, savePOI } from "../lib/poiStore";
 import { loadDarkMapStyle } from "../lib/darkStyle";
 import { getLastView, saveLastView } from "../lib/lastView";
-import { addPinLayers, clearCategoryPins, setMyPins, setPinsVisible, showCategoryPins, type PinInfo } from "../lib/mapPins";
+import { addPinLayers, clearCategoryPins, destinationTile, markerTile, setMyPins, setPinsVisible, showCategoryPins, type PinInfo } from "../lib/mapPins";
 import { addCardDropLayer, setCardDropData, type CardPin } from "../lib/cardDropLayer";
 import { CardDropPrompt } from "./CardDropPrompt";
 import { getActiveBikeIdSnapshot } from "@/features/garage/hooks/useGarage";
@@ -66,13 +68,14 @@ import {
 } from "@/features/hazards";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BookmarkPlus, ChevronDown, Clock3, Trash2, WifiOff } from "lucide-react";
+import { ArrowLeft, BookmarkPlus, Camera, Cctv, ScanEye, ChevronDown, Clock3, Trash2, WifiOff } from "lucide-react";
 import { useMapPresentUserIds } from "../hooks/useMapPresence";
 import { ACCENT_COLORS, useSettings } from "@/features/settings";
 import { useProfile } from "@/features/profile";
 
 import {
-  useActiveRide,
+  useRideBasics,
+  useRideSpeed,
   useSoloRoute,
   addSoloStop,
   removeSoloStopAt,
@@ -295,7 +298,9 @@ const clampNavZoom = (z: number) => Math.min(NAV_ZOOM_MAX, Math.max(NAV_ZOOM_MIN
 const SPEED_ZOOM_OUT = [0, 0.6, 1.2];
 /** With the colours tied to the road's limit (settings.speedLimitColours): one pull-out, on red. */
 const SPEED_ZOOM_LIMIT_RED = 1;
-const SPEED_ZOOM_SETTLE_MS = 4000;
+const SPEED_ZOOM_SETTLE_MS = 6000;
+/** And over it this long before pulling out, so a speed hovering on the line doesn't set the zoom going. */
+const SPEED_ZOOM_HOLD_MS = 1500;
 /** How fast the pull-out glides in or out (zoom levels a second), so it's a drift across a few fixes, never a step. */
 const SPEED_ZOOM_RATE = 0.25;
 const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -430,7 +435,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   /** A zoom made while the speed colours had the camera pulled out: held until recentre (see SPEED_ZOOM_OUT). */
   const zoomOverrideRef = useRef<number | null>(null);
   /** How far the speed colours have the camera pulled out now, and since when the speed has been asking for less. */
-  const speedZoomRef = useRef({ out: 0, lowerSince: 0, shown: 0, at: 0 });
+  const speedZoomRef = useRef({ out: 0, lowerSince: 0, higherSince: 0, shown: 0, at: 0 });
   /** The speed row (Report and the speed card): the follow camera keeps the rider just above it. */
   const speedRowRef = useRef<HTMLDivElement>(null);
   /** The haze the switch camera climbs into (opacity and scale set per frame, outside React). */
@@ -488,7 +493,10 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   const { terms, motorised } = useExperience();
   const motorisedRef = useRef(motorised);
   motorisedRef.current = motorised;
-  const { rideState } = useActiveRide();
+  // Only what the map needs of the ride: useActiveRide redrew all of this with every sensor reading.
+  const rideBasics = useRideBasics();
+  const { currentSpeed: rideSpeed } = useRideSpeed();
+  const rideState = { ...rideBasics, currentSpeed: rideSpeed };
   // Read from the long-lived GPS callback (it's bound once).
   const rideActiveRef = useRef(rideState.isActive);
   rideActiveRef.current = rideState.isActive;
@@ -557,8 +565,13 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     const z = speedZoomRef.current;
     const now = Date.now();
     if (want >= z.out) {
-      z.out = want;
       z.lowerSince = 0;
+      if (want === z.out) z.higherSince = 0;
+      else if (!z.higherSince) z.higherSince = now;
+      else if (now - z.higherSince >= SPEED_ZOOM_HOLD_MS) {
+        z.out = want;
+        z.higherSince = 0;
+      }
     } else if (!z.lowerSince) {
       z.lowerSince = now;
     } else if (now - z.lowerSince >= SPEED_ZOOM_SETTLE_MS) {
@@ -605,6 +618,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
 
   /** Off the follow view (a place, an overview): the padding goes, the picture staying where it is. */
   const dropFollowPadding = (m: MapLibreMap) => {
+    if (m.getRoll()) m.jumpTo({ roll: 0 }); // the ride's bank (the follow loop) goes with it
     const p = m.getPadding();
     if (!p.top && !p.bottom && !p.left && !p.right) return;
     const c = m.getCanvas();
@@ -667,9 +681,17 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   // clearMapDestination), drop the local route too — unless we're currently
   // in an active ride, in which case the convoy/waypoint effect above owns it.
   useEffect(() => {
-    if (rideState.isActive) return;
+    if (rideState.isActive) {
+      // Handed over as the ride starts (a lobby's Navigate sets off first, then opens the map): taken. It
+      // used to be dropped here once the map had been opened before, so the ride's map came up with no route.
+      // A convoy's plan has its own effect, above.
+      if (initialDestination && !(rideState.isConvoyMode && (nextWaypoint || convoy.destination))) setDestination(initialDestination);
+      return;
+    }
     setDestination(initialDestination ?? null);
     if (!initialDestination) setRoute(null);
+    // Only when the handed-over place changes or a ride starts or ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDestination, rideState.isActive]);
 
   // ── Map init ───────────────────────────────────────────────────────────────
@@ -700,6 +722,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         center: center as [number, number],
         zoom: initialDestination ? 15 : last?.zoom ?? 14,
         attributionControl: false,
+        // A little over 3D's tilt, so braking can dip the camera.
+        maxPitch: 66,
         // The switch camera's jumps zoom in quick steps: keep the tiles they asked for coming.
         cancelPendingTileRequestsWhileZooming: false,
       });
@@ -946,11 +970,13 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     return () => clearTimeout(t);
   }, [isVisible]);
 
+  const roadRatingsThere = useServerCap('roadRatings');
   // Turn-by-turn guidance on (declared up here for the GPS watch below).
   const [guiding, setGuiding] = useState(false);
   // Rain radar: lighter while guiding.
-  useRadarOverlay(map, displaySpeed, settings.weatherOverlayEnabled, guiding);
+  useRadarOverlay(map, displaySpeed, settings.weatherOverlayEnabled, guiding, isVisible !== false);
   // The wind as arrows over the view, like the radar (Settings → Navigation).
+  useRoadRatings(map, settings.roadRatingsEnabled && roadRatingsThere, isVisible !== false, guiding);
   useWindOverlay(map, settings.windOverlayEnabled, isVisible !== false, guiding);
   // Shared with other screens (Home locks its swipe deck while guiding).
   useEffect(() => {
@@ -1167,6 +1193,26 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     let pitch = 0;
     let zoomNow = 0;
     let pad = { ...NO_PADDING };
+    /** Where the padding is heading: measured twice a second, and small changes (a speed card a digit wider) left alone. */
+    let wantPad = { ...NO_PADDING };
+    let padAt = 0;
+    /** The ground under the rider (3D terrain), eased: read raw each frame, every step in the height data bobbed the camera in and out. */
+    let ground = 0;
+    // The camera has weight while guiding: it swings into a bend by how hard it's taken (turn rate times
+    // speed, the sideways G) with a little bank, and dips under braking. Part of the camera itself, so the
+    // pin, the route and every other marker stay on the map: done as a CSS tilt of the canvas (until 2026-12-01)
+    // it needed the picture scaled up to hide its edges, which pumped in and out with every wobble of the GPS
+    // speed and slid the map from under the markers.
+    const SWING_MAX = 7;
+    const BANK_MAX = 6;
+    const STIFF = 40;
+    const DAMP = 2 * Math.sqrt(STIFF) * 0.8;
+    const sway = { dip: 0, swing: 0, bank: 0 };
+    const swayV = { dip: 0, swing: 0, bank: 0 };
+    let yawRate = 0;
+    const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+    /** Nothing under `dead`: noise in the GPS speed isn't braking. */
+    const past = (v: number, dead: number) => Math.sign(v) * Math.max(0, Math.abs(v) - dead);
     const BLEND_MS = 900;
     const turn = (a: number, b: number) => ((((b - a) % 360) + 540) % 360) - 180;
     const frame = (now: number) => {
@@ -1174,7 +1220,9 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       const track = trackRef.current;
       if (!track.hasFix) return;
       // The frame's own time (on the same clock as the fixes' Date.now()), so each frame moves by exactly its share.
-      const t = performance.timeOrigin + now;
+      // (Not performance.timeOrigin: that clock stops while the phone sleeps, and after it everything here ran
+      // minutes behind the fixes, so the camera never took the rider back.)
+      const t = Date.now() - (performance.now() - now);
       // Thermal mode and reduced motion: straight to each fix, one frame a fix, nothing in between.
       const still = isThermal() || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       const dt = still ? 1e3 : last ? Math.min(0.1, (now - last) / 1000) : 0;
@@ -1193,6 +1241,11 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         !map.isMoving(); // another camera move (or a hand) has it; the loop glides back once it ends
       if (!canFollow) {
         following = false;
+        yawRate = 0;
+        sway.dip = sway.swing = sway.bank = swayV.dip = swayV.swing = swayV.bank = 0;
+        if (!map.getCenterClampedToGround()) map.setCenterClampedToGround(true);
+        // Let go of mid-bend: level again.
+        if (map.getRoll() && !map.isMoving() && !orbitingRef.current && !returnStopRef.current) map.easeTo({ roll: 0, duration: 300 });
       } else {
         if (!following) {
           following = true;
@@ -1202,13 +1255,20 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           zoomNow = map.getZoom();
           const p = map.getPadding();
           pad = { top: p.top ?? 0, bottom: p.bottom ?? 0, left: p.left ?? 0, right: p.right ?? 0 };
+          padAt = 0;
+          ground = map.getCenterElevation();
         }
         const k = (tau: number) => 1 - Math.exp(-dt / tau);
         const wantBearing = headingRef.current ?? track.heading ?? bearing;
-        bearing += turn(bearing, wantBearing) * k(0.6);
+        const turned = turn(bearing, wantBearing) * k(0.6);
+        bearing += turned;
         const wantPitch = threeDRef.current ? THREE_D_PITCH : 0;
         pitch += (wantPitch - pitch) * k(0.4);
-        const wantPad = followPadding();
+        if (!padAt || now - padAt > 500) {
+          const p = followPadding();
+          if (!padAt || Math.abs(p.top - wantPad.top) > 24 || Math.abs(p.left - wantPad.left) > 24) wantPad = p;
+          padAt = now;
+        }
         pad = {
           top: pad.top + (wantPad.top - pad.top) * k(0.4),
           bottom: pad.bottom + (wantPad.bottom - pad.bottom) * k(0.4),
@@ -1229,9 +1289,46 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           if (u >= 1) blend = null;
           busy = true;
         }
+        // The sway's springs, a little under critical: one soft overshoot.
+        const { speed, accel } = motionRef.current;
+        const swaying = !still && guidingRef.current;
+        if (swaying && dt > 0) yawRate += (lim(turned / dt, 120) - yawRate) * k(0.2);
+        const sideG = swaying ? (speed * yawRate * (Math.PI / 180)) / 9.81 : 0;
+        const want = {
+          dip: swaying ? lim(-past(accel, 0.8) * 2, 5) : 0,
+          swing: lim(past(sideG, 0.03) * 14, SWING_MAX),
+          // Looking straight down a bank is only a turn: it comes in with the tilt.
+          bank: lim(past(sideG, 0.03) * 12, BANK_MAX) * Math.min(1, pitch / 45),
+        };
+        let swayBusy = false;
+        for (const key of ["dip", "swing", "bank"] as const) {
+          if (still) {
+            sway[key] = swayV[key] = 0;
+            continue;
+          }
+          const h = Math.min(dt, 0.033);
+          swayV[key] += (STIFF * (want[key] - sway[key]) - DAMP * swayV[key]) * h;
+          sway[key] += swayV[key] * h;
+          if (Math.abs(sway[key]) > 0.02 || Math.abs(swayV[key]) > 0.05) swayBusy = true;
+          else if (!want[key]) sway[key] = swayV[key] = 0;
+        }
+        // On 3D terrain the height under the camera is ours, eased; MapLibre's own clamp reads it raw every frame.
+        const height = map.queryTerrainElevation(center);
+        if (height == null) ground = 0;
+        else ground += (height - ground) * k(1.2);
+        if (map.getCenterClampedToGround() !== (height == null)) map.setCenterClampedToGround(height == null);
         ownMove = true;
-        map.jumpTo({ center, zoom, bearing, pitch, padding: pad });
+        map.jumpTo({
+          center,
+          zoom,
+          bearing: bearing + sway.swing,
+          pitch: Math.max(0, Math.min(66, pitch + sway.dip)),
+          roll: sway.bank,
+          padding: pad,
+          ...(height == null ? {} : { elevation: ground }),
+        });
         ownMove = false;
+        busy = busy || swayBusy || (!still && height != null && Math.abs(height - ground) > 0.3);
         busy =
           busy ||
           (!still && Math.abs(turn(bearing, wantBearing)) > 0.05) ||
@@ -1254,11 +1351,16 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     const onResize = () => {
       if (!ownMove) kickFollowRef.current();
     };
-    map.on("resize", onResize);
+    const onTurned = () => {
+      padAt = 0; // a new screen shape: where the rider belongs is measured afresh
+      onResize();
+    };
+    map.on("resize", onTurned);
     map.on("moveend", onResize);
     return () => {
       cancelAnimationFrame(raf);
-      map.off("resize", onResize);
+      map.setCenterClampedToGround(true);
+      map.off("resize", onTurned);
       map.off("moveend", onResize);
       kickFollowRef.current = () => {};
     };
@@ -1293,7 +1395,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       el.style.boxShadow = "0 0 0 2px rgba(0,0,0,0.4)";
       el.textContent = letter;
       const at = trackRef.current.hasFix ? trackRef.current.position(Date.now()) : userLocation;
-      userMarkerRef.current = new maplibregl.Marker({ element: el })
+      userMarkerRef.current = new maplibregl.Marker({ element: el, subpixelPositioning: true }) // moved every frame: rounded, it shivered
         .setLngLat([at.lng, at.lat])
         .addTo(map);
       // Own pin always sits above convoy member pins.
@@ -1326,10 +1428,15 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     }
 
     if (destination && Number.isFinite(destination.lat) && Number.isFinite(destination.lng)) {
-      const marker = new maplibregl.Marker({ color: accentColor })
-        .setLngLat([destination.lng, destination.lat])
-        .addTo(map);
-      markerRef.current = marker;
+      let live = true;
+      // The same tile as every other place on the map, with a flag.
+      void destinationTile(accentColor).then((el) => {
+        if (!live) return;
+        markerRef.current = new maplibregl.Marker({ element: el }).setLngLat([destination.lng, destination.lat]).addTo(map);
+      });
+      return () => {
+        live = false;
+      };
     }
   }, [map, destination, accentColor]);
 
@@ -1444,20 +1551,10 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     cameraMarkersRef.current = [];
 
     cameras.forEach((cam) => {
-      const color =
-        cam.type === "speed"
-          ? "hsl(var(--destructive))"
-          : cam.type === "alpr"
-            ? "hsl(var(--warning))"
-            : "hsl(var(--muted-foreground))";
       const el = document.createElement("div");
-      el.style.width = "22px";
-      el.style.height = "22px";
-      el.style.display = "flex";
-      el.style.alignItems = "center";
-      el.style.justifyContent = "center";
-      el.style.filter = "drop-shadow(0 0 3px rgba(0,0,0,0.8))";
-      el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>`;
+      // The tile and icon the camera banner and the ride dial use for it.
+      const look = cam.type === "speed" ? (["camera", Camera, "#ef4444"] as const) : cam.type === "alpr" ? (["alpr", ScanEye, "#f59e0b"] as const) : (["cctv", Cctv, "#64748b"] as const);
+      void markerTile(look[0], look[1], look[2], 24).then((c) => el.appendChild(c));
       el.title =
         cam.type === "speed"
           ? (cam.maxspeed ? tr("Speed camera ({0})", [cam.maxspeed]) : tr("Speed camera"))
@@ -2193,27 +2290,16 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     };
   }, [map, pinKey, isVisible]);
 
-  // The camera has weight. Panning by hand sways the map the way it's dragged:
-  // the drag's speed is averaged (so the lean turns smoothly as a finger
-  // circles). While guiding, the ride does it: the camera swings into a bend by
-  // how hard it's being taken (turn rate times speed, the sideways G) with a
-  // little bank, dips under braking and lifts pulling away. Either way the tilt
-  // hangs on a damped spring that lags a touch behind, carries through a change
-  // of direction and settles with a slight overshoot, as a camera with some mass
-  // would. A few degrees of 3D tilt on the canvas alone (its container, which
-  // MapLibre reads the finger from, stays put, so the drag stays under it). Only
-  // a transform; it runs on its own frames while guiding with the map on screen,
-  // otherwise only while it moves, and is cleared once still.
-  const navSway = guiding && isVisible;
+  // Panning by hand sways the map the way it's dragged: the drag's speed is averaged
+  // (so the lean turns smoothly as a finger circles) and the tilt hangs on a damped
+  // spring. A few degrees of 3D tilt on the canvas alone (its container, which MapLibre
+  // reads the finger from, stays put, so the drag stays under it). Only a transform; it
+  // runs only while it moves, and is cleared once still. (The ride's own sway is the
+  // follow loop's, part of the camera.)
   useEffect(() => {
     if (!map || isThermal() || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const canvas = map.getCanvas();
     const MAX = 3; // degrees, from a finger
-    // From the ride: more (asked for after a night ride, 2026-10-27). The canvas turns about the
-    // rider's own pin (transform-origin, below), so the road under the pin stays where it is
-    // however far it swings, and the pin (a DOM marker, which doesn't tilt) never leaves it.
-    const RIDE_MAX = 7;
-    const RIDE_ROLL = 6;
     const STIFF = 55; // spring (1/s²): how hard the tilt is pulled towards the lean
     const DAMP = 2 * Math.sqrt(STIFF) * 0.72; // a little under critical: one soft overshoot
     /** The finger's speed, averaged (px per ms). */
@@ -2224,33 +2310,6 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     let last: { x: number; y: number; t: number } | null = null;
     let raf = 0;
     let prev = 0;
-    /** Bank (degrees about the screen's middle), on its own lighter spring. */
-    let roll = 0;
-    let rollSpin = 0;
-    let bearingWas: number | null = null;
-    let yawRate = 0;
-    /** What the ride asks of the camera: only while following (not panned away, not round a pin). */
-    const fromRide = (dt: number) => {
-      if (!navSway || orbitingRef.current || Date.now() - lastInteractionAtRef.current < LOCATE_RESUME_DELAY_MS) {
-        bearingWas = null;
-        yawRate *= Math.exp(-dt * 6);
-        return { x: 0, y: 0, roll: 0 };
-      }
-      const b = map.getBearing();
-      const raw = bearingWas == null || dt <= 0 ? 0 : (((b - bearingWas + 540) % 360) - 180) / dt;
-      bearingWas = b;
-      yawRate += (Math.max(-120, Math.min(120, raw)) - yawRate) * Math.min(1, dt * 6); // deg/s, smoothed
-      const { speed, accel } = motionRef.current;
-      const sideG = (speed * yawRate * (Math.PI / 180)) / 9.81; // the bend's sideways G
-      const rideClamp = (v: number) => Math.max(-RIDE_MAX, Math.min(RIDE_MAX, v));
-      return {
-        // Braking (accel < 0) tips the top away: the nose dips.
-        x: rideClamp(-accel * 2.2),
-        // Swung towards the inside of the bend, up to the limit at about half a G.
-        y: rideClamp(sideG * 14),
-        roll: Math.max(-RIDE_ROLL, Math.min(RIDE_ROLL, sideG * 12)),
-      };
-    };
     const pointOf = (ev: unknown) => {
       const t = (ev as TouchEvent).touches?.[0] ?? (ev as TouchEvent).changedTouches?.[0];
       const p = t ?? (ev as MouseEvent);
@@ -2264,43 +2323,27 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       const fade = Math.exp(-dt * (last ? 5 : 9));
       vel = { x: vel.x * fade, y: vel.y * fade };
       // The side the map is pulled towards dips away, as a camera swinging after it would see.
-      const ride = fromRide(dt);
-      const want = { x: clamp(-vel.y * 4) + ride.x, y: clamp(vel.x * 4) + ride.y };
-      rollSpin += (STIFF * 0.6 * (ride.roll - roll) - DAMP * 0.8 * rollSpin) * dt;
-      roll += rollSpin * dt;
+      const want = { x: clamp(-vel.y * 4), y: clamp(vel.x * 4) };
       spin = {
         x: spin.x + (STIFF * (want.x - tilt.x) - DAMP * spin.x) * dt,
         y: spin.y + (STIFF * (want.y - tilt.y) - DAMP * spin.y) * dt,
       };
       tilt = { x: tilt.x + spin.x * dt, y: tilt.y + spin.y * dt };
       const still =
-        !navSway &&
         !last &&
-        Math.abs(roll) < 0.01 &&
         Math.hypot(tilt.x, tilt.y) < 0.01 &&
         Math.hypot(spin.x, spin.y) < 0.02 &&
         Math.hypot(vel.x, vel.y) < 0.005;
       if (still) {
         canvas.style.transform = "";
-        canvas.style.transformOrigin = "";
         tilt = spin = vel = { x: 0, y: 0 };
-        roll = rollSpin = 0;
         raf = 0;
         prev = 0;
         return;
       }
-      const lean = Math.min(1, (Math.hypot(tilt.x, tilt.y) + Math.abs(roll)) / RIDE_MAX);
-      // Turned about the rider's pin while following them (else about the middle, for a finger).
-      const pin = userMarkerRef.current?.getElement().getBoundingClientRect();
-      // (The container's box, not the canvas's: the canvas's own is the turned one.)
-      const box = map.getContainer().getBoundingClientRect();
-      const about =
-        navSway && pin && box.width
-          ? `${(((pin.left + pin.width / 2 - box.left) / box.width) * 100).toFixed(1)}% ${(((pin.top + pin.height / 2 - box.top) / box.height) * 100).toFixed(1)}%`
-          : "50% 50%";
-      canvas.style.transformOrigin = about;
-      // Scaled up enough that the edges never show, more when turned about a point off the middle.
-      canvas.style.transform = `perspective(1400px) rotateX(${tilt.x.toFixed(3)}deg) rotateY(${tilt.y.toFixed(3)}deg) rotateZ(${roll.toFixed(3)}deg) scale(${(1 + 0.16 * lean).toFixed(4)})`;
+      const lean = Math.min(1, Math.hypot(tilt.x, tilt.y) / 7);
+      // Scaled up enough that the edges never show.
+      canvas.style.transform = `perspective(1400px) rotateX(${tilt.x.toFixed(3)}deg) rotateY(${tilt.y.toFixed(3)}deg) scale(${(1 + 0.16 * lean).toFixed(4)})`;
       raf = requestAnimationFrame(frame);
     };
     const run = () => {
@@ -2330,7 +2373,6 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     map.on("dragstart", onStart);
     map.on("drag", onDrag);
     map.on("dragend", onEnd);
-    if (navSway) run();
     return () => {
       map.off("dragstart", onStart);
       map.off("drag", onDrag);
@@ -2338,7 +2380,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       cancelAnimationFrame(raf);
       canvas.style.transform = "";
     };
-  }, [map, navSway]);
+  }, [map]);
 
   // A hand on the map stops the switch back where it's got to.
   useEffect(() => {
@@ -2905,8 +2947,9 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           pitch: threeDRef.current ? THREE_D_PITCH : 0,
           essential: true,
         };
-        // Close by (usually already on the way): a glide, not a fly-out-and-back.
-        if (haversineM(centre.lat, centre.lng, userLocation.lat, userLocation.lng) < 3000) map.easeTo({ ...camera, duration: 900 });
+        // Close by (usually already on the way): the follow loop glides there. An ease to this one spot let the
+        // rider ride out from under it every time the route was redrawn.
+        if (hasFollowedUserRef.current && haversineM(centre.lat, centre.lng, userLocation.lat, userLocation.lng) < 3000) kickFollowRef.current();
         else map.flyTo(camera);
       }
     };
@@ -2928,7 +2971,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   }, [route]);
   useEffect(() => {
     const nav = turnByTurn.nav;
-    if (!map || !nav || !guiding || !navProgressNow) return;
+    if (!map || !nav || !guiding || !navProgressNow || !isVisible) return; // hidden: caught up as it's shown
     const along = navProgressNow.along;
     if (trimmedAlongRef.current != null && Math.abs(along - trimmedAlongRef.current) < 15) return;
     const source = map.getSource(ROUTE_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
@@ -2937,7 +2980,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     const coordinates = remainingLine(nav, along);
     if (coordinates.length < 2) return;
     source.setData({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: {} });
-  }, [map, turnByTurn.nav, guiding, navProgressNow]);
+  }, [map, turnByTurn.nav, guiding, navProgressNow, isVisible]);
 
   // ── Rescue route (secondary, always on top) ────────────────────────────────
   // When any convoy member fires the rescue button, everyone's map gains a
@@ -3026,6 +3069,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       // Soft breathing glow.
       let t = 0;
       pulse = setInterval(() => {
+        if (!isVisibleRef.current || isThermal()) return;
         t += 0.12;
         const wave = (Math.sin(t) + 1) / 2; // 0..1
         try {

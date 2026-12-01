@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { BTLogo } from '@/components/BTLogo';
-import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Lock,
+import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Spline, Lock,
   Maximize,
   HardDrive, ChevronRight,
 } from 'lucide-react';
@@ -44,6 +44,7 @@ import { useGarage } from '@/features/garage';
 import { BurnFlameOverlay, markBurnReveal } from '@/components/BurnFlameOverlay';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { PageTips } from '@/features/guide';
+import { useServerCap } from '@/lib/serverCaps';
 import { getBlocked, clearBlocked } from '@/features/proximity';
 import { clearParkedSpot } from '@/lib/parkedSpot';
 import { CollapsibleSection } from '@/features/settings/components/CollapsibleSection';
@@ -80,6 +81,7 @@ export default function Settings() {
   const { burnAllData, stats } = useRideHistory();
   const { burnGarage } = useGarage();
   const exp = useExperience();
+  const roadRatings = useServerCap('roadRatings');
   // The same on every render of a build, so the hook order never changes.
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const nimiqFull = __STORE_BUILD__ ? false : useNimiqFullscreen();
@@ -1257,6 +1259,41 @@ export default function Settings() {
                 />
               </div>
 
+              {roadRatings && (
+                <div className="space-y-3" data-tip="road-ratings">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="pr-2">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Spline className="w-4 h-4 text-accent" />
+                        <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Road Ratings")}</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {tr("Roads on the Blacktop map coloured by how good they are to ride, from riders' corner reports. Zoom out for areas.")}
+                      </p>
+                    </div>
+                    <Switch checked={settings.roadRatingsEnabled} onCheckedChange={(v) => updateSetting('roadRatingsEnabled', v)} aria-label={tr("Road Ratings")} />
+                  </div>
+                  {exp.motorised && (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="pr-2">
+                        <p className="text-sm font-medium">{tr("Help rate roads")}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {settings.logPeakTelemetry === false
+                            ? tr("Off while your peaks are private: corner scores stay on your phone with them.")
+                            : tr("After a ride, each corner's score goes to the map with where the corner is, and nothing else: not you, your speed, your vehicle or when. Nothing near where a ride starts or ends is sent.")}
+                        </p>
+                      </div>
+                      <Switch
+                        checked={settings.rateRoads && settings.logPeakTelemetry !== false}
+                        disabled={settings.logPeakTelemetry === false}
+                        onCheckedChange={(v) => updateSetting('rateRoads', v)}
+                        aria-label={tr("Help rate roads")}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Route className="w-4 h-4 text-accent" />
@@ -1583,6 +1620,13 @@ export default function Settings() {
         when={!languageOpen}
         scroll
         tips={[{ target: '[data-tip="settings-medical"]', text: tr("Your Medical ID shows on the crash screens for whoever helps you. Fill in only what you'd want a stranger to read.") }]}
+      />
+      {/* Road ratings, once Navigation is open and they're on screen. */}
+      <PageTips
+        page="settings-road-ratings"
+        when={!languageOpen}
+        scroll
+        tips={[{ target: '[data-tip="road-ratings"]', text: tr("See which roads ride best on the map, and help rate them if you like: only the corners' scores are sent.") }]}
       />
       {/* Wind warnings and the wind layer. */}
       <PageTips

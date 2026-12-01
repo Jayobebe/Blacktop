@@ -260,6 +260,7 @@ export function ReceiptFlight() {
             gForceSamples={flight.gForceSamples}
             convoy={flight.convoy}
             leg={flight.leg}
+            passenger={flight.passenger}
             onBadgesEarned={onBadgesEarned}
           />
         </div>

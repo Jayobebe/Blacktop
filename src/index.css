@@ -888,6 +888,23 @@
   background-color: #e2f6ea;
 }
 
+/* A ride as someone's passenger prints on pale yellow stock. */
+.receipt-passenger {
+  --paper: #fdf3c4;
+  --paper-shadow: #e8d48a;
+  --ink: #5a4306;
+  --ink-soft: #8a6f25;
+  box-shadow:
+    0 30px 60px -20px rgba(0,0,0,0.7),
+    0 10px 30px -10px rgba(0,0,0,0.5),
+    inset 0 0 40px rgba(190,150,30,0.14);
+}
+.receipt-passenger + .receipt-edge-bottom,
+.receipt-edge-top.receipt-edge-passenger,
+.receipt-edge-bottom.receipt-edge-passenger {
+  background-color: #fdf3c4;
+}
+
 /* Convoy rides print on pale blue stock. */
 .receipt-convoy {
   --paper: #e2eefc;
@@ -2094,3 +2111,15 @@ html.thermal .radio-mica {
   .credits-tick { animation: none; }
 }
 html.thermal .credits-tick { animation: none; }
+
+
+/* The map is over the page: the page isn't drawn and its animations stand still (they'd run on underneath all ride).
+   Anything that must show over the map is on the body (the crash check, rescue alerts, toasts). */
+html.map-over .page-safe-x {
+  visibility: hidden;
+}
+html.map-over .page-safe-x *,
+html.map-over .page-safe-x *::before,
+html.map-over .page-safe-x *::after {
+  animation-play-state: paused !important;
+}

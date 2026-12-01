@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, User, Clock, Route, Pencil, Star, Flame, ChevronDown, Trophy, Timer, Zap, Disc3 as BikeIcon } from 'lucide-react';
+import { Users, User, UserRound, Clock, Route, Pencil, Star, Flame, ChevronDown, Trophy, Timer, Zap, Disc3 as BikeIcon } from 'lucide-react';
 import { formatDuration, formatDistance, formatDate, formatSpeed, getDistanceLabel, getSpeedLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useExperience } from '@/features/experience';
@@ -39,7 +39,7 @@ export default function History() {
   const demoOn = isDemoModeActive();
   const peaksHidden = usePeaksHidden();
   const navigate = useNavigate();
-  const { rides, updateRideName, updateRideBike, toggleRideStarred } = useRideHistory();
+  const { allRides: rides, updateRideName, updateRideBike, toggleRideStarred } = useRideHistory();
   const trips = useTrips();
   const tripById = new Map(trips.map((t) => [t.id, t]));
   const shownTrips = new Set<string>();
@@ -238,7 +238,12 @@ export default function History() {
                       </div>
                     )}
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      {ride.isConvoyRide ? (
+                      {ride.passenger ? (
+                        <span className="flex items-center gap-1 text-[10px] text-[hsl(48_90%_60%)] bg-[hsl(48_90%_55%)]/10 px-2 py-0.5 rounded-lg font-medium">
+                          <UserRound className="w-2.5 h-2.5" />
+                          {ride.passenger.vehicle ? tr("Passenger · {0}", [ride.passenger.vehicle]) : tr("Passenger")}
+                        </span>
+                      ) : ride.isConvoyRide ? (
                         <span className="flex items-center gap-1 text-[10px] text-[hsl(212_80%_66%)] bg-[hsl(212_80%_60%)]/10 px-2 py-0.5 rounded-lg font-medium">
                           <Users className="w-2.5 h-2.5" />
                           {tr("Convoy")}
@@ -269,7 +274,7 @@ export default function History() {
                       {isLatest && (
                         <span className="text-[10px] text-accent font-semibold">{tr("Latest")}</span>
                       )}
-                      {settings.garageEnabled && bikes.length > 0 && (
+                      {settings.garageEnabled && bikes.length > 0 && !ride.passenger && (
                         <div onClick={(e) => e.stopPropagation()} className="ml-auto">
                           <Select
                             value={ride.bikeId ?? 'none'}
@@ -300,7 +305,7 @@ export default function History() {
                     <span>{tr("Avg:")}{" "}{formatSpeed(ride.averageSpeed, settings.speedUnit)} {getSpeedLabel(settings.speedUnit)}</span>
                     <span>
                       {tr("Max:")}{" "}
-                      {peaksHidden ? PEAK_HIDDEN : `${formatSpeed(ride.maxSpeed, settings.speedUnit)} ${getSpeedLabel(settings.speedUnit)}`}
+                      {peaksHidden || ride.passenger?.peaks === false ? PEAK_HIDDEN : `${formatSpeed(ride.maxSpeed, settings.speedUnit)} ${getSpeedLabel(settings.speedUnit)}`}
                     </span>
                   </div>
                 )}

@@ -19,6 +19,7 @@ import { getExperience } from '@/features/experience/lib/profile';
 import { SpeedFilter, speedLimitsFor } from '../lib/speedFilter';
 import { countUsage } from '@/lib/usage';
 import { sessionUser } from '@/lib/sessionUser';
+import { keepPeaks, packG, packLean, packPoints, unpackG, unpackLean, unpackPoints } from '../lib/trackCodec';
 
 const SPEED_SMOOTHING_FACTOR = 0.75; // Higher = more responsive to current reading
 const MIN_SPEED_THRESHOLD = 0.3; // mph - very low threshold to catch movement early
@@ -117,23 +118,90 @@ let lastPersistAt = 0;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let persistedFlags = '';
 
-type CompactSamples = { t0: number; data: number[] };
+/**
+ * What's saved is the ride's figures and the newest stretch of its track; the
+ * rest is set aside in pieces, each written once and never again. A whole long
+ * ride used to be written out every ten seconds (megabytes by the third hour,
+ * and past what the phone would take, after which a reload lost the rest).
+ */
+const CHUNK_KEY = 'blacktop_ride_chunk_';
+/** A piece is set aside once there's this much more than it to keep in hand. */
+const CHUNK_POINTS = 300;
+const CHUNK_SAMPLES = 3000;
+/** Samples set aside are kept twice a second, each the biggest of its half second. */
+const CHUNK_KEEP = 600;
+/** How much of each track is in pieces, and how many pieces there are. */
+let sealed = { points: 0, lean: 0, g: 0, pieces: 0 };
 
-/** [{value, timestamp}] -> one flat array of (ms since previous, value) pairs. */
-function packSamples<T>(samples: T[], value: (s: T) => number, time: (s: T) => number, decimals: number): CompactSamples {
-  const data: number[] = [];
-  const f = 10 ** decimals;
-  const t0 = samples.length ? time(samples[0]) : 0;
-  let prev = t0;
-  for (const s of samples) {
-    const t = time(s);
-    data.push(t - prev, Math.round(value(s) * f) / f);
-    prev = t;
+function clearChunks() {
+  sealed = { points: 0, lean: 0, g: 0, pieces: 0 };
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(CHUNK_KEY)) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* nothing there */
   }
-  return { t0, data };
 }
 
-function unpackSamples<T>(packed: CompactSamples | undefined, make: (value: number, timestamp: number) => T): T[] {
+/** Sets aside whatever's grown past the stretch kept in hand. The samples are thinned in memory too. */
+function sealTrack(state: ActiveRideState) {
+  try {
+    while (state.gpsPoints.length - sealed.points >= CHUNK_POINTS * 2) {
+      const text = packPoints(state.gpsPoints.slice(sealed.points, sealed.points + CHUNK_POINTS));
+      if (text == null) break;
+      localStorage.setItem(`${CHUNK_KEY}${sealed.pieces}`, `p${text}`);
+      sealed.points += CHUNK_POINTS;
+      sealed.pieces++;
+    }
+    if (state.leanSamples.length - sealed.lean >= CHUNK_SAMPLES * 2) {
+      const thin = keepPeaks(state.leanSamples.slice(sealed.lean, sealed.lean + CHUNK_SAMPLES), CHUNK_KEEP, (s) => Math.abs(s.angle));
+      localStorage.setItem(`${CHUNK_KEY}${sealed.pieces}`, `l${packLean(thin)}`);
+      state.leanSamples.splice(sealed.lean, CHUNK_SAMPLES, ...thin);
+      sealed.lean += thin.length;
+      sealed.pieces++;
+    }
+    if (state.gForceSamples.length - sealed.g >= CHUNK_SAMPLES * 2) {
+      const thin = keepPeaks(state.gForceSamples.slice(sealed.g, sealed.g + CHUNK_SAMPLES), CHUNK_KEEP, (s) => s.g);
+      localStorage.setItem(`${CHUNK_KEY}${sealed.pieces}`, `g${packG(thin)}`);
+      state.gForceSamples.splice(sealed.g, CHUNK_SAMPLES, ...thin);
+      sealed.g += thin.length;
+      sealed.pieces++;
+    }
+  } catch (e) {
+    console.warn('[Ride] No room to set the track aside', e); // kept in hand instead
+  }
+}
+
+function serialiseRide(state: ActiveRideState): string {
+  const { leanSamples, gForceSamples, gpsPoints, ...rest } = state;
+  const tail = gpsPoints.slice(sealed.points);
+  const packed = packPoints(tail);
+  return JSON.stringify({
+    ...rest,
+    v: 3,
+    sealed,
+    ...(packed == null ? { gpsPoints: tail } : { pointsText: packed }),
+    leanText: packLean(leanSamples.slice(sealed.lean)),
+    gText: packG(gForceSamples.slice(sealed.g)),
+  });
+}
+
+type SavedRide = ActiveRideState & {
+  v?: number;
+  sealed?: typeof sealed;
+  pointsText?: string;
+  leanText?: string;
+  gText?: string;
+  leanPacked?: { t0: number; data: number[] };
+  gForcePacked?: { t0: number; data: number[] };
+};
+
+/** v2's samples: one flat list of (ms since the one before, value) pairs. */
+function unpackV2<T>(packed: { t0: number; data: number[] } | undefined, make: (value: number, timestamp: number) => T): T[] {
   if (!packed || !Array.isArray(packed.data)) return [];
   const out: T[] = [];
   let t = packed.t0;
@@ -144,33 +212,46 @@ function unpackSamples<T>(packed: CompactSamples | undefined, make: (value: numb
   return out;
 }
 
-function serialiseRide(state: ActiveRideState): string {
-  const { leanSamples, gForceSamples, ...rest } = state;
-  return JSON.stringify({
-    ...rest,
-    v: 2,
-    leanPacked: packSamples(leanSamples, (s) => s.angle, (s) => s.timestamp, 1),
-    gForcePacked: packSamples(gForceSamples, (s) => s.g, (s) => s.timestamp, 2),
-  });
-}
-
 // Try to restore ride state from localStorage
 function loadPersistedState(): ActiveRideState | null {
   try {
     const stored = localStorage.getItem(RIDE_STATE_KEY);
     if (stored) {
-      const parsed = JSON.parse(stored);
+      const parsed = JSON.parse(stored) as SavedRide;
       // Validate it's still an active ride
       if (parsed && parsed.isActive && parsed.startedAt) {
         console.log('[Ride] Restored persisted ride state');
-        const { v, leanPacked, gForcePacked, ...rest } = parsed;
+        const { v, leanPacked, gForcePacked, pointsText, leanText, gText, sealed: was, ...rest } = parsed;
+        if (v === 3) {
+          const points: GpsPoint[] = [];
+          const lean: ActiveRideState['leanSamples'] = [];
+          const g: ActiveRideState['gForceSamples'] = [];
+          const pieces = was?.pieces ?? 0;
+          for (let i = 0; i < pieces; i++) {
+            const text = localStorage.getItem(`${CHUNK_KEY}${i}`);
+            if (!text) continue;
+            try {
+              const body = text.slice(1);
+              if (text[0] === 'p') for (const p of unpackPoints(body)) points.push(p);
+              else if (text[0] === 'l') for (const s of unpackLean(body)) lean.push(s);
+              else for (const s of unpackG(body)) g.push(s);
+            } catch {
+              /* a piece cut short: the rest of the ride still counts */
+            }
+          }
+          sealed = { points: points.length, lean: lean.length, g: g.length, pieces };
+          for (const p of pointsText ? unpackPoints(pointsText) : (parsed.gpsPoints ?? [])) points.push(p);
+          for (const s of unpackLean(leanText ?? '')) lean.push(s);
+          for (const s of unpackG(gText ?? '')) g.push(s);
+          return { ...rest, gpsPoints: points, leanSamples: lean, gForceSamples: g, isPaused: Boolean(parsed.isPaused) };
+        }
         return {
           ...rest,
           // v2 stores the sensor samples packed; older saves have the plain arrays.
-          leanSamples: v === 2 ? unpackSamples(leanPacked, (angle, timestamp) => ({ angle, timestamp })) : (parsed.leanSamples ?? []),
-          gForceSamples: v === 2 ? unpackSamples(gForcePacked, (g, timestamp) => ({ g, timestamp })) : (parsed.gForceSamples ?? []),
+          leanSamples: v === 2 ? unpackV2(leanPacked, (angle, timestamp) => ({ angle, timestamp })) : (parsed.leanSamples ?? []),
+          gForceSamples: v === 2 ? unpackV2(gForcePacked, (g, timestamp) => ({ g, timestamp })) : (parsed.gForceSamples ?? []),
           isPaused: Boolean(parsed.isPaused),
-        } as ActiveRideState;
+        };
       }
     }
   } catch (e) {
@@ -188,9 +269,11 @@ function writeRideState(state: ActiveRideState) {
   persistedFlags = `${state.isActive}|${state.isPaused}|${state.isConvoyMode}`;
   try {
     if (state.isActive) {
+      sealTrack(state);
       localStorage.setItem(RIDE_STATE_KEY, serialiseRide(state));
     } else {
       localStorage.removeItem(RIDE_STATE_KEY);
+      clearChunks();
     }
   } catch (e) {
     console.warn('[Ride] Failed to persist state:', e);
@@ -383,23 +466,11 @@ function handlePositionUpdate(latitude: number, longitude: number, deviceSpeed: 
     stationaryCount++;
     // When stationary for a while, process fewer updates to save battery
     if (stationaryCount > STATIONARY_THRESHOLD && stationaryCount % (THROTTLE_SKIP_COUNT + 1) !== 0) {
-      console.log('[GPS] Throttling stationary update, count:', stationaryCount);
       return;
     }
   } else {
     stationaryCount = 0; // Reset when moving
     lastStationaryCheck = null;
-  }
-
-  // Log GPS data for debugging (less verbose when stationary)
-  if (!isStationary || stationaryCount <= STATIONARY_THRESHOLD) {
-    console.log('[GPS] Position update:', { 
-      lat: latitude.toFixed(6), 
-      lng: longitude.toFixed(6), 
-      accuracy: accuracy?.toFixed(0), 
-      deviceSpeed: deviceSpeed?.toFixed(1),
-      native: isNative
-    });
   }
 
   // If accuracy is very poor, still track but with caution
@@ -936,6 +1007,9 @@ export function setActiveRidePaused(paused: boolean) {
   }
 }
 
+/** The ride as it stands, for module code that only looks (a passenger's copy). */
+export const getRideSnapshot = (): ActiveRideState => rideState;
+
 /** Whether a ride is running and paused, without useActiveRide's side effects. */
 export function getActiveRideStatus(): { isActive: boolean; isPaused: boolean; currentSpeed: number } {
   return { isActive: rideState.isActive, isPaused, currentSpeed: rideState.currentSpeed };
@@ -950,6 +1024,64 @@ export function useRideSpeed(): { isActive: boolean; currentSpeed: number } {
   const isActive = useSyncExternalStore(subscribe, () => getSnapshot().isActive, () => getServerSnapshot().isActive);
   const currentSpeed = useSyncExternalStore(subscribe, () => getSnapshot().currentSpeed, () => getServerSnapshot().currentSpeed);
   return { isActive, currentSpeed };
+}
+
+/** The ride without its sensors: as `useRideBasics` reads it. */
+export interface RideBasics {
+  isActive: boolean;
+  isPaused: boolean;
+  isConvoyMode: boolean;
+}
+let basics: RideBasics = { isActive: false, isPaused: false, isConvoyMode: false };
+function getBasics(): RideBasics {
+  const { isActive, isPaused: paused, isConvoyMode } = rideState;
+  if (basics.isActive !== isActive || basics.isPaused !== paused || basics.isConvoyMode !== isConvoyMode) basics = { isActive, isPaused: paused, isConvoyMode };
+  return basics;
+}
+
+/**
+ * Read-only: whether a ride is on, paused, with a convoy. For anything that
+ * only needs that: `useActiveRide` redraws with every sensor reading (the map
+ * did, ten to twenty times a second, all ride long).
+ */
+export const useRideBasics = () => useSyncExternalStore(subscribe, getBasics, getBasics);
+
+/**
+ * A sensor reading put into the ride without telling every screen: whoever shows
+ * the sensor is already being redrawn by it, and the rest (a fix or the clock
+ * redraws them within the second) have no use for it. Twice the redraws otherwise.
+ */
+function quietly(patch: Partial<ActiveRideState>) {
+  rideState = { ...rideState, ...patch };
+  persistState(rideState);
+}
+
+/** The lean, ten times a second (useLeanAngle's `onSample`). */
+export function recordLean(currentLean: number) {
+  if (!rideState.isActive || isPaused) return;
+  // Kept for the next fix.
+  currentLeanAngle = currentLean;
+  const now = Date.now();
+  if (now - lastLeanSampleTime >= LEAN_SAMPLE_INTERVAL - SAMPLE_JITTER_MS) {
+    lastLeanSampleTime = now;
+    // Appended in place: only the receipt and history read the samples, at the end of the
+    // ride, and copying a 10Hz array that grows all ride long on every sample adds up.
+    rideState.leanSamples.push({ angle: currentLean, timestamp: now });
+  }
+  const held = heldLean(currentLean, rideState.currentSpeed, now);
+  const left = held < 0 ? Math.max(rideState.maxLeanLeft, -held) : rideState.maxLeanLeft;
+  const right = held > 0 ? Math.max(rideState.maxLeanRight, held) : rideState.maxLeanRight;
+  if (left !== rideState.maxLeanLeft || right !== rideState.maxLeanRight) setRideState((prev) => ({ ...prev, currentLean, maxLeanLeft: left, maxLeanRight: right }));
+  else if (currentLean !== rideState.currentLean) quietly({ currentLean });
+}
+
+/** The G, at 10Hz at most (useGForce's `onSample`). */
+export function recordG(g: number) {
+  if (!rideState.isActive || isPaused) return;
+  const now = Date.now();
+  if (now - lastGForceSampleTime < GFORCE_SAMPLE_INTERVAL - SAMPLE_JITTER_MS) return;
+  lastGForceSampleTime = now;
+  rideState.gForceSamples.push({ g, timestamp: now }); // in place, as for lean above
 }
 
 export function useActiveRide(convoyId?: string | null) {
@@ -1022,6 +1154,7 @@ export function useActiveRide(convoyId?: string | null) {
     pausedAtMs = null;
     stationaryCount = 0; // Reset battery optimization counter
     hasRestoredGps = true; // Mark as handled so restoration effect doesn't double-start
+    clearChunks();
     resetInactivityTracking();
 
     setRideState(() => ({
@@ -1129,6 +1262,7 @@ export function useActiveRide(convoyId?: string | null) {
     } catch {
       console.warn('[Ride] Failed to clear active ride snapshot before save');
     }
+    clearChunks();
 
     // Guard against accidental/rapid-fire start-stop sessions corrupting
     // garage stats, odometer rollups, and trading-card XP. Anything shorter
@@ -1245,66 +1379,15 @@ export function useActiveRide(convoyId?: string | null) {
   // Update lean angle during ride (called from components using useLeanAngle)
   // The sensor's own maximum (the last two arguments) is no longer used: picking the phone up or
   // turning it set it. A ride's max lean is now only what heldLean() lets through.
-  const updateLeanAngle = useCallback((currentLean: number, _maxLeanLeft?: number, _maxLeanRight?: number) => {
-    if (!rideState.isActive || isPaused) return;
-    
-    // Store current lean for GPS point recording
-    currentLeanAngle = currentLean;
-    
-    // Record lean sample at 10Hz
-    const now = Date.now();
-    const shouldSample = now - lastLeanSampleTime >= LEAN_SAMPLE_INTERVAL - SAMPLE_JITTER_MS;
-    
-    setRideState(prev => {
-      const held = heldLean(currentLean, prev.currentSpeed, now);
-      const newState = {
-        ...prev,
-        currentLean,
-        maxLeanLeft: held < 0 ? Math.max(prev.maxLeanLeft, -held) : prev.maxLeanLeft,
-        maxLeanRight: held > 0 ? Math.max(prev.maxLeanRight, held) : prev.maxLeanRight,
-      };
-      
-      // Add lean sample at 10Hz rate
-      if (shouldSample) {
-        lastLeanSampleTime = now;
-        // Appended in place: only the receipt and history read the samples, at the end of the
-        // ride, and copying a 10Hz array that grows all ride long on every sample adds up.
-        prev.leanSamples.push({ angle: currentLean, timestamp: now });
-      }
-      
-      return newState;
-    });
-  }, []);
+  const updateLeanAngle = useCallback((currentLean: number, _maxLeanLeft?: number, _maxLeanRight?: number) => recordLean(currentLean), []);
 
   // Update G-force during ride (called from components using useGForce)
   const updateGForce = useCallback((currentG: number, maxG: number, vector?: { envelope: number[]; max: GMax }) => {
     if (!rideState.isActive || isPaused) return;
-
-    // Record G-force sample at 10Hz
-    const now = Date.now();
-    const shouldSample = now - lastGForceSampleTime >= GFORCE_SAMPLE_INTERVAL - SAMPLE_JITTER_MS;
-
-    setRideState(prev => {
-      const newState = {
-        ...prev,
-        maxGForce: Math.max(prev.maxGForce, maxG),
-      };
-      // Friction circle: merged, so a restored ride (the sensor starting from zero
-      // again) keeps what it had before.
-      if (vector) {
-        const merged = prev.gEnvelope && prev.gMax ? mergeGVector({ envelope: prev.gEnvelope, max: prev.gMax }, vector) : vector;
-        newState.gEnvelope = merged.envelope;
-        newState.gMax = merged.max;
-      }
-
-      // Add G-force sample at 10Hz rate
-      if (shouldSample) {
-        lastGForceSampleTime = now;
-        prev.gForceSamples.push({ g: currentG, timestamp: now }); // in place, as for lean above
-      }
-
-      return newState;
-    });
+    recordG(currentG);
+    const merged = vector && rideState.gEnvelope && rideState.gMax ? mergeGVector({ envelope: rideState.gEnvelope, max: rideState.gMax }, vector) : vector;
+    // Friction circle: merged, so a restored ride (the sensor starting from zero again) keeps what it had before.
+    quietly(merged ? { maxGForce: Math.max(rideState.maxGForce, maxG), gEnvelope: merged.envelope, gMax: merged.max } : { maxGForce: Math.max(rideState.maxGForce, maxG) });
   }, []);
 
   return {

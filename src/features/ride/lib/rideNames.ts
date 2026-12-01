@@ -3,7 +3,7 @@ import { tr } from '@/lib/i18n';
 import { isDemoModeActive } from '@/lib/demoMode';
 import { getExperience } from '@/features/experience/lib/profile';
 import type { GpsPoint, RideSession } from '@/types/blacktop';
-import { RIDES_KEY } from './tripBurner';
+import { readRides, writeRides } from './rideStore';
 
 /**
  * Names for rides and the places along them, from the map's own reverse
@@ -70,20 +70,13 @@ export async function placeName(lat: number, lng: number): Promise<string | null
 
 /** Updates one stored ride in place and tells every screen showing the rides. */
 export function patchStoredRide(id: string, patch: Partial<RideSession>, only?: (ride: RideSession) => boolean) {
-  try {
-    const rides = JSON.parse(localStorage.getItem(RIDES_KEY) || '[]') as RideSession[];
-    let changed = false;
-    const next = rides.map((r) => {
-      if (r.id !== id || (only && !only(r))) return r;
-      changed = true;
-      return { ...r, ...patch };
-    });
-    if (!changed) return;
-    localStorage.setItem(RIDES_KEY, JSON.stringify(next));
-    window.dispatchEvent(new CustomEvent('bt-local-storage-change', { detail: { key: RIDES_KEY } }));
-  } catch {
-    /* storage full: the ride keeps its date */
-  }
+  let changed = false;
+  const next = readRides().map((r) => {
+    if (r.id !== id || (only && !only(r))) return r;
+    changed = true;
+    return { ...r, ...patch };
+  });
+  if (changed) writeRides(next); // storage full: the ride keeps its date
 }
 
 /** Where a planned route went, when the ride had one. */
@@ -128,12 +121,7 @@ export async function nameForRide(points: GpsPoint[], startedAt: string, target:
 /** Names a saved ride in the background, unless the rider has named it by then. */
 export async function autoNameRide(rideId: string, target: RideTarget | null) {
   if (isDemoModeActive()) return;
-  let ride: RideSession | undefined;
-  try {
-    ride = (JSON.parse(localStorage.getItem(RIDES_KEY) || '[]') as RideSession[]).find((r) => r.id === rideId);
-  } catch {
-    return;
-  }
+  const ride = storedRide(rideId);
   if (!ride || ride.name) return;
   const name = await nameForRide(ride.gpsPoints ?? [], ride.startedAt, target);
   if (name) patchStoredRide(rideId, { name, autoNamed: true }, (r) => !r.name || !!r.autoNamed);
@@ -201,9 +189,5 @@ export function placeAt(places: RidePlace[], elapsed: number): string | null {
 
 /** A saved ride by id, from the phone's ride list. */
 export function storedRide(id: string): RideSession | undefined {
-  try {
-    return (JSON.parse(localStorage.getItem(RIDES_KEY) || '[]') as RideSession[]).find((r) => r.id === id);
-  } catch {
-    return undefined;
-  }
+  return readRides().find((r) => r.id === id);
 }

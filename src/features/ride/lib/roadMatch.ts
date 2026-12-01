@@ -41,16 +41,26 @@ function vehicle(): 'motorcycle' | 'car' | 'bicycle' {
 
 const usable = (p: GpsPoint) => Number.isFinite(p.lat) && Number.isFinite(p.lng);
 
-/** The ride's fixes on their roads: saved at once, else asked for now and saved; null when it can't be had. */
-export async function roadMatchForRide(ride: RideSession): Promise<RoadMatch | null> {
+/** What's been matched of a ride this launch, a part at a time (undefined: not asked yet). */
+const partly = new Map<string, Array<[number, number] | 0 | undefined>>();
+
+/**
+ * The ride's fixes on their roads: saved at once, else asked for now and saved; null when it can't be had.
+ * With `part` (ms) only that stretch of a long ride is asked for, and the rest comes back as recorded.
+ */
+export async function roadMatchForRide(ride: RideSession, part?: [number, number] | null): Promise<RoadMatch | null> {
   if (ride.roadMatch) return ride.roadMatch;
   const pts = ride.gpsPoints ?? [];
-  if (pts.length < 2 || pts.length > MAX_FIXES) return null;
+  if (pts.length < 2 || (!part && pts.length > MAX_FIXES)) return null;
+  const had = partly.get(ride.id);
+  const known = had && had.length === pts.length ? had : new Array<[number, number] | 0 | undefined>(pts.length).fill(undefined);
+  partly.set(ride.id, known);
   // Runs of usable fixes, split at gaps and into pieces the function takes.
   const pieces: number[][] = [];
   let cur: number[] = [];
   for (let i = 0; i < pts.length; i++) {
-    if (!usable(pts[i])) continue;
+    if (!usable(pts[i]) || known[i] !== undefined) continue;
+    if (part && (pts[i].timestamp < part[0] - 5000 || pts[i].timestamp > part[1] + 5000)) continue;
     const prev = cur.length ? pts[cur[cur.length - 1]] : null;
     if (cur.length >= CHUNK || (prev && metres(prev, pts[i]) > SPLIT_M)) {
       pieces.push(cur);
@@ -59,30 +69,38 @@ export async function roadMatchForRide(ride: RideSession): Promise<RoadMatch | n
     cur.push(i);
   }
   if (cur.length) pieces.push(cur);
-  const out: RoadMatch = pts.map(() => 0);
   const v = vehicle();
   // Two at a time.
   for (let k = 0; k < pieces.length; k += 2) {
     const answers = await Promise.all(
       pieces.slice(k, k + 2).map(async (piece) => {
-        if (piece.length < 2) return true;
+        if (piece.length < 2) {
+          for (const i of piece) known[i] = 0;
+          return true;
+        }
         const { data, error } = await supabase.functions.invoke('place-search', {
           body: { kind: 'match', points: piece.map((i) => [pts[i].lng, pts[i].lat]), vehicle: v },
         });
         const got = (data as { points?: unknown } | null)?.points;
         if (error || !Array.isArray(got) || got.length !== piece.length) return false;
         piece.forEach((i, j) => {
+          known[i] = 0;
           const p = got[j];
           if (!Array.isArray(p) || p.length !== 2 || !p.every((n) => typeof n === 'number' && Number.isFinite(n))) return;
           const [lng, lat] = p as [number, number];
-          if (metres(pts[i], { lat, lng }) <= TRUST_M) out[i] = [lat, lng];
+          if (metres(pts[i], { lat, lng }) <= TRUST_M) known[i] = [lat, lng];
         });
         return true;
       }),
     );
     if (answers.includes(false)) return null;
   }
-  if (!isDemoModeActive()) patchStoredRide(ride.id, { roadMatch: out });
+  const out: RoadMatch = known.map((m) => m ?? 0);
+  // Saved once the whole ride has been.
+  if (!isDemoModeActive() && known.every((m, i) => m !== undefined || !usable(pts[i]))) {
+    partly.delete(ride.id);
+    patchStoredRide(ride.id, { roadMatch: out });
+  }
   return out;
 }
 

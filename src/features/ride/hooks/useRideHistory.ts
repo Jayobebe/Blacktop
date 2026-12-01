@@ -9,33 +9,13 @@ import { BadgeType } from '@/types/convoy';
 import { clearAllLogbooks } from '@/features/logbook/lib/logbookStore';
 import { clearTrackData } from '@/features/track/lib/trackStore';
 import { dropTripRides } from '../lib/trips';
-import { RIDES_KEY, BURNED_TOTALS_KEY, EMPTY_BURNED_TOTALS, BurnedTotals, burnedAggregate, mergeAggregates, emptyAggregate, NO_BIKE } from '../lib/tripBurner';
+import { BURNED_TOTALS_KEY, EMPTY_BURNED_TOTALS, BurnedTotals, burnedAggregate, mergeAggregates, emptyAggregate, NO_BIKE } from '../lib/tripBurner';
+import { clearRides, readRides, useRides, writeRides, writeRidesMakingRoom } from '../lib/rideStore';
 import { rememberPushLocation, schedulePushResync } from '@/features/notifications';
 import { tr } from '@/lib/i18n';
 
-const MAX_GPS_POINTS_PER_STORED_RIDE = 900;
-const MAX_SENSOR_SAMPLES_PER_STORED_RIDE = 360;
-
-function downsample<T>(items: T[] | undefined, maxItems: number): T[] | undefined {
-  if (!items || items.length <= maxItems) return items;
-  if (maxItems <= 0) return [];
-
-  const sampled: T[] = [];
-  const lastIndex = items.length - 1;
-  for (let i = 0; i < maxItems; i++) {
-    sampled.push(items[Math.round((i / (maxItems - 1)) * lastIndex)]);
-  }
-  return sampled;
-}
-
-function compactRideForStorage(ride: RideSession): RideSession {
-  return {
-    ...ride,
-    gpsPoints: downsample(ride.gpsPoints, MAX_GPS_POINTS_PER_STORED_RIDE) || [],
-    leanSamples: downsample(ride.leanSamples, MAX_SENSOR_SAMPLES_PER_STORED_RIDE),
-    gForceSamples: downsample(ride.gForceSamples, MAX_SENSOR_SAMPLES_PER_STORED_RIDE),
-  };
-}
+/** Changes the list and saves it. */
+const setRides = (change: (prev: RideSession[]) => RideSession[]) => writeRides(change(readRides()));
 
 function receiptOnlyRide(ride: RideSession): RideSession {
   const {
@@ -55,19 +35,24 @@ function receiptOnlyRide(ride: RideSession): RideSession {
 }
 
 export function useRideHistory() {
-  const [realRides, setRides, clearRides] = useLocalStorage<RideSession[]>(RIDES_KEY, []);
+  const realRides = useRides();
   const { enabled: demoEnabled } = useDemoMode();
   // In demo mode, swap rides at the read boundary so History/RideDetail show
   // matching entries. Mutating callbacks below still target the REAL list so
   // local user data is never overwritten.
-  const rides = demoEnabled ? DEMO_RIDES : realRides;
+  const allRides = demoEnabled ? DEMO_RIDES : realRides;
+  // `rides` is the rider's own riding, which every total, board, badge, vehicle and card is worked out from;
+  // rides as a passenger are only in `allRides` (History and the ride's own page).
+  const rides = useMemo(() => (allRides.some((r) => r.passenger) ? allRides.filter((r) => !r.passenger) : allRides), [allRides]);
   // Totals of rides burned from history (see tripBurner) — added back into
   // every lifetime stat so burning only saves storage.
   const [realBurnedTotals, setBurnedTotals, clearBurnedTotals] = useLocalStorage<BurnedTotals>(BURNED_TOTALS_KEY, EMPTY_BURNED_TOTALS);
   const burnedTotals = demoEnabled ? EMPTY_BURNED_TOTALS : realBurnedTotals;
 
   const addRide = useCallback((ride: RideSession) => {
-    const savedFullRide = setRides(prev => [ride, ...prev]);
+    // Short of room, the oldest rides' tracks give up detail first; the ride just ridden last.
+    const ridesBefore = readRides();
+    const savedFullRide = writeRidesMakingRoom([ride, ...ridesBefore], ride.id);
 
     // Where the ride ended is the best guess at "your area" for weather alerts.
     const end = ride.gpsPoints?.[ride.gpsPoints.length - 1];
@@ -79,7 +64,7 @@ export function useRideHistory() {
     // Threshold badges any rider can earn solo — banked as spendable currency.
     const day = new Date(ride.startedAt).toDateString();
     const ridesToday =
-      realRides.filter(r => new Date(r.startedAt).toDateString() === day).length + 1;
+      ridesBefore.filter(r => !r.passenger && new Date(r.startedAt).toDateString() === day).length + 1;
     recordBadges(soloBadgesForRide(ride, ridesToday));
     // Track Day dog-tag badges, banked like any others.
     if (ride.track?.badges?.length) recordBadges(ride.track.badges);
@@ -103,41 +88,35 @@ export function useRideHistory() {
 
     if (savedFullRide) return true;
 
-    // Some mobile webviews have tight localStorage limits. If the raw route +
-    // high-frequency sensor samples push history over quota, keep the receipt
-    // by compacting tracks before giving up.
-    const compactRide = compactRideForStorage(ride);
-    const savedCompactRide = setRides(prev => [compactRide, ...prev.map(compactRideForStorage)]);
-    if (savedCompactRide) return true;
-
-    const savedReceiptOnlyRide = setRides(prev => [receiptOnlyRide(ride), ...prev.map(receiptOnlyRide)]);
+    // No room even so: the receipt, without the track.
+    const savedReceiptOnlyRide = writeRides([receiptOnlyRide(ride), ...readRides()]) || writeRides([receiptOnlyRide(ride), ...readRides().map(receiptOnlyRide)]);
     return savedReceiptOnlyRide;
-  }, [setRides, realRides]);
+  }, []);
 
   const updateRideBadges = useCallback((rideId: string, badges: BadgeType[]) => {
     recordBadges(badges);
     setRides(prev => prev.map(r => 
       r.id === rideId ? { ...r, earnedBadges: badges } : r
     ));
-  }, [setRides]);
+  }, []);
 
   const updateRideName = useCallback((rideId: string, name: string) => {
     setRides(prev => prev.map(r => 
       r.id === rideId ? { ...r, name: name.trim() || undefined, autoNamed: false } : r
     ));
-  }, [setRides]);
+  }, []);
 
   const toggleRideStarred = useCallback((rideId: string) => {
     setRides(prev => prev.map(r =>
       r.id === rideId ? { ...r, starred: !r.starred || undefined } : r
     ));
-  }, [setRides]);
+  }, []);
 
   const updateRideBike = useCallback((rideId: string, bikeId: string | null) => {
     setRides(prev => prev.map(r =>
       r.id === rideId ? { ...r, bikeId: bikeId || undefined } : r
     ));
-  }, [setRides]);
+  }, []);
 
   /**
    * A vehicle left this garage (handed over): its rides stay in the rider's
@@ -150,13 +129,13 @@ export function useRideHistory() {
       const { [bikeId]: moved, ...rest } = prev;
       return { ...rest, [NO_BIKE]: mergeAggregates(rest[NO_BIKE] ?? emptyAggregate(), moved) };
     });
-  }, [setRides, setBurnedTotals]);
+  }, [setBurnedTotals]);
 
   const deleteRide = useCallback((rideId: string) => {
     setRides(prev => prev.filter(r => r.id !== rideId));
     // Out of its trip too (a trip left with no rides goes).
     dropTripRides([rideId]);
-  }, [setRides]);
+  }, []);
 
   const addRidePhoto = useCallback((rideId: string, photo: RidePhoto) => {
     setRides(prev => prev.map(r => 
@@ -164,7 +143,7 @@ export function useRideHistory() {
         ? { ...r, photos: [...(r.photos || []), photo] }
         : r
     ));
-  }, [setRides]);
+  }, []);
 
   const removeRidePhoto = useCallback((rideId: string, photoId: string) => {
     setRides(prev => prev.map(r => 
@@ -172,7 +151,7 @@ export function useRideHistory() {
         ? { ...r, photos: (r.photos || []).filter(p => p.id !== photoId) }
         : r
     ));
-  }, [setRides]);
+  }, []);
 
   const addRideRecording = useCallback((rideId: string, recording: RideRecording) => {
     setRides(prev => prev.map(r => 
@@ -180,7 +159,7 @@ export function useRideHistory() {
         ? { ...r, recording }
         : r
     ));
-  }, [setRides]);
+  }, []);
 
   const markRecordingSaved = useCallback((rideId: string) => {
     setRides(prev => prev.map(r => 
@@ -188,25 +167,25 @@ export function useRideHistory() {
         ? { ...r, recording: { ...r.recording, savedAt: new Date().toISOString(), blobUrl: undefined } }
         : r
     ));
-  }, [setRides]);
+  }, []);
 
   const removeRideRecording = useCallback((rideId: string) => {
     setRides(prev => prev.map(r => 
       r.id === rideId ? { ...r, recording: undefined } : r
     ));
-  }, [setRides]);
+  }, []);
 
   const setRideOverlayAvailable = useCallback((rideId: string, overlayAvailable: boolean) => {
     setRides(prev => prev.map(r =>
       r.id === rideId ? { ...r, overlayAvailable, overlayBlobUrl: overlayAvailable ? undefined : r.overlayBlobUrl } : r
     ));
-  }, [setRides]);
+  }, []);
 
   const clearRideOverlay = useCallback((rideId: string) => {
     setRides(prev => prev.map(r =>
       r.id === rideId ? { ...r, overlayAvailable: false, overlayBlobUrl: undefined } : r
     ));
-  }, [setRides]);
+  }, []);
 
   const stats: RideStats = useMemo(() => {
     // Demo rides roll up to DEMO_STATS — recomputing here keeps Stats and
@@ -263,11 +242,12 @@ export function useRideHistory() {
     try { localStorage.removeItem('bt.cards.v1'); } catch { console.warn('[RideHistory] Failed to clear card cache'); }
     try { localStorage.removeItem('bt.collected_cards.v1'); } catch { console.warn('[RideHistory] Failed to clear collected cards'); }
     try { localStorage.removeItem('bt.spectre_cards.v1'); } catch { console.warn('[RideHistory] Failed to clear spectre cards'); }
-  }, [clearRides, clearBurnedTotals]);
+  }, [clearBurnedTotals]);
 
 
   return {
     rides,
+    allRides,
     stats,
     burnedTotals,
     addRide,

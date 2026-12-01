@@ -51,6 +51,9 @@ const LEFT_OUT = new Set([
   'bt.server_caps',
   'blacktop_active_convoy_id',
   'blacktop_active_ride',
+  'blacktop_ride_chunk_',
+  'blacktop_road_rated',
+  'blacktop_passenger_ride',
   'blacktop_convoy_merge',
   'blacktop_gridlock_lobby_id',
   'blacktop_burn_reveal',
@@ -80,7 +83,7 @@ const LEFT_OUT = new Set([
   'bt.map.offlinePacks.v1',
 ]);
 
-const inBackup = (key: string) => PREFIXES.some((p) => key.startsWith(p)) && !LEFT_OUT.has(key);
+const inBackup = (key: string) => PREFIXES.some((p) => key.startsWith(p)) && !LEFT_OUT.has(key) && !key.startsWith('blacktop_ride_chunk_'); // the ride in progress's pieces are numbered
 
 /** The Medical ID travels only when the rider has said so on it (`inBackup`). */
 const MEDICAL_KEY = 'blacktop_medical_id';

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { warningTone } from '@/lib/radioFx';
 import { haptics } from '@/lib/haptics';
 import { tr } from '@/lib/i18n';
@@ -67,8 +68,9 @@ export function CrashCheckPrompt({ timeoutSec, manual, onImFine, onSendNow, onTi
   const secs = remaining % 60;
   const answer = 'flex flex-col items-center justify-center gap-0.5 rounded-2xl min-h-24 short:min-h-20 px-3 py-3 font-black text-white transition-transform active:scale-95';
 
-  return (
-    <div className="fixed inset-0 z-[60] safe-frame flex items-center justify-center p-3 bg-background/90 backdrop-blur-md animate-fade-in" role="alertdialog" aria-modal="true" aria-label={tr("Are you okay?")}>
+  // On the body, over the map: inside the ride screen it came up underneath it.
+  return createPortal(
+    <div className="fixed inset-0 z-[9000] safe-frame flex items-center justify-center p-3 bg-background/90 backdrop-blur-md animate-fade-in" role="alertdialog" aria-modal="true" aria-label={tr("Are you okay?")}>
       <div className="rescue-ask w-full max-w-md short:max-w-3xl max-h-full overflow-y-auto rounded-3xl p-6 short:p-4 text-center short:grid short:grid-cols-2 short:items-center short:gap-5 animate-scale-in">
         <div>
           <div className="mx-auto mb-3 short:mb-2 flex h-16 w-16 short:h-12 short:w-12 items-center justify-center rounded-2xl bg-[hsl(var(--burn))] text-white">
@@ -98,6 +100,7 @@ export function CrashCheckPrompt({ timeoutSec, manual, onImFine, onSendNow, onTi
           {!manual && <MedicalIdButton className="col-span-2 w-full" />}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

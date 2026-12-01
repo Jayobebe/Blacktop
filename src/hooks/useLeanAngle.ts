@@ -50,8 +50,14 @@ export function getScreenOrientationAngle(): number {
   return angle;
 }
 
-/** `displayIntervalMs`: minimum ms between React updates (sampling itself stays at the sensor's full rate). */
-export function useLeanAngle(isActive: boolean = false, displayIntervalMs: number = 50) {
+/**
+ * `displayIntervalMs`: minimum ms between React updates (sampling itself stays at the sensor's full rate).
+ * `onSample`: the lean ten times a second outside React, for recording it however seldom the screen is drawn.
+ */
+export function useLeanAngle(isActive: boolean = false, displayIntervalMs: number = 50, onSample?: (lean: number) => void) {
+  const onSampleRef = useRef(onSample);
+  onSampleRef.current = onSample;
+  const lastSampleRef = useRef(0);
   const displayIntervalRef = useRef(displayIntervalMs);
   displayIntervalRef.current = displayIntervalMs;
   const [state, setState] = useState<LeanAngleState>({
@@ -243,6 +249,10 @@ export function useLeanAngle(isActive: boolean = false, displayIntervalMs: numbe
 
       // Sampling stays at full rate (smoothing + max); screen updates capped by displayIntervalMs to save battery.
       const now = performance.now();
+      if (onSampleRef.current && now - lastSampleRef.current >= 95) {
+        lastSampleRef.current = now;
+        onSampleRef.current(currentLean);
+      }
       if (now - lastEmitRef.current < displayIntervalRef.current) return;
       lastEmitRef.current = now;
       setState(prev => (
