@@ -163,7 +163,7 @@ export default function PrivacyPolicy() {
         <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Hazard reports")}</h2>
           <p className="text-muted-foreground">
-            {tr("When you report a hazard, we store its type, the position where you reported it, your direction of travel, when it was reported and when it expires. It's linked to your anonymous account only so we can limit how often one rider can report, merge duplicate reports and let you remove your own; other riders never see who reported anything. \"Still there?\" answers are stored the same way (one per rider per report). To warn you about hazards ahead, the app downloads the reports around where you are and does the checking on your phone; your position isn't sent to us for this. When one of your reports or answers changes, the app sends other riders viewing that area a rough position (about 100 m) so they refresh. Reports are deleted a day after they expire, and the Burn Button deletes yours and your answers.")}
+            {tr("When you report a hazard, we store its type, where you reported it, your direction of travel, when it was reported and when it expires. It isn't stored against your account: your phone keeps a secret key that lets only you take it back. A \"Still there?\" answer is kept as a scrambled fingerprint that only stops the same rider answering one report twice. To stop spam we count how many reports and answers an account makes in a day, with no times, and delete the count the next day. The app downloads the reports around where you are and does the checking on your phone. When a report changes, riders viewing that area are sent a rough position (about 100 m) so they refresh. Reports and their answers are deleted a day after they expire, and the Burn Button takes back the reports your phone made.")}
           </p>
         </section>
 
@@ -278,7 +278,7 @@ export default function PrivacyPolicy() {
         <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Your rights")}</h2>
           <p className="text-muted-foreground">
-            {tr("Because your data lives on your device, you already control it. You can view it, export it (via screenshots/share), and erase it with the Burn Button. Burning deletes your anonymous account and everything linked to it on our servers (crew membership and scores, card drops, track records, hazard reports and answers, survey answers, notification devices and reminders, card photos), then everything Blacktop kept on your device, including offline maps. Burning the demo account deletes nothing: it just takes you back to your own.")}
+            {tr("Because your data lives on your device, you already control it. You can view it, export it (via screenshots/share), and erase it with the Burn Button. Burning deletes your anonymous account and everything linked to it on our servers (crew membership and scores, card drops, track records, survey answers, notification devices and reminders, card photos), then everything Blacktop kept on your device, including offline maps. Burning the demo account deletes nothing: it just takes you back to your own.")}
           </p>
         </section>
 

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Hazard, HazardKind } from '../types';
 import { isDemoModeActive, onDemoModeChange } from '@/lib/demoMode';
+import { forgetHazardVote, forgetMyHazard, isMyHazard, myHazardKey, myHazardVote, newHazardKey, rememberHazardVote, rememberMyHazard } from './myHazards';
 
 /**
  * Live hazard reports near the rider (module store, like the rest of the app).
@@ -63,7 +64,7 @@ export function getHazards(): Hazard[] {
   return snapshot;
 }
 
-type RpcResult<T> = Promise<{ data: T | null; error: { message: string } | null }>;
+type RpcResult<T> = Promise<{ data: T | null; error: { message: string; code?: string } | null }>;
 /** The hazard functions aren't in the generated types yet. */
 function rpc<T>(fn: string, args: Record<string, unknown>): RpcResult<T> {
   return (supabase as unknown as { rpc: (f: string, a: Record<string, unknown>) => RpcResult<T> }).rpc(fn, args);
@@ -93,8 +94,9 @@ const toHazard = (r: Row): Hazard => ({
   expiresAt: Date.parse(r.expires_at),
   confirmations: r.confirmations ?? 0,
   denials: r.denials ?? 0,
-  mine: !!r.mine,
-  myVote: r.my_vote,
+  // Only this phone knows (the server's own answers are from before it stopped keeping them).
+  mine: isMyHazard(r.id) || !!r.mine,
+  myVote: myHazardVote(r.id) ?? r.my_vote,
 });
 
 const inside = (b: Bounds, p: { lat: number; lng: number }) => p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east;
@@ -189,16 +191,24 @@ export async function reportHazard(kind: HazardKind, at: { lat: number; lng: num
     emit();
     return id;
   }
-  const { data, error } = await rpc<string>('report_hazard', {
+  const args = {
     _kind: kind,
     _lat: at.lat,
     _lng: at.lng,
     _heading: heading != null && Number.isFinite(heading) ? ((heading % 360) + 360) % 360 : null,
-  });
+  };
+  const own = await newHazardKey();
+  let { data, error } = await rpc<string>('report_hazard', { ...args, _id: own.id, _key: own.hash });
+  // A server from before reports were unlinked: it keeps whose it is itself.
+  const older = error?.code === 'PGRST202';
+  if (older) ({ data, error } = await rpc<string>('report_hazard', args));
   if (error || !data) {
     const msg = error?.message ?? '';
     throw new HazardError(/rate limited/i.test(msg) ? 'rate-limited' : /not signed in|JWT|auth/i.test(msg) ? 'signed-out' : 'failed');
   }
+  // Another id back: it joined a report somebody else had made.
+  const isNew = older || data === own.id;
+  if (data === own.id) rememberMyHazard(own.id, own.key);
   const now = Date.now();
   const existing = hazards.get(data);
   hazards.set(data, existing ?? {
@@ -211,7 +221,7 @@ export async function reportHazard(kind: HazardKind, at: { lat: number; lng: num
     expiresAt: now + 60 * 60_000,
     confirmations: 0,
     denials: 0,
-    mine: true,
+    mine: isNew,
     myVote: null,
   });
   emit();
@@ -226,7 +236,9 @@ export async function voteHazard(id: string, stillThere: boolean): Promise<void>
     emit();
   }
   if (isDemoModeActive()) return;
+  rememberHazardVote(id, stillThere);
   const { error } = await rpc<null>('vote_hazard', { _id: id, _still_there: stillThere });
+  if (error) forgetHazardVote(id);
   if (error) throw new HazardError(/rate limited/i.test(error.message) ? 'rate-limited' : 'failed');
   if (h) nudge(h);
 }
@@ -236,8 +248,10 @@ export async function removeMyHazard(id: string): Promise<void> {
   hazards.delete(id);
   emit();
   if (isDemoModeActive()) return;
-  const { error } = await rpc<null>('remove_my_hazard', { _id: id });
+  const key = myHazardKey(id);
+  const { error } = await rpc<null>('remove_my_hazard', key ? { _id: id, _key: key } : { _id: id });
   if (error) throw new HazardError('failed');
+  forgetMyHazard(id);
   if (h) nudge(h);
 }
 

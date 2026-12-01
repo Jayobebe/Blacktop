@@ -48,6 +48,7 @@ export function releases(): Release[] {
       lines: [
         { icon: 'convoy', text: tr("In a convoy, where you are and how fast you're going goes live to the riders with you and nowhere else: our server keeps none of it.") },
         { icon: 'privacy', text: tr("Your Discord webhook now lives on your phone, and Blacktop World's country counts no longer know whose they are.") },
+        { icon: 'hazard', text: tr("Hazard reports and answers are no longer stored against your account: only your phone knows which are yours.") },
         { icon: 'globe', text: tr("What only works in some countries now only shows in those countries.") },
       ],
     },

@@ -79,7 +79,7 @@ function HazardPicker({ onClose, seenAt, getPosition }: { onClose: () => void; s
       const reason = e instanceof HazardError ? e.reason : 'failed';
       toast.error(
         reason === 'rate-limited' ? tr("That's a lot of reports") : reason === 'signed-out' ? tr("Sign in to report") : tr("Couldn't send the report"),
-        { description: reason === 'rate-limited' ? tr("Try again in a little while.") : tr("Check your connection and try again.") },
+        { description: reason === 'rate-limited' ? tr("Try again tomorrow.") : tr("Check your connection and try again.") },
       );
     } finally {
       setBusy(false);

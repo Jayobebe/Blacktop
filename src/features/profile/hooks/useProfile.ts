@@ -1,4 +1,5 @@
 import { takeBackCountry } from '@/lib/profileCountry';
+import { takeBackMyHazards } from '@/features/hazards/lib/myHazards';
 import { useSyncExternalStore } from 'react';
 import { NavigationApp, UserProfile } from '@/types/blacktop';
 import { supabase } from '@/integrations/supabase/client';
@@ -269,8 +270,9 @@ async function resetIdentity() {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) {
-      // Its one comes out of Blacktop World's country count first: nothing on the server ties it to the account.
-      await Promise.race([takeBackCountry().catch(() => false), new Promise((r) => setTimeout(r, 3000))]);
+      // What nothing on the server ties to the account goes while this phone still holds it: its one in Blacktop
+      // World's country count, and its hazard reports.
+      await Promise.race([Promise.allSettled([takeBackCountry(), takeBackMyHazards()]), new Promise((r) => setTimeout(r, 3000))]);
       const { error } = await supabase.functions.invoke('burn-account');
       if (error) console.error('Server-side account deletion failed:', error);
     }

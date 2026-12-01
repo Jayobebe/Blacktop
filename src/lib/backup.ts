@@ -48,6 +48,7 @@ const LEFT_OUT = new Set([
   'blacktop_profile_country',
   'blacktop_country',
   'blacktop_discord_moved',
+  'blacktop_hazard_votes',
   'blacktop_enterprise_workspaces',
   'bt.switchback.v1',
   'bt.server_caps',
