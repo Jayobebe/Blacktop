@@ -35,7 +35,7 @@ export default function RideDetail() {
   useEffect(() => {
     if (id) markRidesSeen([id]);
   }, [id]);
-  const { allRides: rides, deleteRide, addRidePhoto, removeRidePhoto, markRecordingSaved, removeRideRecording, clearRideOverlay } = useRideHistory();
+  const { allRides: rides, deleteRide, addRidePhoto, updateRidePhoto, removeRidePhoto, markRecordingSaved, removeRideRecording, clearRideOverlay } = useRideHistory();
   const { bikes } = useGarage();
   const { settings } = useSettings();
   const { terms, canLean } = useExperience();
@@ -144,6 +144,14 @@ export default function RideDetail() {
         when={!showFlyover}
         tips={[{ target: '[data-tip="ride-receipt"]', text: tr("This is the receipt, kept with every entry. Save it as a picture any time with its Save button.") }]}
       />
+      {settings.flyoverEnabled && (ride.gpsPoints?.length ?? 0) > 1 && (
+        <PageTips
+          page="ride-photos"
+          scroll
+          when={!showFlyover}
+          tips={[{ target: '[data-tip="ride-photos"]', text: tr("Add the photos you took on the way: the flyover shows each one as it gets to where you took it. They stay on this phone.") }]}
+        />
+      )}
       {/* Header */}
       <PageHeader
         title={ride.name || formatDate(ride.startedAt)}
@@ -242,7 +250,10 @@ export default function RideDetail() {
         {/* Photos Section */}
         <div className="bg-card rounded-lg p-3 landscape:p-2.5 border border-border mb-3 animate-slide-up">
           <RidePhotos
+            rideId={ride.id}
             photos={ride.photos || []}
+            points={ride.gpsPoints ?? []}
+            onUpdatePhoto={(photoId, patch) => updateRidePhoto(ride.id, photoId, patch)}
             onAddPhoto={(photo) => addRidePhoto(ride.id, photo)}
             onRemovePhoto={(photoId) => removeRidePhoto(ride.id, photoId)}
             recording={ride.recording}
@@ -391,7 +402,7 @@ export default function RideDetail() {
         {/* 3D Ride Overview */}
         {settings.flyoverEnabled && (ride.gpsPoints?.length ?? 0) > 1 && (
           <button
-            onClick={() => setShowFlyover(true)}
+            data-tip="flyover-open" onClick={() => setShowFlyover(true)}
             className="w-full bg-gradient-to-r from-accent/20 to-accent/10 rounded-xl overflow-hidden border border-accent/30 mb-3 animate-slide-up hover:from-accent/30 hover:to-accent/20 transition-colors"
           >
             <div className="flex items-center justify-between px-4 py-4">

@@ -5,7 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import '@/lib/maplibreWorker';
 import { Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { X, Play, Pause, Download, Rewind, SkipBack, LocateFixed, Move3d } from 'lucide-react';
+import { Image as ImageIcon, X, Play, Pause, Download, Rewind, SkipBack, LocateFixed, Move3d } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,7 @@ import { PageTips } from '@/features/guide';
 import { SensorLook, SENSOR_LOOKS, type SensorLookId } from '@/lib/sensorLook';
 import { isThermal } from '@/lib/thermal';
 import { useExperience } from '@/features/experience';
+import { photoBlob, placedPhotos } from '../lib/ridePhotoStore';
 import { routeRelief } from '../lib/flyoverRelief';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
@@ -67,6 +68,8 @@ const LOOK_LABEL: Record<SensorLookId, () => string> = {
   crt: () => tr("CRT"),
   noir: () => tr("Noir"),
 };
+/** How long a photo is held up as the ride gets to it (s). */
+const PHOTO_S = 2.2;
 /** Longest the flyover waits for the map's tiles in one go. */
 const HOLD_S = 1.5;
 /** The basemap's own tiles in view are in (terrain can keep filling in behind). */
@@ -191,6 +194,12 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
     }
     if (!rafRef.current) redrawRef.current?.();
   };
+  // The photos taken on the ride: held up as the replay gets to each (lib/ridePhotoStore; the clock of the ride stops
+  // meanwhile), and small on the map where they were taken.
+  const [photos, setPhotos] = useState<Array<{ at: number; image: ImageBitmap; lat: number; lng: number }>>([]);
+  const [showPhotos, setShowPhotos] = useState(true);
+  /** The photo up now, and how far through being held it is (0 to 1). */
+  const holdRef = useRef<{ photo: number; t: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
@@ -270,6 +279,30 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
     [ride, gaps, match],
   );
 
+  useEffect(() => {
+    const list = placedPhotos(ride);
+    if (!list.length || points.length < 2) return;
+    let live = true;
+    const made: ImageBitmap[] = [];
+    void Promise.all(
+      list.map(async (p) => {
+        const blob = await photoBlob(p);
+        const image = blob ? await createImageBitmap(blob).catch(() => null) : null;
+        if (!image) return null;
+        made.push(image);
+        const on = trackAt(points, p.at!);
+        return { at: p.at!, image, lat: on.lat, lng: on.lng };
+      }),
+    ).then((all) => {
+      if (live) setPhotos(all.filter((x): x is NonNullable<typeof x> => !!x));
+    });
+    return () => {
+      live = false;
+      made.forEach((m) => m.close());
+      setPhotos([]);
+    };
+  }, [ride, points]);
+
   const frames = useMemo(
     () =>
       buildFlyoverFrames(points, {
@@ -282,6 +315,23 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       }),
     [ride, points, duration, part],
   );
+  /** Where each photo of this part comes up, in frames. */
+  const photoStops = useMemo(() => {
+    if (!showPhotos || frames.length < 2 || !points.length) return [];
+    const t0 = points[0].timestamp;
+    const first = frames[0].elapsed;
+    const last = frames[frames.length - 1].elapsed;
+    return photos
+      .map((p, photo) => {
+        const elapsed = (p.at - t0) / 1000;
+        if (elapsed < first - 1 || elapsed > last + 1) return null;
+        const f = frames.findIndex((x) => x.elapsed >= elapsed);
+        // Never the very last frame, so it's up before the replay ends.
+        return { photo, frame: clamp(f < 0 ? frames.length - 2 : f, 1, frames.length - 2) };
+      })
+      .filter((x): x is { photo: number; frame: number } => !!x);
+  }, [photos, frames, points, showPhotos]);
+
   /** Where the part starts in the track: its trail is drawn from there. */
   const trailFrom = useMemo(() => {
     if (!part) return 0;
@@ -580,6 +630,57 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       const self = map.project([frame.lng, frame.lat]);
       drawStatCard(ctx, self.x, self.y, profile.name.trim() || 'You', lines, accentColor, cardScale);
 
+      // Photos: small where they were taken, and the one being held up, on its print.
+      if (showPhotos && photos.length) {
+        const s = 46 * zoomScale;
+        photos.forEach((p, i) => {
+          if (holdRef.current?.photo === i) return;
+          const pt = map.project([p.lng, p.lat]);
+          if (pt.x < -s || pt.x > CANVAS_W + s || pt.y < -s || pt.y > CANVAS_H + s) return;
+          const cut = Math.min(p.image.width, p.image.height);
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.roundRect(pt.x - s / 2, pt.y - s - 10, s, s, 6);
+          ctx.fill();
+          ctx.drawImage(p.image, (p.image.width - cut) / 2, (p.image.height - cut) / 2, cut, cut, pt.x - s / 2 + 3, pt.y - s - 7, s - 6, s - 6);
+        });
+        const hold = holdRef.current;
+        const held = hold ? photos[hold.photo] : null;
+        if (hold && held) {
+          const ease = (x: number) => 1 - (1 - clamp(x, 0, 1)) ** 3;
+          // Up out of the pin, held, and back down into it.
+          const k = Math.min(ease(hold.t / 0.2), ease((1 - hold.t) / 0.16));
+          const fit = Math.min(720 / held.image.width, 440 / held.image.height);
+          const w = held.image.width * fit;
+          const h = held.image.height * fit;
+          const x = self.x + (CANVAS_W / 2 - self.x) * k;
+          const y = self.y + (CANVAS_H / 2 - 10 - self.y) * k;
+          ctx.save();
+          ctx.globalAlpha = 0.45 * k;
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+          ctx.globalAlpha = 1;
+          ctx.translate(x, y);
+          ctx.rotate(((hold.photo % 2 ? 2.5 : -2.5) + (1 - k) * 14) * (Math.PI / 180));
+          ctx.scale(Math.max(0.04, k), Math.max(0.04, k));
+          ctx.shadowColor = 'rgba(0,0,0,0.6)';
+          ctx.shadowBlur = 30;
+          ctx.fillStyle = '#f6f4ef';
+          ctx.fillRect(-w / 2 - 16, -h / 2 - 16, w + 32, h + 72);
+          ctx.shadowBlur = 0;
+          ctx.drawImage(held.image, -w / 2, -h / 2, w, h);
+          ctx.fillStyle = '#26241f';
+          ctx.font = '600 22px system-ui';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const when = new Date(held.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          ctx.fillText([place, when].filter(Boolean).join(' · '), 0, h / 2 + 30, w);
+          ctx.restore();
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+        }
+      }
+
       // Progress bar
       const progress = frames.length ? frameIndexRef.current / (frames.length - 1) : 0;
       ctx.fillStyle = 'rgba(255,255,255,0.2)';
@@ -587,7 +688,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       ctx.fillStyle = accentColor;
       ctx.fillRect(0, CANVAS_H - 6, CANVAS_W * progress, 6);
     },
-    [accentColor, canLean, drawStatCard, frames.length, memberTracks, profile.name, ride, rideStartTs, settings],
+    [accentColor, canLean, drawStatCard, frames.length, memberTracks, photos, profile.name, ride, rideStartTs, settings, showPhotos],
   );
 
   const lastRouteIndexRef = useRef(-1);
@@ -655,9 +756,20 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
   );
 
   const stopLoop = useCallback(() => {
+    holdRef.current = null;
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
   }, []);
+
+  /** Another photo at the same moment, after one. */
+  const nextPhoto = useCallback(
+    (after: number, frame: number): { photo: number; t: number } | null => {
+      const same = photoStops.filter((s) => Math.abs(s.frame - frame) < 0.001);
+      const i = same.findIndex((s) => s.photo === after);
+      return i >= 0 && same[i + 1] ? { photo: same[i + 1].photo, t: 0 } : null;
+    },
+    [photoStops],
+  );
 
   const runLoop = useCallback(
     (onDone?: () => void) => {
@@ -684,12 +796,23 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         } else {
           holdLeft = HOLD_S;
         }
+        // A photo being held up: the ride waits.
+        if (holdRef.current) {
+          const t = holdRef.current.t + (dt * Math.max(1, rateRef.current)) / PHOTO_S;
+          holdRef.current = t >= 1 ? nextPhoto(holdRef.current.photo, posRef.current) : { ...holdRef.current, t };
+          applyFrame(frameAt(posRef.current));
+          rafRef.current = requestAnimationFrame(tick);
+          return;
+        }
+        const was = posRef.current;
         const raw = posRef.current + dirRef.current * rateRef.current * FPS * dt;
-        const at = clamp(raw, 0, end);
+        const reached = dirRef.current > 0 ? photoStops.find((s) => s.frame > was && s.frame <= raw) : undefined;
+        if (reached) holdRef.current = { photo: reached.photo, t: 0 };
+        const at = clamp(reached ? reached.frame : raw, 0, end);
         posRef.current = at;
         frameIndexRef.current = Math.floor(at);
         applyFrame(frameAt(at));
-        const done = dirRef.current > 0 ? raw >= end : raw <= 0;
+        const done = !reached && (dirRef.current > 0 ? raw >= end : raw <= 0);
         // The scrubber follows a few times a second, not every frame.
         if (done || now - lastShown > 120) {
           lastShown = now;
@@ -705,7 +828,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       };
       rafRef.current = requestAnimationFrame(tick);
     },
-    [applyFrame, frameAt, frames],
+    [applyFrame, frameAt, frames, nextPhoto, photoStops],
   );
 
   /** Draw wherever playback is now (after a scrub, or the camera being moved while paused). */
@@ -889,17 +1012,31 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
     encoder.configure(config);
     const end = frames.length - 1;
     const step = videoSpeed / 100;
-    const count = Math.floor(end / step) + 1;
+    // Each frame of the video: where the ride is, and the photo held up over it.
+    const plan: Array<{ at: number; hold: { photo: number; t: number } | null }> = [];
+    const holdFrames = Math.round(PHOTO_S * FPS);
+    let due = [...photoStops];
+    for (let i = 0; i <= Math.floor(end / step); i++) {
+      const at = Math.min(end, i * step);
+      plan.push({ at, hold: null });
+      for (const s of due.filter((x) => x.frame <= at)) for (let k = 1; k < holdFrames; k++) plan.push({ at, hold: { photo: s.photo, t: k / holdFrames } });
+      due = due.filter((x) => x.frame > at);
+    }
+    const count = plan.length;
     lastRouteIndexRef.current = -1;
     exportStopRef.current = false;
     for (let i = 0; i < count; i++) {
       if (exportStopRef.current || failed) break;
-      const at = Math.min(end, i * step);
+      const { at, hold } = plan[i];
+      holdRef.current = hold;
       posRef.current = at;
       frameIndexRef.current = Math.floor(at);
       const frame = frameAt(at);
-      placeFrame(frame);
-      await mapDrawn(map);
+      // Nothing moves under a photo: the map's picture is the one it already has.
+      if (!hold) {
+        placeFrame(frame);
+        await mapDrawn(map);
+      }
       composite(frame);
       const picture = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
       encoder.encode(picture, { keyFrame: i % (FPS * 2) === 0 });
@@ -910,6 +1047,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         setPos(at);
       }
     }
+    holdRef.current = null;
     if (exportStopRef.current) {
       encoder.close();
       return null;
@@ -1218,6 +1356,20 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
                 {LOOK_LABEL[v]()}
               </button>
             ))}
+          </div>
+        )}
+
+        {photos.length > 0 && (
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={showPhotos}
+              onClick={() => setShowPhotos((v) => !v)}
+              className={cn('min-h-11 px-3 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5', showPhotos ? 'bg-accent/20 border-accent text-accent' : 'border-border text-muted-foreground')}
+            >
+              <ImageIcon className="w-4 h-4" /> {photos.length === 1 ? tr("1 photo") : tr("{0} photos", [photos.length])}
+            </button>
           </div>
         )}
 

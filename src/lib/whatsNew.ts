@@ -43,6 +43,16 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-01e',
+      version: '1.40',
+      lines: [
+        { icon: 'route', text: tr("Plan a route takes several days now: nights and where to stay, dates, break suggestions and who owes who, and a link to send the plan."), to: '/routes/new', link: tr("Plan a route") },
+        { icon: 'map', text: tr("Twisty routes and loops now look for the bendy roads themselves, and for the ones riders rate highly.") },
+        { icon: 'hazard', text: tr("Closed roads on the map, with a warning and a way round when one is on your route.") },
+        { icon: 'video', text: tr("The photos you add to a ride come up on its flyover where you took them, in the video too.") },
+      ],
+    },
+    {
       id: '2026-12-01d',
       version: '1.39',
       lines: [

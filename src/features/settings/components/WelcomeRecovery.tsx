@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DemoLockNote } from '@/components/DemoLock';
+import { restorePhotos } from '@/features/ride/lib/ridePhotoStore';
 import { parseBackup, restoreBackup, type Backup } from '@/lib/backup';
 import { useDemoMode } from '@/lib/demoMode';
 import { tr } from '@/lib/i18n';
@@ -64,6 +65,7 @@ export function WelcomeRecovery({ open, onOpenChange, createProfile }: { open: b
       toast.error(tr("Not enough room on this phone to restore that backup. Nothing was changed."));
       return;
     }
+    if (backup) await restorePhotos(backup.photos);
     if (account) {
       if (!(await switchToRecovered(account.session, { keepPicks: !!backup }))) {
         setBusy(false);

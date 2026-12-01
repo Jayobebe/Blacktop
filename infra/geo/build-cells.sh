@@ -22,7 +22,7 @@ echo "==> Picking roads and places out of $PBF"
 docker run --rm -v "$IN:/in:ro" -v "$PWD/data/cells:/data" blacktop-cells \
   osmium tags-filter "/in/$NAME" \
   w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road \
-  nw/amenity nw/shop \
+  nw/amenity nw/shop nw/tourism=hotel,guest_house,motel,hostel,camp_site,caravan_site \
   -o /data/filtered.osm.pbf --overwrite
 
 # A country fits in memory; a continent or the planet keeps node positions in a file instead.

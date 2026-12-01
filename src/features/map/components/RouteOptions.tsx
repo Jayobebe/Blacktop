@@ -110,7 +110,7 @@ export function RouteOptions({ start, stops, destination, mode, onModeChange, on
                 )}
               </div>
               <div className="text-[10px] text-muted-foreground truncate">
-                {data ? distanceOf(data.distanceMeters) : opt.hint}
+                {data ? (data.rated != null && data.rated >= 10 ? `${distanceOf(data.distanceMeters)} · ${tr("Rated highly by riders")}` : distanceOf(data.distanceMeters)) : opt.hint}
               </div>
             </button>
           );

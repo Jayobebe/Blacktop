@@ -421,8 +421,20 @@ export const DEMO_SAVED_ROUTES: SavedRoute[] = [
     id: 'demo-route-wales',
     name: 'Wales weekend',
     from: WALES_POINTS[0],
-    via: [WALES_POINTS[1], WALES_POINTS[2]],
+    // Two nights on the way, and what everyone's spent (the planner's days and Who owes who).
+    via: [
+      { ...WALES_POINTS[1], night: { ref: 'BT-4417' } },
+      { ...WALES_POINTS[2], night: {} },
+    ],
     to: WALES_POINTS[3],
+    dayTotals: [[262_000, 14_700], [118_000, 9_300], [362_000, 15_600]],
+    breaks: true,
+    breakEvery: 90,
+    people: ['Alex', 'Rico', 'Sam'],
+    costs: [
+      { id: 'demo-cost-1', what: 'Bunkhouse', amount: 96, by: 0, for: [] },
+      { id: 'demo-cost-2', what: 'Fuel', amount: 41.5, by: 1, for: [] },
+    ],
     distanceMeters: 742_000,
     durationSeconds: 39_600,
     createdAt: new Date(Date.now() - 60 * DAY_MS).toISOString(),

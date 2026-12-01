@@ -138,6 +138,8 @@ export interface Backup {
   /** When it was made (ISO). */
   at: string;
   keys: Record<string, string>;
+  /** Ride photos (ride/lib/ridePhotoStore), which aren't in local storage; checked as they're put back. */
+  photos?: unknown;
 }
 
 function ourKeys(): string[] {
@@ -187,7 +189,7 @@ export function parseBackup(text: string): Backup | null {
     const picks = typeof raw.keys[VAULT_KEY] === 'string' ? vaultPicks(raw.keys[VAULT_KEY]) : null;
     if (picks) keys[VAULT_KEY] = picks;
     if (!Object.keys(keys).length) return null;
-    return { app: 'blacktop', kind: 'backup', v: 1, at: typeof raw.at === 'string' ? raw.at : '', keys };
+    return { app: 'blacktop', kind: 'backup', v: 1, at: typeof raw.at === 'string' ? raw.at : '', keys, ...(Array.isArray(raw.photos) ? { photos: raw.photos } : {}) };
   } catch {
     return null;
   }

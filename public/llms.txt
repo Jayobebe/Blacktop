@@ -22,7 +22,9 @@ Blacktop suits riders looking for: a motorcycle group ride app, a convoy or road
 ## After the ride
 
 - A receipt for every ride, an automatic name ("Evening ride around Brighton", "To Brighton Marina"), badges (Speed Demon, Lean Fiend, Corner Carver and more) and a corner-by-corner report.
-- A 3D flyover of the ride, downloadable as a video, and a live overlay video (speed, lean, G meter, mini map) to put over action-camera footage, with a transparent background.
+- Plan a route for a day or a whole tour: nights and places to stay, dates on the calendar, break suggestions (beta), who owes who, and a link to send the plan.
+- Twisty routes and loops that seek out bendy roads and the ones riders rate highly; closed roads on the map with a way round.
+- A 3D flyover of the ride with your photos where you took them, downloadable as a video, and a live overlay video (speed, lean, G meter, mini map) to put over action-camera footage, with a transparent background.
 - A reminder of where you parked (with the floor and bay in a multi-storey), and a "back safe" text to your emergency contact from your own phone.
 - Ride history, stats, and a vehicle trading card that moves up tiers as you ride.
 

@@ -10,6 +10,9 @@ import { useRadarOverlay } from "../hooks/useRadarOverlay";
 import { useWindOverlay } from "../hooks/useWindOverlay";
 import { useServerCap } from "@/lib/serverCaps";
 import { useRoadRatings } from "../hooks/useRoadRatings";
+import { useClosures } from "../hooks/useClosures";
+import { closureName, closureWhen } from "../lib/closures";
+import { detourPoint } from "../lib/closureMatch";
 import { registerTileCacheProtocol, toCachedTileUrl } from "../lib/tileCache";
 import { calculateDistance, getCountryCode, getRecentLocations, placeDetails, saveRecentLocation, type MapSearchResult } from "../lib/placeSearch";
 import {
@@ -2540,6 +2543,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   // Solo: through any user-added stops. A weather detour via (if the rider
   // accepted one) always goes first.
   const [rerouteTick, setRerouteTick] = useState(0);
+  // Closed roads this destination's route goes round (points on them), as the rider asked.
+  const [closedOff, setClosedOff] = useState<{ lat: number; lng: number }[]>([]);
   /** The rider's heading while they're moving (about 6 mph and up), else null: a standstill's heading means nothing. */
   const movingHeading = () => (motionRef.current.speed > 2.7 ? headingRef.current : null);
   const [rerouting, setRerouting] = useState(false);
@@ -2592,7 +2597,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     fetchRouteThroughStops(
       [from, ...intermediateStops.map(({ lat, lng }) => ({ lat, lng })), { lat: destination.lat, lng: destination.lng }],
       // Moving: the way they're going, so a reroute carries on rather than starting with a U-turn.
-      { steps: true, bearing: movingHeading() },
+      { steps: true, bearing: movingHeading(), closed: closedOff },
     )
       .then((result) => {
         if (routeRequestRef.current !== requestId) return;
@@ -2709,6 +2714,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     onStopReached: handleStopReached,
   });
   const navProgressNow = turnByTurn.progress;
+  const navProgressRef = useRef(turnByTurn.progress);
+  navProgressRef.current = turnByTurn.progress;
   // The ride screen's mini map draws the route and the next turn from these (lib/navShare).
   useEffect(() => {
     setNavShare({ route: guiding && route ? (route.geometry.coordinates as Array<[number, number]>) : null });
@@ -2790,6 +2797,57 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     setWeatherVia(null);
   }, [destination?.lat, destination?.lng]);
 
+  // ── Closed roads on the route (hooks/useClosures) ─────────────────────────
+  // Said once each as the route is set, or as one turns up, with a way round it: the router then leaves those roads out.
+  const closureRoute = useMemo(
+    () => (route ? { coordinates: route.geometry.coordinates as [number, number][], seconds: route.durationSeconds, startMs: Date.now() } : null),
+    [route],
+  );
+  const closures = useClosures(map, settings.roadClosuresEnabled, isVisible !== false || guiding, closureRoute);
+  const closuresToldRef = useRef(new Set<string>());
+  const closuresAvoidedRef = useRef(new Set<string>());
+  useEffect(() => {
+    closuresToldRef.current = new Set();
+    closuresAvoidedRef.current = new Set();
+    setClosedOff((had) => (had.length ? [] : had));
+  }, [destination?.lat, destination?.lng]);
+  useEffect(() => {
+    if (!destination) return;
+    const done = navProgressRef.current?.along ?? 0;
+    const ahead = closures.hits.filter((h) => h.at > done);
+    // Asked to go round it and the route still runs there: there's no other way.
+    const stuck = ahead.find((h) => closuresAvoidedRef.current.has(h.closure.id));
+    if (stuck && !closuresToldRef.current.has(`stuck:${stuck.closure.id}`)) {
+      closuresToldRef.current.add(`stuck:${stuck.closure.id}`);
+      toast.error(tr("No way round it found"), { description: closureName(stuck.closure) });
+    }
+    const fresh = ahead.filter((h) => !closuresToldRef.current.has(h.closure.id));
+    if (!fresh.length) return;
+    fresh.forEach((h) => closuresToldRef.current.add(h.closure.id));
+    const first = fresh[0];
+    toast.warning(
+      first.closure.times
+        ? tr("{0} at times, on your route", [closureName(first.closure)])
+        : fresh.length > 1
+          ? tr("{0} closed roads on your route", [fresh.length])
+          : tr("{0}, on your route", [closureName(first.closure)]),
+      {
+        description: `${closureWhen(first.closure)} · ${tr("in {0}", [metresText(Math.max(0, first.at - done))])}${first.closure.reported ? ` · ${tr("Reported by riders")}` : ""}`,
+        duration: 20000,
+        action: {
+          label: tr("Go round it"),
+          onClick: () => {
+            fresh.forEach((h) => closuresAvoidedRef.current.add(h.closure.id));
+            setClosedOff((had) => [...had, ...fresh.map(detourPoint)].slice(-12));
+            setRerouteTick((t) => t + 1);
+          },
+        },
+      },
+    );
+    if (guiding && settings.hazardVoiceEnabled && !first.closure.times) speak(tr("Road closed on your route, in {0}.", [metresText(Math.max(0, first.at - done))]), { kind: "callout" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closures.hits, destination, guiding]);
+
   // ── Wind along the route (map/lib/windRoute) ─────────────────────────────
   // When a route is set: the side gusts the rider will meet, at the time they'll be at each stretch.
   // Said once in a toast, drawn as arrows on the route, and warned about ahead while guiding;
@@ -2797,8 +2855,6 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   const windOn = windWarningsOn(settings.windWarnings);
   const [routeWind, setRouteWind] = useState<RouteWind | null>(null);
   const windToldForRef = useRef<string | null>(null);
-  const navProgressRef = useRef(turnByTurn.progress);
-  navProgressRef.current = turnByTurn.progress;
   useEffect(() => {
     setRouteWind(null);
     if (!route || !windOn) return;
@@ -3874,7 +3930,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       {/* Portrait: every credit on one small line along the very bottom, sized to the screen's width, and the
           bottom row (Report, the speed card, close) standing on it, level with each other. */}
       <CreditsTicker className="short:hidden absolute bottom-[calc(0.3rem+var(--safe-bottom))] left-[calc(0.5rem+var(--safe-left))] right-[calc(0.5rem+var(--safe-right))] z-10 pointer-events-none text-center leading-none text-muted-foreground/70 text-[min(10px,2.3vw)]">
-        <MapCredits weather />
+        <MapCredits closures={closures.credit} weather />
       </CreditsTicker>
       <div className="absolute bottom-[calc(1.5rem+var(--safe-bottom))] short:bottom-[calc(0.75rem+var(--safe-bottom))] left-[calc(0.75rem+var(--safe-left))] right-[calc(0.75rem+var(--safe-right))] short:right-auto short:w-[22rem] z-10 space-y-1.5">
         {/* Waypoints panel — convoy context: leaders can add/remove, members can see stops */}
@@ -4071,12 +4127,12 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       {/* One line, the letters sized to the room there is (container units: a share of the box's width). */}
       <div style={{ containerType: "inline-size" }} className="hidden short:block [@media(max-width:739px)]:!hidden absolute top-[calc(0.75rem+var(--safe-top)+0.6rem)] left-[calc(0.75rem+var(--safe-left)+22.75rem)] right-[calc(var(--safe-right)+5.5rem)] z-20 pointer-events-none">
         <CreditsTicker className="inline-block max-w-full align-top px-2 py-0.5 rounded-md bg-background/40 text-[min(10px,2.3cqw)] leading-tight text-muted-foreground/80">
-          <MapCredits weather />
+          <MapCredits closures={closures.credit} weather />
         </CreditsTicker>
       </div>
       <div style={{ containerType: "inline-size" }} className="hidden short:[@media(max-width:739px)]:block absolute bottom-[calc(0.75rem+var(--safe-bottom))] left-[calc(0.75rem+var(--safe-left)+11rem)] right-[calc(var(--safe-right)+5rem)] [@media(orientation:landscape)_and_(max-height:350px)]:right-[calc(var(--safe-right)+12rem)] z-20 pointer-events-none text-center">
         <CreditsTicker className="inline-block max-w-full align-top px-2 py-0.5 rounded-md bg-background/40 text-[min(10px,2.3cqw)] leading-tight text-muted-foreground/80">
-          <MapCredits weather />
+          <MapCredits closures={closures.credit} weather />
         </CreditsTicker>
       </div>
 
@@ -4453,7 +4509,7 @@ function CameraBanner({ title, onClose }: { title: string; onClose: () => void }
 }
 
 /** The map's credits; `weather` adds the rain radar's and forecasts'. */
-function MapCredits({ weather = false }: { weather?: boolean }) {
+function MapCredits({ weather = false, closures = null }: { weather?: boolean; closures?: string | null }) {
   const searchCredit = useSearchCredit();
   return (
     <>
@@ -4477,6 +4533,7 @@ function MapCredits({ weather = false }: { weather?: boolean }) {
       </a>{" "}
       {tr("contributors")}
       {weather && <> · {tr("Weather: RainViewer, Open-Meteo")}</>}
+      {closures && <> · {tr("Closures: {0}", [closures])}</>}
       {searchCredit && <> · <SearchCredit credit={searchCredit} className="hover:text-muted-foreground underline-offset-2 hover:underline pointer-events-auto" /></>}
     </>
   );

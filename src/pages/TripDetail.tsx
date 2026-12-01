@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { markRidesSeen } from '@/features/ride/lib/historySeen';
-import { Check, ChevronRight, Play, Trash2, Circle } from 'lucide-react';
+import { CalendarDays, Check, ChevronRight, Play, Trash2, Circle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
 import { BTLogo } from '@/components/BTLogo';
@@ -16,6 +16,8 @@ import { useRideHistory, useActiveRide, setSoloRoute, PEAK_HIDDEN, usePeaksHidde
 import { useTrips, legCount, tripFinished, chooseTrip, forgetTrip } from '@/features/ride/lib/trips';
 import { openBlacktopMap } from '@/features/map/hooks/useMapOverlay';
 import { PageTips } from '@/features/guide';
+import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
+import { usePhotoUrls } from '@/features/ride/lib/ridePhotoStore';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -86,6 +88,12 @@ export default function TripDetail() {
   const { terms, canLean } = useExperience();
   const { startRide, rideState } = useActiveRide();
   const peaksHidden = usePeaksHidden();
+  const routes = useSavedRoutes();
+  const photos = useMemo(
+    () => rides.filter((r) => r.trip && r.trip.tripId === id).flatMap((r) => (r.photos ?? []).map((p) => ({ ...p, rideId: r.id }))).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).slice(0, 48),
+    [rides, id],
+  );
+  const photoUrls = usePhotoUrls(photos);
 
   if (!trip) {
     return (
@@ -270,6 +278,24 @@ export default function TripDetail() {
           <Play className="w-4 h-4 mr-2" />
           {tr("Continue trip")}
         </Button>
+      )}
+
+      {trip.routeId && routes.some((r) => r.id === trip.routeId) && (
+        <Button variant="outline" onClick={() => navigate(`/routes/new?edit=${trip.routeId}`)} className="w-full h-12 rounded-2xl gap-2">
+          <CalendarDays className="w-4 h-4" /> {tr("Days, stays and costs")}
+        </Button>
+      )}
+      {photos.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{tr("Photos")}</h2>
+          <div className="grid grid-cols-4 gap-1.5">
+            {photos.map((p) => (
+              <button key={p.id} type="button" onClick={() => navigate(`/ride/${p.rideId}`)} aria-label={tr("Ride photo")} className="aspect-square rounded-lg overflow-hidden bg-muted">
+                {photoUrls[p.id] && <img src={photoUrls[p.id]} alt="" className="w-full h-full object-cover" />}
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Each leg, with the rides that rode it (their own receipts). */}

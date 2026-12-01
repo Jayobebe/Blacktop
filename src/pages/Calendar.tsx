@@ -92,7 +92,8 @@ export default function CalendarPage() {
     });
   // `?add=plan&route=<id>` (a route just saved, a ride's page): the add sheet on a ride plan, ready for its day.
   const planRoute = useRef(params.get('route'));
-  const [adding, setAdding] = useState<string | null>(() => (params.get('add') === 'plan' ? selected : null));
+  const [adding, setAdding] = useState<string | null>(() => (params.get('add') === 'plan' || params.get('add') === 'crew' ? selected : null));
+  const [addCrew, setAddCrew] = useState(params.get('add') === 'crew');
 
   // The weeks on screen: the month's six, or the selected day's.
   const gridStart = mondayOf(cursor);
@@ -453,7 +454,7 @@ export default function CalendarPage() {
           { target: '[data-tip="cal-export"]', text: tr("Add it all to your phone's own calendar.") },
         ]}
       />
-      {adding && <AddSheet routeId={planRoute.current} day={adding} open={!!adding} onOpenChange={(o) => {
+      {adding && <AddSheet crew={addCrew} routeId={planRoute.current} day={adding} open={!!adding} onOpenChange={(o) => { if (!o) setAddCrew(false);
         if (o) return;
         planRoute.current = null;
         setAdding(null);

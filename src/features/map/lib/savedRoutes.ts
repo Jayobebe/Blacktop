@@ -10,6 +10,9 @@
  */
 import { useSyncExternalStore } from 'react';
 import { deletePack } from './offlinePacks';
+import { tr } from '@/lib/i18n';
+import { addDays, getCalendarItems, replaceRouteDays } from '@/features/calendar/lib/calendarStore';
+import { routeDays } from '@/features/planner/lib/routeDays';
 import { DEMO_SAVED_ROUTES, isDemoModeActive, useDemoMode } from '@/lib/demoMode';
 
 export interface SavedRouteEnd {
@@ -19,9 +22,30 @@ export interface SavedRouteEnd {
   address?: string;
   /** A twisty pick's bends on the way here from the point before (ridden as "Twisty leg" stops). */
   shape?: { lat: number; lng: number }[];
+  /** A night spent here: the day's riding ends, and the next sets off from here. */
+  night?: Night;
 }
 
-export interface SavedRoute {
+export interface Night {
+  phone?: string;
+  website?: string;
+  /** A booking reference, or anything worth having at the door. */
+  ref?: string;
+}
+
+/** What the planner keeps about a route of several days beside the way itself (all of it on this phone). */
+export interface RoutePlan {
+  /** Its first day, YYYY-MM-DD: each of its days is then on the Blacktop Calendar. */
+  start?: string;
+  /** Suggest breaks while riding its days (being tried out here before ordinary rides), after this many minutes. */
+  breaks?: boolean;
+  breakEvery?: number;
+  people?: string[];
+  currency?: string;
+  costs?: Array<{ id: string; what: string; amount: number; by: number; for: number[] }>;
+}
+
+export interface SavedRoute extends RoutePlan {
   id: string;
   name: string;
   from: SavedRouteEnd;
@@ -30,6 +54,8 @@ export interface SavedRoute {
   to: SavedRouteEnd;
   distanceMeters: number;
   durationSeconds: number;
+  /** Each day's distance (m) and time (s), when it has nights. */
+  dayTotals?: Array<[number, number]>;
   /** The offline pack holding its tiles (deleted with it). */
   packId?: string;
   createdAt: string;
@@ -66,12 +92,52 @@ export const getSavedRoutes = () => (isDemoModeActive() ? DEMO_SAVED_ROUTES : ro
 export function saveRoute(r: Omit<SavedRoute, 'id' | 'createdAt'>): SavedRoute {
   const route: SavedRoute = { ...r, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
   commit([route, ...routes]);
+  syncCalendar(route);
   return route;
+}
+
+/** A saved route changed in the planner (the way itself, or what's kept about it). */
+export function updateSavedRoute(id: string, patch: Partial<Omit<SavedRoute, 'id' | 'createdAt'>>): SavedRoute | null {
+  const was = routes.find((r) => r.id === id);
+  if (!was) return null;
+  const route = { ...was, ...patch };
+  commit(routes.map((r) => (r.id === id ? route : r)));
+  if (was.packId && 'packId' in patch && patch.packId !== was.packId) void deletePack(was.packId).catch(() => {});
+  syncCalendar(route);
+  return route;
+}
+
+/** A dated route's days as ride plans on the calendar, which is how the Console and the reminders know of them. */
+function syncCalendar(r: SavedRoute) {
+  const had = getCalendarItems();
+  const days = routeDays(r);
+  replaceRouteDays(
+    r.id,
+    r.start
+      ? days.map((d, n) => {
+          const id = `route:${r.id}:${n}`;
+          const was = had.find((i) => i.id === id);
+          return {
+            id,
+            kind: 'plan' as const,
+            day: addDays(r.start!, n),
+            // A time or reminder changed there stays.
+            time: was?.time ?? '09:00',
+            title: days.length > 1 ? tr("{0}: day {1}", [r.name, n + 1]) : r.name,
+            notify: was?.notify ?? true,
+            createdAt: was?.createdAt ?? Date.now(),
+            routeId: r.id,
+            routeDay: n,
+          };
+        })
+      : [],
+  );
 }
 
 export async function deleteSavedRoute(id: string) {
   const r = routes.find((x) => x.id === id);
   commit(routes.filter((x) => x.id !== id));
+  replaceRouteDays(id, []);
   if (r?.packId) await deletePack(r.packId).catch(() => {});
 }
 

@@ -14,7 +14,10 @@ export interface BadgeCounts {
 
 export interface RidePhoto {
   id: string;
-  dataUrl: string; // base64 encoded image
+  /** Its picture, on photos from before they had a store of their own (ride/lib/ridePhotoStore). */
+  dataUrl?: string;
+  /** The moment of the ride it was taken (ms), so the flyover shows it there. None: not placed. */
+  at?: number;
   addedAt: string;
   caption?: string;
 }

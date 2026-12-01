@@ -39,8 +39,8 @@ const input = 'w-full h-11 rounded-xl bg-background/60 border border-border px-3
  * Track Day booking with its packing list, or a crew plan everyone in the
  * crew sees (when the server has crew plans).
  */
-export function AddSheet({ day, open, onOpenChange, crewPlans, routeId }: { day: string; open: boolean; onOpenChange: (o: boolean) => void; crewPlans: boolean; /** A saved route to plan, its day still to pick. */ routeId?: string | null }) {
-  const [tab, setTab] = useState<Tab>('plan');
+export function AddSheet({ day, open, onOpenChange, crewPlans, routeId, crew = false }: { day: string; open: boolean; onOpenChange: (o: boolean) => void; crewPlans: boolean; /** A saved route to plan, its day still to pick. */ routeId?: string | null; /** It's to be posted to a crew. */ crew?: boolean }) {
+  const [tab, setTab] = useState<Tab>(crew && crewPlans ? 'crew' : 'plan');
   const lang = document.documentElement.lang || undefined;
   const tabs: Array<[Tab, string, typeof Flag]> = [
     ['plan', tr("Ride plan"), Flag],
@@ -74,7 +74,7 @@ export function AddSheet({ day, open, onOpenChange, crewPlans, routeId }: { day:
           {tab === 'plan' && <PlanForm day={day} routeId={routeId ?? null} done={() => onOpenChange(false)} />}
           {tab === 'reminder' && <ReminderForm day={day} done={() => onOpenChange(false)} />}
           {tab === 'track' && <TrackForm day={day} done={() => onOpenChange(false)} />}
-          {tab === 'crew' && <CrewForm day={day} done={() => onOpenChange(false)} />}
+          {tab === 'crew' && <CrewForm day={day} routeId={crew ? (routeId ?? null) : null} done={() => onOpenChange(false)} />}
         </div>
       </SheetContent>
     </Sheet>
@@ -412,17 +412,18 @@ function TrackForm({ day, done }: { day: string; done: () => void }) {
   );
 }
 
-function CrewForm({ day, done }: { day: string; done: () => void }) {
+function CrewForm({ day, routeId, done }: { day: string; routeId: string | null; done: () => void }) {
   const crew = useCrew();
   const { profile } = useProfile();
   const routes = useSavedRoutes();
   const actions = useCrewEventActions();
   const [code, setCode] = useState(crew.code);
   const [kind, setKind] = useState<'ride' | 'meet'>('ride');
-  const [title, setTitle] = useState('');
+  const given = routeId ? routes.find((r) => r.id === routeId) : undefined;
+  const [title, setTitle] = useState(given?.name ?? '');
   const [time, setTime] = useState('09:00');
   const [notes, setNotes] = useState('');
-  const [where, setWhere] = useState<Where>({ kind: 'none' });
+  const [where, setWhere] = useState<Where>(given ? { kind: 'route', id: given.id, name: given.name } : { kind: 'none' });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     if (!title.trim()) return toast.error(tr("Give it a name"));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Check, MessageSquare, SquareParking } from 'lucide-react';
+import { BedDouble, Building2, Check, Phone, MessageSquare, SquareParking } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useExperience } from '@/features/experience';
@@ -21,6 +21,8 @@ interface RideWrapUpProps {
   targetName: string | null;
   /** Where the ride ended, when the parking question is on (Settings → Navigation). */
   endSpot: { lat: number; lng: number } | null;
+  /** The night's stop just reached, on a planned route. */
+  tonight?: { name: string; phone?: string; ref?: string } | null;
   onContinue: () => void;
 }
 
@@ -36,7 +38,7 @@ type Parking = 'ask' | 'storey' | 'level' | 'done';
  * on to Home by itself (where the receipt flies into History), unless the
  * text is still on offer, which keeps a Continue button.
  */
-export function RideWrapUp({ riderName, distance, duration, targetName, endSpot, onContinue }: RideWrapUpProps) {
+export function RideWrapUp({ riderName, distance, duration, targetName, endSpot, tonight, onContinue }: RideWrapUpProps) {
   const { settings } = useSettings();
   const { terms } = useExperience();
   const [place, setPlace] = useState<string | null>(targetName ? targetName.split(',')[0].trim() : null);
@@ -68,7 +70,7 @@ export function RideWrapUp({ riderName, distance, duration, targetName, endSpot,
   const parkingAnswered = () => {
     setParking('done');
     // Nothing else on the card: straight on to Home.
-    if (!href) onContinue();
+    if (!href && !tonight) onContinue();
   };
 
   return (
@@ -80,6 +82,21 @@ export function RideWrapUp({ riderName, distance, duration, targetName, endSpot,
             {milesText(distance)} · {formatDuration(duration)}
           </p>
         </div>
+
+        {tonight && (
+          <div className="rounded-2xl bg-card border border-border/40 p-4">
+            <div className="flex items-center gap-2">
+              <BedDouble className="w-4 h-4 text-accent" />
+              <p className="text-sm font-semibold text-foreground truncate">{tr("Tonight: {0}", [tonight.name])}</p>
+            </div>
+            {tonight.ref && <p className="mt-1 text-sm font-mono">{tonight.ref}</p>}
+            {tonight.phone && (
+              <a href={`tel:${tonight.phone.replace(/[^+\d]/g, '')}`} className="mt-3 h-12 w-full rounded-xl border border-border inline-flex items-center justify-center gap-2 text-sm font-semibold">
+                <Phone className="w-4 h-4 text-accent" /> {tr("Call")}
+              </a>
+            )}
+          </div>
+        )}
 
         {endSpot && parking !== 'done' && (
           <div className="rounded-2xl bg-card border border-border/40 p-4">

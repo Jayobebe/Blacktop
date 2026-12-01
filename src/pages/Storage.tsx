@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Film, Map as MapIcon, Layers, Radio, Mic, Archive, Trash2, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Film, Image as ImageIcon, Map as MapIcon, Layers, Radio, Mic, Archive, Trash2, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -9,6 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { useDemoMode } from '@/lib/demoMode';
+import { deletePhotos, listPhotos } from '@/features/ride/lib/ridePhotoStore';
 import { listRideOverlays, deleteRideOverlayBlob } from '@/lib/overlayStore';
 import { bytesText, localStorageBytes, requestPersist, storageEstimate, storagePersisted } from '@/lib/storageEstimate';
 import { usePilotVoice, removePilotVoice } from '@/lib/pilotVoice';
@@ -22,9 +23,10 @@ import { PageTips } from '@/features/guide';
 import { PixelLoader } from '@/components/PixelLoader';
 
 const DAY = 86_400_000;
-type Cat = 'videos' | 'packs' | 'cache' | 'radio' | 'voice' | 'data';
+type Cat = 'videos' | 'photos' | 'packs' | 'cache' | 'radio' | 'voice' | 'data';
 const COLOR: Record<Cat, string> = {
   videos: 'hsl(330 80% 65%)',
+  photos: 'hsl(355 75% 68%)',
   packs: 'hsl(212 80% 66%)',
   cache: 'hsl(190 55% 52%)',
   radio: 'hsl(38 92% 55%)',
@@ -48,11 +50,12 @@ interface Ask {
 export default function StoragePage() {
   const navigate = useNavigate();
   const { enabled: demo } = useDemoMode();
-  const { rides, clearRideOverlay } = useRideHistory();
+  const { allRides: rides, clearRideOverlay, removeRidePhoto } = useRideHistory();
   const { stations } = useRadioStations();
   const voice = usePilotVoice();
   const savedRoutes = useSavedRoutes();
   const [videos, setVideos] = useState<Array<{ rideId: string; size: number; createdAt: number }>>([]);
+  const [photos, setPhotos] = useState<Array<{ id: string; rideId: string; size: number }>>([]);
   const [packs, setPacks] = useState<OfflinePack[]>([]);
   const [tiles, setTiles] = useState({ cache: 0, pinned: 0 });
   const [est, setEst] = useState<{ usage: number; quota: number } | null>(null);
@@ -63,7 +66,8 @@ export default function StoragePage() {
   const [working, setWorking] = useState(false);
 
   const load = useCallback(async () => {
-    const [v, t, e, k, sc] = await Promise.all([listRideOverlays(), tileCacheSizes(), storageEstimate(), storagePersisted(), speedCellBytes()]);
+    const [ph, v, t, e, k, sc] = await Promise.all([listPhotos(), listRideOverlays(), tileCacheSizes(), storageEstimate(), storagePersisted(), speedCellBytes()]);
+    setPhotos(ph);
     setVideos(v.sort((a, b) => b.createdAt - a.createdAt));
     // The speed-limit map's cells count as map cache: kept from riding, fetched again as needed.
     setTiles({ ...t, cache: t.cache + sc });
@@ -80,6 +84,7 @@ export default function StoragePage() {
   const radioBytes = (s: (typeof stations)[number]) => s.tracks.reduce((n, t) => n + (t.file?.size ?? 0), 0);
   const sizes: Record<Cat, number> = {
     videos: videos.reduce((n, v) => n + v.size, 0),
+    photos: photos.reduce((n, p) => n + p.size, 0),
     packs: Math.max(tiles.pinned, packs.reduce((n, p) => n + (p.bytes || 0), 0)),
     cache: tiles.cache,
     radio: stations.reduce((n, s) => n + radioBytes(s), 0),
@@ -120,6 +125,13 @@ export default function StoragePage() {
   const dateText = (at: number) => new Date(at).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   const oldVideos = videos.filter((v) => Date.now() - v.createdAt > 30 * DAY);
   const routeFor = useMemo(() => new Map(savedRoutes.filter((r) => r.packId).map((r) => [r.packId!, r.name])), [savedRoutes]);
+
+  const photosByRide = [...photos.reduce((m, p) => {
+    const g = m.get(p.rideId) ?? { rideId: p.rideId, ids: [] as string[], size: 0 };
+    g.ids.push(p.id);
+    g.size += p.size;
+    return m.set(p.rideId, g);
+  }, new Map<string, { rideId: string; ids: string[]; size: number }>()).values()].sort((a, b) => b.size - a.size);
 
   const deleteVideos = (list: typeof videos) =>
     confirm({
@@ -182,6 +194,35 @@ export default function StoragePage() {
                 </Button>
               )}
             </>
+          )}
+        </Row>
+
+        <Row cat="photos" Icon={ImageIcon} title={tr("Ride photos")} size={sizes.photos} text={tr("Photos you added to your rides, shown on their flyovers.")}>
+          {photosByRide.length > 0 && (
+            <ul className="mt-2 divide-y divide-border/40">
+              {photosByRide.map((p) => (
+                <li key={p.rideId} className="py-2 flex items-center gap-2">
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm truncate">{rideName(p.rideId)}</span>
+                    <span className="block text-[11px] text-muted-foreground">{p.ids.length === 1 ? tr("1 photo") : tr("{0} photos", [p.ids.length])} · {bytesText(p.size)}</span>
+                  </span>
+                  <DeleteButton
+                    disabled={blocked}
+                    label={tr("Delete")}
+                    onClick={() =>
+                      confirm({
+                        title: p.ids.length === 1 ? tr("Delete this photo ({0})?", [bytesText(p.size)]) : tr("Delete {0} photos ({1})?", [p.ids.length, bytesText(p.size)]),
+                        body: tr("They go from this phone. The ride itself stays in History."),
+                        run: async () => {
+                          await deletePhotos(p.ids);
+                          p.ids.forEach((id) => removeRidePhoto(p.rideId, id));
+                        },
+                      })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
           )}
         </Row>
 

@@ -36,6 +36,8 @@ export interface PlanItem extends Base {
   /** A leg of an unfinished trip, ridden that day. */
   tripId?: string;
   leg?: number;
+  /** One of a dated route's days (map/lib/savedRoutes keeps them in step with it). */
+  routeDay?: number;
 }
 
 export interface ReminderItem extends Base {
@@ -128,6 +130,14 @@ export function updateCalendarItem(id: string, patch: Partial<CalendarItem>) {
     return emit();
   }
   saveItems(items.map((i) => (i.id === id ? ({ ...i, ...patch } as CalendarItem) : i)));
+}
+
+/** A dated route's days, replaced by what they are now. */
+export function replaceRouteDays(routeId: string, plans: PlanItem[]) {
+  if (isDemoModeActive()) return;
+  const rest = items.filter((i) => !(i.kind === 'plan' && i.routeId === routeId && i.routeDay != null));
+  if (rest.length === items.length && !plans.length) return;
+  saveItems([...rest, ...plans]);
 }
 
 export function removeCalendarItem(id: string) {

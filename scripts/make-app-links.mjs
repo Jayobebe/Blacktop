@@ -31,7 +31,7 @@ const APPLE_TEAM_ID = '';
 const ANDROID_FINGERPRINTS = [];
 
 /** Paths the apps open: the links riders send each other. */
-const PATHS = ['/join', '/crew/join', '/enterprise', '/rescue', '/spectate', '/arcade'];
+const PATHS = ['/join', '/crew/join', '/enterprise', '/rescue', '/spectate', '/arcade', '/routes'];
 
 const dir = 'public/.well-known';
 mkdirSync(dir, { recursive: true });

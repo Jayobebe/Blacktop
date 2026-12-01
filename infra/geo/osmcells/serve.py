@@ -103,7 +103,8 @@ def places(conn, q):
     else:
         # The same split as place-search's Overpass query: these are shops, the rest amenities.
         shops = {"supermarket", "convenience", "bakery", "motorcycle", "car_repair", "tyres"}
-        terms = [("shop" if a in shops else "amenity", a) for a in wanted]
+        stays = {"hotel", "guest_house", "motel", "hostel", "camp_site", "caravan_site"}
+        terms = [("shop" if a in shops else "tourism" if a in stays else "amenity", a) for a in wanted]
         where = " OR ".join("(p.kind = ? AND p.value = ?)" for _ in terms)
         args = [x for t in terms for x in t]
     rows = conn.execute(

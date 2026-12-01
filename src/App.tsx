@@ -99,6 +99,7 @@ function prefetchPages() {
     // The rider's country for Blacktop World's globe (a no-op unless it's new or they've travelled).
     void import("@/lib/profileCountry").then((m) => m.syncProfileCountry()).catch(() => {});
     // Which country they're in, for what only works in some (kept on the phone).
+    void import("@/features/ride/hooks/useRideHistory").then((m) => m.sweepPhotosSoon()).catch(() => {});
     void import("@/lib/riderCountry").then((m) => m.syncRiderCountry()).catch(() => {});
     // A Discord webhook the server used to keep comes home to the phone (once).
     void import("@/features/integrations/discord").then((m) => m.bringDiscordHome()).catch(() => {});

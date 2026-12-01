@@ -13,6 +13,8 @@
  * - Ending a ride hands its legs to the saved ride (`takeTripLeg`, in endRide):
  *   the ride is a leg receipt (or part of one, if it ended short of the stop),
  *   and the trip remembers it.
+ * - A route with nights on it (planned in Plan a route) is ridden a day at a time: the route set is up to the
+ *   next night's stop.
  * - Riding the same saved route again picks the trip up where it was left: the
  *   route is set from the next unfinished point on (`routeForTrip`).
  *
@@ -31,6 +33,8 @@ export interface TripPoint {
   address?: string;
   /** Bends that shape the way here from the point before (a twisty pick): ridden through, never a leg. */
   shape?: { lat: number; lng: number }[];
+  /** A night spent here: a day's riding stops at it. */
+  night?: object;
 }
 
 /** One ride of a trip: the legs it finished (`from` up to, not including, `to`; equal when it ended short). */
@@ -141,8 +145,14 @@ let pending: { tripId?: string; routeId?: string; name?: string; points?: TripPo
  * the whole route (its start a stop).
  */
 export function routeForTrip(points: TripPoint[], legsDone: number): { destination: TripPoint; stops: TripPoint[] } {
-  const rest = points.slice(Math.min(points.length - 1, legsDone + 1));
+  const rest = toTheNight(points.slice(Math.min(points.length - 1, legsDone + 1)));
   return { destination: rest[rest.length - 1], stops: withShape(rest).slice(0, -1) };
+}
+
+/** Points up to the first night's stop: one day's riding. */
+function toTheNight(points: TripPoint[]): TripPoint[] {
+  const n = points.findIndex((p) => p.night);
+  return n >= 0 ? points.slice(0, n + 1) : points;
 }
 
 /** Points as the stops to route through: each one's bends ("Twisty leg") before it. */
@@ -163,7 +173,9 @@ export function chooseRouteTrip(route: { id: string; name: string; from: TripPoi
   }
   const points = [route.from, ...(route.via ?? []), route.to];
   if ((route.via ?? []).length) pending = { routeId: route.id, name: route.name, points, at: Date.now() };
-  return { destination: route.to, stops: withShape([route.from, ...(route.via ?? []), route.to]).slice(0, -1), trip: null };
+  // A route with nights: the first day.
+  const today = [route.from, ...toTheNight([...(route.via ?? []), route.to])];
+  return { destination: today[today.length - 1], stops: withShape(today).slice(0, -1), trip: null };
 }
 
 /** Carry on a trip from History: the route from where it's got to, and the next ride joins it. */
@@ -288,6 +300,18 @@ export function trackTripFix(lat: number, lng: number, accuracy?: number | null)
 let lastTaken: RideTripLeg | undefined;
 /** The legs the ride that just ended was of its trip (the ride screen's receipt prints them). */
 export const lastTripLeg = () => lastTaken;
+
+/** The night's stop the ride that just ended got to, on a planned route (null: it wasn't one's). Held, so a screen can depend on it. */
+let reached: { leg: RideTripLeg; night: { name: string; phone?: string; ref?: string } | null } | null = null;
+export function nightReached(): { name: string; phone?: string; ref?: string } | null {
+  if (!lastTaken) return null;
+  if (reached?.leg !== lastTaken) {
+    const p = lastTaken.to > lastTaken.from ? getTrip(lastTaken.tripId)?.points[lastTaken.to] : undefined;
+    const n = p?.night as { phone?: string; ref?: string } | undefined;
+    reached = { leg: lastTaken, night: p && n ? { name: p.name, phone: n.phone, ref: n.ref } : null };
+  }
+  return reached.night;
+}
 
 export function takeTripLeg(rideId: string | null): RideTripLeg | undefined {
   const a = active;

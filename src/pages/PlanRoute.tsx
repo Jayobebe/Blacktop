@@ -1,11 +1,17 @@
 import { useRoadRatings } from '@/features/map/hooks/useRoadRatings';
 import { useServerCap } from '@/lib/serverCaps';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useClosures } from '@/features/map/hooks/useClosures';
+import { closureName, closureWhen } from '@/features/map/lib/closures';
+import { detourPoint } from '@/features/map/lib/closureMatch';
+import { planOf, readPlanLink, routeDays } from '@/features/planner/lib/routeDays';
+import { PlanSheet } from '@/features/planner/components/PlanSheet';
+import { dayStart } from '@/features/calendar/lib/calendarStore';
 import * as maplibregl from 'maplibre-gl';
 import '@/lib/maplibreWorker';
 import { MAP_PIXEL_RATIO } from '@/lib/maplibreWorker';
-import { ArrowLeft, LocateFixed, MapPin, Flag, Save, Download, Plus, Waves, Navigation, X, Bookmark } from 'lucide-react';
+import { ArrowLeft, LocateFixed, MapPin, Flag, Save, Download, Plus, Waves, Navigation, X, Bookmark, Ban, BedDouble, CalendarDays, Route as RouteIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -23,12 +29,14 @@ import { routeStyleVias, type RouteStyle } from '@/features/map/lib/routeStyle';
 import { switchLegs, playLegs } from '@/features/map/lib/switchCamera';
 import { travelTime, etaSpread } from '@/features/map/lib/eta';
 import { tilesForCorridor, estimateTiles, downloadPack, formatBytes, tileTemplatesFor, type PackBounds } from '@/features/map/lib/offlinePacks';
-import { saveRoute, type SavedRouteEnd } from '@/features/map/lib/savedRoutes';
+import { getSavedRoutes, saveRoute, updateSavedRoute, useSavedRoutes, type RoutePlan, type SavedRouteEnd } from '@/features/map/lib/savedRoutes';
 import { getSavedPOIs, type SavedPOI } from '@/features/map/lib/poiStore';
 import { useSettings, ACCENT_COLORS } from '@/features/settings';
 import '@/features/map/components/blacktopMap.css';
 import { PageTips } from '@/features/guide';
 import { PixelLoader } from '@/components/PixelLoader';
+import { isDemoModeActive } from '@/lib/demoMode';
+import { demoBlocked } from '@/lib/demoGuard';
 
 const ORBIT_DEG_PER_S = 9;
 const GROUND = 16.8;
@@ -54,6 +62,11 @@ function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: numb
  * with no signal. Saved routes are then in the map's search like saved places.
  */
 export default function PlanRoute() {
+  const [params] = useSearchParams();
+  return <Planner key={params.get('edit') ?? 'new'} />;
+}
+
+function Planner() {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const accent = useMemo(() => {
@@ -63,8 +76,23 @@ export default function PlanRoute() {
 
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   /** The start (null: where the phone is), then each point after it in order (null: not picked yet). */
-  const [from, setFrom] = useState<SavedRouteEnd | null>(null);
-  const [legs, setLegs] = useState<(SavedRouteEnd | null)[]>([null]);
+  // `?edit=<id>`: a saved route opened again; else a new one (or one a friend sent, in the link after the #).
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const [editing] = useState(() => getSavedRoutes().find((r) => r.id === params.get('edit')) ?? null);
+  const [from, setFrom] = useState<SavedRouteEnd | null>(() => editing?.from ?? null);
+  const [legs, setLegs] = useState<(SavedRouteEnd | null)[]>(() => (editing ? [...(editing.via ?? []), editing.to] : [null]));
+  /** Dates, breaks, people and costs. A saved route's are kept as they change; a new one's when it's saved. */
+  const [plan, setPlanState] = useState<RoutePlan>(() => (editing ? planOf(editing) : {}));
+  const setPlan = (patch: Partial<RoutePlan>) => {
+    if (isDemoModeActive()) return void demoBlocked();
+    setPlanState((p) => ({ ...p, ...patch }));
+    if (editing) updateSavedRoute(editing.id, patch);
+  };
+  const [planOpen, setPlanOpen] = useState(false);
+  const savedRoutes = useSavedRoutes();
+  /** Closed roads the rider asked to go round. */
+  const [closedOff, setClosedOff] = useState<{ lat: number; lng: number }[]>([]);
   /** A place just picked for a stop, being circled until a way there is chosen. */
   const [candidate, setCandidate] = useState<{ index: number; place: SavedRouteEnd } | null>(null);
   const candidateRef = useRef(candidate);
@@ -82,8 +110,8 @@ export default function PlanRoute() {
   const via = picked.slice(0, -1);
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routing, setRouting] = useState(false);
-  const [name, setName] = useState('');
-  const [named, setNamed] = useState(false);
+  const [name, setName] = useState(editing?.name ?? '');
+  const [named, setNamed] = useState(!!editing);
   const [templates, setTemplates] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
@@ -103,6 +131,7 @@ export default function PlanRoute() {
   // The way through them all (each stop's twisty bends before it), whenever a point changes.
   const shaped = picked.flatMap((p) => [...(p.shape ?? []), p]);
   const key = [start, ...shaped].map((p) => (p ? `${p.lat.toFixed(5)},${p.lng.toFixed(5)}` : '-')).join('|');
+  const hasNights = picked.slice(0, -1).some((p) => p.night);
   useEffect(() => {
     if (!start || !to) {
       setRoute(null);
@@ -110,7 +139,7 @@ export default function PlanRoute() {
     }
     let live = true;
     setRouting(true);
-    void fetchRouteThroughStops([start, ...shaped], { quiet: true }).then((r) => {
+    void fetchRouteThroughStops([start, ...shaped], { quiet: true, closed: closedOff, steps: hasNights }).then((r) => {
       if (!live) return;
       setRouting(false);
       setRoute(r);
@@ -120,7 +149,7 @@ export default function PlanRoute() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, closedOff, hasNights]);
 
   // Its name until the rider types one.
   useEffect(() => {
@@ -134,7 +163,15 @@ export default function PlanRoute() {
   const [mapReady, setMapReady] = useState(false);
   // Which roads ride best, under the route being planned (the same layer and switch as the map's).
   const ratingsThere = useServerCap('roadRatings');
+  const crewPlans = useServerCap('calendar');
   useRoadRatings(mapReady ? mapRef.current : null, settings.roadRatingsEnabled && ratingsThere, true, false);
+  // Closed roads on it, at the time it would be ridden.
+  const setsOff = plan.start ? dayStart(plan.start).getTime() + 9 * 3_600_000 : 0;
+  const closureRoute = useMemo(
+    () => (route ? { coordinates: route.geometry.coordinates as [number, number][], seconds: route.durationSeconds, startMs: Math.max(Date.now(), setsOff) } : null),
+    [route, setsOff],
+  );
+  const closures = useClosures(mapReady ? mapRef.current : null, settings.roadClosuresEnabled, true, closureRoute);
   const markers = useRef<maplibregl.Marker[]>([]);
   useEffect(() => {
     if (!boxRef.current) return;
@@ -164,6 +201,45 @@ export default function PlanRoute() {
       mapRef.current = null;
     };
   }, []);
+
+  // A plan a friend sent: filled in, to look over and save.
+  useEffect(() => {
+    if (editing || location.hash.length < 8) return;
+    let live = true;
+    void readPlanLink(location.hash).then((s) => {
+      if (!live) return;
+      if (!s) return void toast.error(tr("That route link couldn't be read."));
+      setFrom(s.from);
+      setLegs([...(s.via ?? []), s.to]);
+      setName(s.name);
+      setNamed(true);
+      setPlanState({ start: s.start });
+      toast(tr("A route sent to you"), { description: tr("Save it to keep it.") });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Each day's distance and time, from the way's own legs. */
+  const dayTotals = useMemo<Array<[number, number]> | undefined>(() => {
+    if (!hasNights || !route?.legs || route.legs.length !== shaped.length) return undefined;
+    const out: Array<[number, number]> = [[0, 0]];
+    route.legs.forEach((l, i) => {
+      const d = out[out.length - 1];
+      d[0] += l.distance;
+      d[1] += l.duration;
+      if (shaped[i] && 'night' in shaped[i] && (shaped[i] as SavedRouteEnd).night && i < shaped.length - 1) out.push([0, 0]);
+    });
+    return out.map(([m, s]) => [Math.round(m), Math.round(s)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, hasNights, key]);
+  const days = useMemo(
+    () => (start && to ? routeDays({ from: start, via, to, distanceMeters: route?.distanceMeters ?? 0, durationSeconds: route?.durationSeconds ?? 0, dayTotals }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, route, dayTotals, legs],
+  );
 
   // The pins: A for the start, a letter for each stop, and the place being looked at (white).
   useEffect(() => {
@@ -317,8 +393,12 @@ export default function PlanRoute() {
   const corridor = useMemo(() => (route ? tilesForCorridor(route.geometry.coordinates as [number, number][]) : null), [route]);
   const estimate = corridor && templates.length ? estimateTiles(corridor, templates) : null;
 
+  /** Back where it was opened from; a link opened it: Home. */
+  const leave = () => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/'));
+
   const save = async () => {
     if (!start || !to || !route || progress) return;
+    if (demoBlocked()) return;
     haptics.tick();
     const coords = route.geometry.coordinates as [number, number][];
     const lngs = coords.map((c) => c[0]);
@@ -333,22 +413,36 @@ export default function PlanRoute() {
       if (pack) packId = pack.id;
       else toast.error(tr("Offline download failed"));
     }
-    const kept = saveRoute({ name: title, from: start, via, to, distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds, packId });
+    const fields = { name: title, from: { lat: start.lat, lng: start.lng, name: start.name, address: start.address }, via, to: { ...to, night: undefined }, distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds, dayTotals, packId, ...plan };
+    if (editing) {
+      updateSavedRoute(editing.id, fields);
+      toast.success(tr("Route saved"));
+      return leave();
+    }
+    const kept = saveRoute(fields);
     toast.success(tr("Route saved"), {
       // On the calendar for a day, from here.
       action: kept ? { label: tr("Pick a day"), onClick: () => navigate(`/calendar?add=plan&route=${kept.id}`) } : undefined,
       description: estimate?.tooLarge ? tr("It's too long to keep its map offline, so it's saved without it.") : tr("It's in the map's search, under Saved routes."),
     });
-    navigate(-1);
+    leave();
   };
 
   const prev = candidate ? before(candidate.index) : null;
 
   return (
-    <div className="h-dvh flex flex-col p-4 safe-top safe-bottom md:p-5 gap-3">
-      <PageHeader title={tr("Plan a route")} />
+    <div className="h-dvh short:h-auto short:min-h-dvh flex flex-col p-4 safe-top safe-bottom md:p-5 gap-3">
+      <PageHeader title={editing ? editing.name : tr("Plan a route")} subtitle={days.length > 1 ? tr("{0} days", [days.length]) : undefined} />
+      <PageTips
+        page="plan-nights"
+        when={!searching && !candidate && !planOpen && legs.filter(Boolean).length > 1}
+        tips={[
+          { target: '[data-tip="plan-night"]', text: tr("Staying the night somewhere? Tap the bed and the route becomes days: each one rides as far as that night's stop.") },
+          { target: '[data-tip="plan-sheet"]', text: tr("Dates, somewhere to stay, break suggestions, who owes who, and a link to send the plan to your friends.") },
+        ]}
+      />
 
-      <div className={cn('grid gap-2 overflow-y-auto content-start', searching ? 'flex-1 min-h-0' : 'max-h-[40dvh]')}>
+      <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto content-start', searching ? 'flex-1 min-h-0' : 'shrink-0 max-h-[40dvh] short:max-h-none')}>
         <PlaceField
           icon={<LocateFixed className="w-4 h-4 text-accent" />}
           placeholder={tr("From")}
@@ -371,6 +465,8 @@ export default function PlanRoute() {
             value={candidate?.index === i ? candidate.place : p}
             autoFocus={focusIndex === i}
             onPick={(v) => setCandidate({ index: i, place: v })}
+            night={i < legs.length - 1 && p ? !!p.night : undefined}
+            onNight={() => setLegs((l) => l.map((x, j) => (j === i && x ? { ...x, night: x.night ? undefined : {} } : x)))}
             onOpenChange={fieldOpen}
             onRemove={
               legs.length > 1
@@ -387,7 +483,7 @@ export default function PlanRoute() {
         ))}
       </div>
 
-      <div className={cn('relative flex-1 min-h-[180px] rounded-2xl overflow-hidden border border-border/60', searching && 'hidden')}>
+      <div className={cn('relative flex-1 min-h-[180px] short:flex-none short:h-[62dvh] rounded-2xl overflow-hidden border border-border/60', searching && 'hidden')}>
         {/* MapLibre makes its container position: relative, so it sits inside the placed box. */}
         <div className="absolute inset-0"><div ref={boxRef} className="w-full h-full" /></div>
         <div ref={hazeRef} aria-hidden className="map-switch-haze" />
@@ -435,6 +531,20 @@ export default function PlanRoute() {
               </span>
             )}
           </div>
+          {closures.hits.length > 0 && (
+            <div className="flex items-center gap-3 rounded-xl border border-red-500/60 bg-red-500/10 px-3 py-2">
+              <Ban className="w-5 h-5 text-red-500 shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold truncate">{closureName(closures.hits[0].closure)}</span>
+                <span className="block text-[11px] text-muted-foreground truncate">{closureWhen(closures.hits[0].closure)}</span>
+              </span>
+              {closedOff.length < 12 && (
+                <Button size="sm" variant="outline" className="h-11 rounded-xl shrink-0" disabled={routing} onClick={() => setClosedOff((c) => [...c, ...closures.hits.map(detourPoint)].slice(0, 12))}>
+                  {tr("Go round it")}
+                </Button>
+              )}
+            </div>
+          )}
           <input
             value={name}
             onChange={(e) => {
@@ -455,12 +565,15 @@ export default function PlanRoute() {
           ) : (
             <div className="flex gap-2">
               {/* Another stop after the last, until the route's right. */}
-              {legs.length < 8 && legs[legs.length - 1] && (
-                <Button variant="outline" onClick={addStop} className="h-12 rounded-2xl font-semibold gap-1.5">
-                  <Plus className="w-4 h-4" /> {tr("Add a stop")}
+              {legs.length < 24 && legs[legs.length - 1] && (
+                <Button variant="outline" onClick={addStop} aria-label={tr("Add a stop")} className="h-12 rounded-2xl font-semibold gap-1.5 shrink-0">
+                  <Plus className="w-4 h-4" /> <span className="max-[420px]:hidden">{tr("Add a stop")}</span>
                 </Button>
               )}
-              <Button onClick={() => void save()} className="flex-1 h-12 rounded-2xl font-semibold">
+              <Button variant="outline" size="icon" data-tip="plan-sheet" onClick={() => setPlanOpen(true)} aria-label={tr("Days, stays and costs")} className="h-12 w-12 rounded-2xl shrink-0">
+                <CalendarDays className="w-5 h-5" />
+              </Button>
+              <Button onClick={() => void save()} className="flex-1 min-w-0 h-12 rounded-2xl font-semibold">
                 <Save className="w-4 h-4 mr-2" />
                 {tr("Save route")}
               </Button>
@@ -468,6 +581,50 @@ export default function PlanRoute() {
           )}
         </div>
       )}
+
+      {/* Nothing picked yet: the routes already saved, to open again. */}
+      {!to && !candidate && !searching && !editing && savedRoutes.length > 0 && (
+        <div className="rounded-2xl frost p-3 space-y-2">
+          <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">{tr("Your routes")}</p>
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1">
+            {savedRoutes.map((r) => (
+              <button key={r.id} type="button" onClick={() => navigate(`/routes/new?edit=${r.id}`, { replace: true })} className="shrink-0 max-w-[14rem] min-h-12 rounded-xl border border-border bg-card/60 px-3 py-2 text-left">
+                <span className="flex items-center gap-1.5 text-sm font-semibold">
+                  <RouteIcon className="w-4 h-4 text-accent-2 shrink-0" /> <span className="truncate">{r.name}</span>
+                </span>
+                <span className="block text-[11px] text-muted-foreground truncate">
+                  {kmText(r.distanceMeters / 1000)}
+                  {routeDays(r).length > 1 && ` · ${tr("{0} days", [routeDays(r).length])}`}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <PlanSheet
+        open={planOpen}
+        onClose={() => setPlanOpen(false)}
+        name={name}
+        days={days}
+        plan={plan}
+        onPlan={setPlan}
+        onCrew={editing && crewPlans && settings.blacktopWorldEnabled ? () => navigate(`/calendar?add=crew&route=${editing.id}${plan.start ? `&day=${plan.start}` : ''}`) : undefined}
+        onStay={(viaIndex, stay) => {
+          // The stop is now the place itself (reached straight, not by its old bends' last point).
+          setLegs((l) => {
+            let n = -1;
+            return l.map((x) => (x && ++n === viaIndex ? { ...x, ...stay, shape: x.shape } : x));
+          });
+        }}
+        onNight={(viaIndex, night) =>
+          setLegs((l) => {
+            let n = -1;
+            return l.map((x) => (x && ++n === viaIndex ? { ...x, night } : x));
+          })
+        }
+        route={start && to ? { name, from: start, via, to, distanceMeters: route?.distanceMeters ?? 0, durationSeconds: route?.durationSeconds ?? 0, start: plan.start } : null}
+      />
     </div>
   );
 }
@@ -481,6 +638,8 @@ function PlaceField({
   onPick,
   onMine,
   onRemove,
+  night,
+  onNight,
   near,
   autoFocus,
   onOpenChange,
@@ -495,6 +654,9 @@ function PlaceField({
   onMine?: () => void;
   /** Take this stop off the route. */
   onRemove?: () => void;
+  /** Whether a night is spent here (undefined: it can't be). */
+  night?: boolean;
+  onNight?: () => void;
   near: { lat: number; lng: number } | null;
   /** Focused as it appears (a stop just added). */
   autoFocus?: boolean;
@@ -572,6 +734,11 @@ function PlaceField({
           className="flex-1 min-w-0 bg-transparent text-[15px] outline-none"
         />
         {busy && <PixelLoader className="w-4 h-4 text-muted-foreground" />}
+        {night !== undefined && (
+          <button type="button" data-tip="plan-night" onClick={onNight} aria-pressed={night} aria-label={tr("Stay the night here")} className={cn('glove-hit p-1.5 rounded-md', night ? 'bg-accent' : '')}>
+            <BedDouble className={cn('w-4 h-4', night ? '!text-accent-foreground' : '!text-muted-foreground')} />
+          </button>
+        )}
         {onRemove && (
           <button type="button" onClick={onRemove} aria-label={tr("Remove")} className="glove-hit p-1 text-muted-foreground">
             <X className="w-4 h-4" />

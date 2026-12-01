@@ -227,6 +227,13 @@ export default function PrivacyPolicy() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Closed roads and planned routes")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {tr("For closed roads, the app downloads your country's list and checks it against your route on your phone: our server learns only the country. When you plan a twisty route, points on bendy roads near it go to our server to be tried, and nothing is kept. Your plans, stays, costs and photos stay on your phone; a plan you send is all in the link.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Road ratings")}</h2>
           <p className="text-muted-foreground">
             {tr("Only if you turn on Help rate roads: after a ride, your phone sends our server each corner's square on the map (about 55 m across), its corner report score, how far it turns and how tight it is. Nothing within 800 m of where the ride started or ended is sent, and nothing at all with your peaks private. We add them to that square's running total and keep no account, ride, vehicle, speed, direction or time with it, only the month it was last added to. Because nothing links a rating to you, one already sent can't be taken back out. A square is only shown once it has three ratings, and goes after two years without a new one.")}

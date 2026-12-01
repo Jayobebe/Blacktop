@@ -62,6 +62,8 @@ export interface AppSettings {
   windOverlayEnabled: boolean;
   /** Riders' road ratings on the Blacktop map (map/hooks/useRoadRatings). */
   roadRatingsEnabled: boolean;
+  /** Closed roads on the map, and a warning when one is on the route (map/hooks/useClosures). */
+  roadClosuresEnabled: boolean;
   /** Opt-in: this rider's corner reports rate the roads they rode (map/lib/roadRatings). */
   rateRoads: boolean;
   /** Route preferences: steer routes off these where there's another way. */
@@ -201,6 +203,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   windWarnings: null,
   windOverlayEnabled: false,
   roadRatingsEnabled: false,
+  roadClosuresEnabled: true,
   rateRoads: false,
   navAvoidMotorways: false,
   navAvoidTolls: false,

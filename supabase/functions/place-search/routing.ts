@@ -49,6 +49,8 @@ export type Prefs = {
    * it to a road (routeFor asks again without it).
    */
   bearing?: number | null;
+  /** Closed roads to keep off (points on them): Valhalla leaves those roads out. */
+  closed?: LngLat[];
 };
 
 /** How far off the rider's heading the starting road may run and still count (degrees either way). */
@@ -115,6 +117,7 @@ export async function valhallaRoute(stops: LngLat[], p: Prefs, timeoutMs = 9000)
       : { lat: la, lon: lo })),
     costing,
     costing_options: options,
+    ...(p.closed?.length ? { exclude_locations: p.closed.map(([lon, lat]) => ({ lat, lon })) } : {}),
     format: "osrm",
     shape_format: "geojson",
     units: "kilometers",
@@ -329,7 +332,7 @@ export async function routeFor(stops: LngLat[], p: Prefs, which: EngineName): Pr
 
 async function routeOnce(stops: LngLat[], p: Prefs, which: EngineName): Promise<any | null> {
   const engine: OneEngine = which === "both" ? "valhalla" : which;
-  const needsValhalla = p.vehicle === "bicycle" || p.avoid.motorways || p.avoid.tolls || p.avoid.ferries || p.avoid.unpaved;
+  const needsValhalla = !!p.closed?.length || p.vehicle === "bicycle" || p.avoid.motorways || p.avoid.tolls || p.avoid.ferries || p.avoid.unpaved;
   if (engine === "valhalla" || needsValhalla) {
     try {
       const r = await valhallaRoute(stops, p);
@@ -358,6 +361,8 @@ export interface RouteAnalysis {
   /** Near-reversals (U-turns at via points and the like). */
   uturns: number;
   km: number;
+  /** Riders' road ratings along it: each rated sample's (score - 55) / 45, over every sample (0 with none). */
+  rated?: number;
 }
 
 /** How much one stretch of road counts, and what kind of road it is. */
@@ -420,18 +425,42 @@ function analyseLine(coords: LngLat[], km: number, kindAt: (seg: number) => Road
     if (k.motorway) motorwayN++;
     if (k.urban) urbanN++;
     if (k.unpaved) unpavedN++;
-    // A reversal within ~75 m.
-    if (i >= 3 && turn(heading[i - 3], heading[i]) > 150) uturns++;
+    // A reversal within ~75 m that goes back over the road just ridden: a hairpin reverses too, but its way out is
+    // a road's width or more from its way in.
+    if (i >= 3 && turn(heading[i - 3], heading[i]) > 150 && i + 6 < pts.length) {
+      const out = pts[i + 6];
+      for (let k = Math.max(0, i - 14); k < i - 3; k++) {
+        if (Math.hypot(out.x - pts[k].x, out.y - pts[k].y) < 9) {
+          uturns++;
+          break;
+        }
+      }
+    }
   }
 
-  // Retrace: a sample landing in a 40 m cell already visited ≥ 500 m earlier.
-  const seen = new Map<string, number>();
+  // Retrace: a sample within 14 m of one ridden 500 m or more earlier. (It was a 40 m square, which took the legs of
+  // a hairpin road for a road ridden twice and threw out the best roads in the Alps.)
+  const seen = new Map<string, number[]>();
   let retraced = 0;
   pts.forEach((p, i) => {
-    const key = `${Math.round(p.x / 40)}:${Math.round(p.y / 40)}`;
-    const first = seen.get(key);
-    if (first === undefined) seen.set(key, i);
-    else if (i - first > 20) retraced++;
+    const cx = Math.floor(p.x / 15);
+    const cy = Math.floor(p.y / 15);
+    let back = false;
+    for (let gx = cx - 1; gx <= cx + 1 && !back; gx++) {
+      for (let gy = cy - 1; gy <= cy + 1 && !back; gy++) {
+        for (const j of seen.get(`${gx}:${gy}`) ?? []) {
+          if (i - j > 20 && Math.hypot(p.x - pts[j].x, p.y - pts[j].y) < 14) {
+            back = true;
+            break;
+          }
+        }
+      }
+    }
+    if (back) retraced++;
+    const key = `${cx}:${cy}`;
+    const had = seen.get(key);
+    if (had) had.push(i);
+    else seen.set(key, [i]);
   });
 
   // Shares over all samples (as before the Valhalla scoring, so OSRM scores are unchanged).
@@ -521,19 +550,57 @@ export async function analyseRoute(route: any, p: Prefs, engine: EngineName, roa
 
 export type Vibe = "curvy" | "scenic" | "relaxed";
 
+/** Riders' rated squares (road_ratings): [lat square, lng square, score], 2,000 squares a degree. */
+export type RatedSquare = [number, number, number];
+const PER_DEG = 2000;
+
+/** Only whole squares and real scores get through. */
+export function readRated(v: unknown): RatedSquare[] {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 1500).filter((r): r is RatedSquare =>
+    Array.isArray(r) && r.length === 3 && Number.isInteger(r[0]) && Number.isInteger(r[1]) && typeof r[2] === "number" && r[2] >= 0 && r[2] <= 100);
+}
+
+/** How well riders rate the line (RouteAnalysis.rated): 0 with no ratings on it, below 0 for a road they don't like. */
+export function ratedAlong(coords: LngLat[], rated: RatedSquare[]): number {
+  if (!rated.length || coords.length < 2) return 0;
+  const grid = new Map(rated.map(([a, o, s]) => [a * 1e6 + o, s]));
+  let sum = 0;
+  let n = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const [dx, dy] = toMeters(coords[i - 1], coords[i]);
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 40));
+    for (let k = 0; k < steps; k++) {
+      const f = k / steps;
+      const a = Math.floor((coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * f) * PER_DEG);
+      const o = Math.floor((coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * f) * PER_DEG);
+      n++;
+      for (const [da, dO] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const s = grid.get((a + da) * 1e6 + o + dO);
+        if (s !== undefined) {
+          sum += (s - 55) / 45;
+          break;
+        }
+      }
+    }
+  }
+  return n ? sum / n : 0;
+}
+
 /** Higher is better. `distErr` is the relative miss on a requested length (0 for A→B). */
 export function scoreRoute(a: RouteAnalysis, vibe: Vibe, distErr: number, scenicHits = 0): number {
   const spur = a.retrace * 160 + a.uturns * 10;
   const len = distErr * 90;
   const gravel = a.unpaved * 60;
-  if (vibe === "curvy") return a.twist - a.motorway * 80 - a.urban * 50 - gravel - spur - len;
+  const liked = (a.rated ?? 0) * 70;
+  if (vibe === "curvy") return a.twist + liked - a.motorway * 80 - a.urban * 50 - gravel - spur - len;
   if (vibe === "scenic") {
     // Backroads through the good stuff; a steady ride rather than a knee-down one.
     const flow = -Math.abs(a.twist - 55) * 0.5;
-    return 40 + flow + scenicHits * 18 - a.motorway * 90 - a.urban * 60 - gravel - spur - len;
+    return 40 + flow + liked * 0.6 + scenicHits * 18 - a.motorway * 90 - a.urban * 60 - gravel - spur - len;
   }
   // Relaxed: flowing, gently bending, quiet roads; no motorway, few towns, no fuss.
-  return 40 - Math.abs(a.twist - 28) * 0.8 - a.motorway * 100 - a.urban * 70 - gravel - spur - len;
+  return 40 + liked * 0.4 - Math.abs(a.twist - 28) * 0.8 - a.motorway * 100 - a.urban * 70 - gravel - spur - len;
 }
 
 // ---- Planners -----------------------------------------------------------------------
@@ -564,6 +631,16 @@ export interface PlanOptions {
   random?: () => number;
   /** Fetch Valhalla road data for scoring (default: only with our own server). */
   roadData?: boolean;
+  /** Ways worth trying, from the phone (map/lib/bendyRoads.ts): for twisty, the points of each in order; for loops, one point each. */
+  hints?: LngLat[][];
+  /** Riders' ratings in the area, to score every candidate on. */
+  rated?: RatedSquare[];
+}
+
+/** Scored on its road data and on riders' ratings. */
+async function analyse(route: any, p: Prefs, o: PlanOptions): Promise<RouteAnalysis> {
+  const a = await analyseRoute(route, p, o.engine, o.roadData);
+  return o.rated?.length ? { ...a, rated: ratedAlong(route?.geometry?.coordinates ?? [], o.rated) } : a;
 }
 
 export async function buildLoop(lat: number, lng: number, distanceKm: number, vibe: Vibe, prefs: Prefs, o: PlanOptions) {
@@ -572,6 +649,8 @@ export async function buildLoop(lat: number, lng: number, distanceKm: number, vi
   // A road loop runs ~1.3x the ring through its via points.
   let radiusKm = distanceKm / 1.3 / (2 * Math.PI) * 1.55;
   const spots = vibe === "scenic" && o.scenicSpots ? await o.scenicSpots(lat, lng, radiusKm * 1.6) : [];
+
+  const bendy = (o.hints ?? []).map((h) => h[0]).filter(Boolean);
 
   type Cand = { score: number; a: RouteAnalysis; route: any; stops: { lat: number; lng: number; name?: string }[]; distErr: number };
   const all: Cand[] = [];
@@ -582,6 +661,19 @@ export async function buildLoop(lat: number, lng: number, distanceKm: number, vi
       const bearing = (b0 + (k * 360) / n + (rnd() - 0.5) * 24) % 360;
       let at = destPoint(lat, lng, bearing, radiusKm * scale * (0.85 + rnd() * 0.3));
       let name: string | undefined;
+      // A curvy loop's point moves to a bendy road near it (a scenic one's to a viewpoint, below).
+      if (bendy.length && vibe === "curvy") {
+        let best: LngLat | null = null;
+        let bestD = radiusKm * 0.5;
+        for (const h of bendy) {
+          const d = kmBetween(at, h);
+          if (d < bestD && !vias.some((v) => kmBetween(v.at, h) < radiusKm * 0.5)) {
+            bestD = d;
+            best = h;
+          }
+        }
+        if (best) at = best;
+      }
       if (spots.length) {
         // Swap the ring point for the nearest scenic spot close to it.
         let best: ScenicSpot | null = null;
@@ -609,7 +701,7 @@ export async function buildLoop(lat: number, lng: number, distanceKm: number, vi
       jobs.map(async ({ vias, engine }) => {
         const route = await routeFor([home, ...vias.map((v) => v.at), home], prefs, engine);
         if (!route?.geometry?.coordinates?.length) return null;
-        return { route, a: await analyseRoute(route, prefs, o.engine, o.roadData) };
+        return { route, a: await analyse(route, prefs, o) };
       }),
     );
     results.forEach((r, j) => {
@@ -653,7 +745,7 @@ export async function buildTwisty(coords: LngLat[], prefs: Prefs, o: PlanOptions
   const directs = await Promise.all(engines.map((e) => routeFor(coords, prefs, e).catch(() => null)));
   const direct = directs.find((r) => r?.geometry);
   if (!direct) return { direct: null, twisty: null };
-  const d = await analyseRoute(direct, prefs, o.engine, o.roadData);
+  const d = await analyse(direct, prefs, o);
 
   const [sx, sy] = coords[0];
   const [ex, ey] = coords[coords.length - 1];
@@ -673,38 +765,46 @@ export async function buildTwisty(coords: LngLat[], prefs: Prefs, o: PlanOptions
 
   // Single bends either side at three depths, plus S-curves through two points.
   const shapes: LngLat[][] = [];
+  // The bendy roads the phone found first; the guesses when none of those came to anything.
+  const hints = o.hints ?? [];
   for (const f of [0.16, 0.28, 0.42]) for (const s of [1, -1]) shapes.push([at(0.5, s * off(f))]);
   for (const s of [1, -1]) shapes.push([at(0.33, s * off(0.24)), at(0.67, -s * off(0.24))]);
 
-  // Worth it only up to ~60% longer than the direct ride. Valhalla's times on
-  // small roads are cautious next to its main-road times (and OSRM's), and a
-  // rider asking for the twisty way has already chosen a slower ride, so on
-  // Valhalla a detour is judged on distance, with a loose cap on time.
-  const tooLong = (route: any, engine: OneEngine) => {
+  // Worth it only up to ~60% longer than the direct ride; up to twice as long where it's at least twice as bendy
+  // (the mountain road instead of the motorway: what someone asking for Twisty there means). Valhalla's times on
+  // small roads are cautious next to its main-road times (and OSRM's), so on Valhalla a detour is judged on
+  // distance, with a loose cap on time.
+  const ratioOf = (route: any, engine: OneEngine) => {
     const own = directs[engines.indexOf(engine)]?.geometry ? directs[engines.indexOf(engine)] : direct;
-    return engine === "valhalla"
-      ? route.distance > own.distance * 1.6 || route.duration > own.duration * 2.5
-      : route.duration > own.duration * 1.6;
+    return engine === "valhalla" ? Math.max(route.distance / own.distance, route.duration / own.duration / 1.5) : route.duration / own.duration;
   };
 
-  const cands: { vias: LngLat[]; route: any; a: RouteAnalysis; score: number; engine: OneEngine }[] = [];
-  for (let i = 0; i < shapes.length; i += 4) {
-    const jobs = shapes.slice(i, i + 4).flatMap((vias) => engines.map((engine) => ({ vias, engine })));
-    const res = await Promise.allSettled(
-      jobs.map(async ({ vias, engine }) => {
-        const route = await routeFor([coords[0], ...vias, ...coords.slice(1)], prefs, engine);
-        if (!route?.geometry || tooLong(route, engine)) return null;
-        return { route, a: await analyseRoute(route, prefs, o.engine, o.roadData) };
-      }),
-    );
-    res.forEach((r, k) => {
-      if (r.status !== "fulfilled" || !r.value) return;
-      const { route, a } = r.value;
-      cands.push({ vias: jobs[k].vias, route, a, score: scoreRoute(a, "curvy", 0), engine: jobs[k].engine });
-    });
-  }
-  cands.sort((x, y) => y.score - x.score);
-  const best = cands[0];
-  const worth = best && best.a.twist >= d.twist * 1.25 && best.a.twist - d.twist >= 8 && best.a.retrace < 0.08;
-  return { direct: { route: direct, a: d }, twisty: worth ? best : null };
+  const cands: { vias: LngLat[]; route: any; a: RouteAnalysis; score: number; engine: OneEngine; ratio: number }[] = [];
+  const tryShapes = async (list: LngLat[][]) => {
+    for (let i = 0; i < list.length; i += 4) {
+      const jobs = list.slice(i, i + 4).flatMap((vias) => engines.map((engine) => ({ vias, engine })));
+      const res = await Promise.allSettled(
+        jobs.map(async ({ vias, engine }) => {
+          const route = await routeFor([coords[0], ...vias, ...coords.slice(1)], prefs, engine);
+          if (!route?.geometry) return null;
+          const ratio = ratioOf(route, engine);
+          return ratio > 2.05 ? null : { route, ratio, a: await analyse(route, prefs, o) };
+        }),
+      );
+      res.forEach((r, k) => {
+        if (r.status !== "fulfilled" || !r.value) return;
+        const { route, a, ratio } = r.value;
+        cands.push({ vias: jobs[k].vias, route, a, ratio, score: scoreRoute(a, "curvy", 0) - (ratio - 1) * 30, engine: jobs[k].engine });
+      });
+    }
+    cands.sort((x, y) => y.score - x.score);
+  };
+  // Bendier by enough to be worth the time, or nearly as bendy and much better liked.
+  const worthIt = (c: { a: RouteAnalysis; ratio: number }) =>
+    c.a.retrace < 0.08 && (c.ratio <= 1.6 || c.a.twist >= d.twist * 2) &&
+    ((c.a.twist >= d.twist * 1.25 && c.a.twist - d.twist >= 8) || (c.a.twist >= d.twist * 0.9 && (c.a.rated ?? 0) - (d.rated ?? 0) >= 0.12));
+  await tryShapes(hints);
+  if (!cands.some(worthIt)) await tryShapes(shapes);
+  const twisty = cands.find(worthIt) ?? null;
+  return { direct: { route: direct, a: d }, twisty };
 }

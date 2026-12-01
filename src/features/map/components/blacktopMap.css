@@ -152,3 +152,8 @@ html.thermal .map-switch-haze { display: none; }
   .map-search-slide { transition: none; }
 }
 html.thermal .map-search-slide { transition: none; }
+
+/* The plain maps' own credit line (Plan a route): dark like the rest, not a white bubble over the map. */
+.maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(10, 10, 10, 0.75); color: rgba(255, 255, 255, 0.6); }
+.maplibregl-ctrl-attrib.maplibregl-compact a { color: rgba(255, 255, 255, 0.75); }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }

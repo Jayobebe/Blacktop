@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { requestPattern } from '@/features/alarm';
 import { getActiveRideStatus, usePeaksHidden } from '@/features/ride';
 import { BACKUP_ACCEPT, backupFileName, makeBackup, parseBackup, restoreBackup, type Backup } from '@/lib/backup';
+import { photosForBackup, restorePhotos } from '@/features/ride/lib/ridePhotoStore';
 import { useDemoMode } from '@/lib/demoMode';
 import { tr } from '@/lib/i18n';
 import { shareFileNative } from '@/lib/nativeShare';
@@ -54,7 +55,7 @@ export function BackupPanel() {
     if (demo) return;
     if (peaksHidden && !(await requestPattern('check', tr("Draw your unlock pattern"), tr("A backup holds your peak speed, lean and G.")))) return;
     try {
-      const backup = makeBackup();
+      const backup = { ...makeBackup(), photos: (await photosForBackup().catch(() => null)) ?? undefined };
       await saveFile(backupFileName(backup), JSON.stringify(backup));
     } catch (e) {
       console.error('[Backup] save failed', e);
@@ -76,13 +77,14 @@ export function BackupPanel() {
     setPending(backup);
   };
 
-  const restore = () => {
+  const restore = async () => {
     if (!pending || demo) return;
     if (!restoreBackup(pending)) {
       setPending(null);
       toast.error(tr("Not enough room on this phone to restore that backup. Nothing was changed."));
       return;
     }
+    await restorePhotos(pending.photos);
     // Every store read storage when the app started: start again on the restored data.
     window.location.reload();
   };

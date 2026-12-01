@@ -22,6 +22,7 @@ import {
   type Vibe,
   valhallaStretches,
 } from "../supabase/functions/place-search/routing.ts";
+import { corridorBox, hintsBetween, hintsRound, loopBox, stretchesIn, type TileId } from "../src/features/map/lib/bendyRoads.ts";
 import { setUpstreamFetch } from "../supabase/functions/_shared/upstream.ts";
 
 // One request at a time per host, ~1 a second. The callers' timeouts would
@@ -61,6 +62,13 @@ function mulberry32(seed: number) {
   };
 }
 
+// The phone's side: the map's tiles read for bendy roads (--hints=no for the planners without them).
+const tileset = (await (await fetch("https://tiles.openfreemap.org/planet")).json()).tiles[0] as string;
+const loadTile = async (t: TileId) => {
+  const res = await fetch(tileset.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y)));
+  return res.ok ? res.arrayBuffer() : null;
+};
+
 const prefs = readPrefs({});
 
 /** The neutral judge: the line map-matched on Valhalla and scored on its road data. */
@@ -76,6 +84,7 @@ const rows: Row[] = [];
 // Optional filters: --only=Keswick,Asheville  --engine=valhalla
 const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
 const only = arg("only")?.split(",").map((s) => s.toLowerCase());
+const withHints = arg("hints") !== "no";
 const engines = (arg("engine")?.split(",") ?? ["osrm", "valhalla", "both"]) as EngineName[];
 
 for (const c of CASES.filter((c) => !only || only.some((o) => c.name.toLowerCase().includes(o)))) {
@@ -83,7 +92,9 @@ for (const c of CASES.filter((c) => !only || only.some((o) => c.name.toLowerCase
     process.stdout.write(`${c.name} · ${engine} … `);
     try {
       if (c.kind === "twisty") {
-        const plan = await buildTwisty([c.from, c.to], prefs, { engine, roadData: true });
+        const hints = withHints ? hintsBetween(c.from, c.to, await stretchesIn(corridorBox(c.from, c.to), loadTile)) : [];
+        const plan = await buildTwisty([c.from, c.to], prefs, { engine, roadData: engine === "osrm" ? undefined : true, hints });
+        if (process.env.DEBUG) console.log(JSON.stringify(hints));
         const pick = plan.twisty?.route ?? plan.direct?.route;
         if (!pick) throw new Error("no route");
         rows.push({
@@ -96,7 +107,7 @@ for (const c of CASES.filter((c) => !only || only.some((o) => c.name.toLowerCase
           j: await judge(pick),
         });
       } else {
-        const best = await buildLoop(c.at[1], c.at[0], c.km, c.vibe, prefs, { engine, roadData: true, random: mulberry32(c.seed) });
+        const best = await buildLoop(c.at[1], c.at[0], c.km, c.vibe, prefs, { engine, roadData: true, random: mulberry32(c.seed), hints: withHints ? hintsRound(c.at, c.km, await stretchesIn(loopBox(c.at, c.km), loadTile)).map((h) => [h]) : [] });
         if (!best) throw new Error("no loop");
         rows.push({ case: c.name, engine, found: true, km: best.route.distance / 1000, min: best.route.duration / 60, extra: null, j: await judge(best.route) });
       }

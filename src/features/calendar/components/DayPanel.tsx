@@ -92,7 +92,8 @@ function EventRow({ e }: { e: CalEvent }) {
     // Chosen only when pressed: choosing a trip or route arms it for the next ride.
     const plan = () => (p.tripId ? chooseTrip(p.tripId) : route ? chooseRouteTrip(route) : p.place ? { destination: p.place, stops: [] } : null);
     if (p.tripId || route || p.place) actions.push(<Small key="go" primary onClick={() => start(plan())}><Play className="w-3.5 h-3.5" />{tr("Start")}</Small>);
-    actions.push(<Small key="del" danger onClick={() => removeCalendarItem(p.id)}><Trash2 className="w-3.5 h-3.5" />{tr("Remove")}</Small>);
+    if (route) actions.push(<Small key="plan" onClick={() => navigate(`/routes/new?edit=${route.id}`)}>{tr("See plan")}</Small>);
+    if (p.routeDay == null) actions.push(<Small key="del" danger onClick={() => removeCalendarItem(p.id)}><Trash2 className="w-3.5 h-3.5" />{tr("Remove")}</Small>);
   }
   if (e.kind === 'reminder' && e.item) {
     const id = e.item.id;

@@ -37,6 +37,7 @@
                 <data android:pathPrefix="/rescue" />
                 <data android:pathPrefix="/spectate" />
                 <data android:pathPrefix="/arcade" />
+                <data android:pathPrefix="/routes" />
             </intent-filter>
 
         </activity>

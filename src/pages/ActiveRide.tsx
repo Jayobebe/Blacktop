@@ -7,7 +7,7 @@ import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useConvoyState, useRegroupListener, getConvoySnapshot, ConvoyQrButton } from '@/features/convoy';
 import { useProximity, useConvoyMergeSync, announceMergeToConvoy, type ConvoyActions } from '@/features/proximity';
 import { attachRideToConvoy, resumeConvoyRide, subscribeRawFixes } from '@/features/ride';
-import { armTripForRide, trackTripFix, lastTripLeg, type RideTripLeg } from '@/features/ride/lib/trips';
+import { armTripForRide, trackTripFix, lastTripLeg, type RideTripLeg, nightReached } from '@/features/ride/lib/trips';
 import { notify } from '@/lib/inbox';
 import { finishCarrying, useCarryPassengers, useReactionsListener } from '@/features/pillion';
 import { openBlacktopMap, clearMapDestination, closeBlacktopMap, useMapOverlay } from '@/features/map';
@@ -21,6 +21,7 @@ import { RadioButton } from '@/features/radio';
 import { useRescue, RescueAlert, CrashCheckPrompt, EmergencyTextButton, emergencyTextAction, cleanPhone, sendSoloRescue as sendSoloRescueCall, HoldRescueButton, MedicalIdButton } from '@/features/rescue';
 import { useCrashDetection, usePeaksHidden, PEAK_HIDDEN, RideDial } from '@/features/ride';
 import { autoNameRide, storedRide } from '@/features/ride/lib/rideNames';
+import { BreakNudge } from '@/features/planner/components/BreakNudge';
 import { useRideUpdates } from '@/features/ride/hooks/useRideUpdates';
 import { resetRadio } from '@/features/radio/hooks/useRadioPlayer';
 import { useRideOrientationLock } from '@/features/ride/hooks/useRideOrientationLock';
@@ -512,10 +513,11 @@ export default function ActiveRide() {
   // The ride is saved: show the wrap-up card when there's something on it, else go Home.
   const wrapUpText = settings.safeArrivalText && !!cleanPhone(settings.emergencyContactPhone ?? '');
   const wrapUpPark = settings.parkedSpotEnabled && !!endSpot;
-  const showWrapUp = showSummary && !finishing && (wrapUpText || wrapUpPark);
+  const tonight = showSummary ? nightReached() : null;
+  const showWrapUp = showSummary && !finishing && (wrapUpText || wrapUpPark || !!tonight);
   useEffect(() => {
-    if (showSummary && savedRideId && !wrapUpText && !wrapUpPark) setFinishing(true);
-  }, [showSummary, savedRideId, wrapUpText, wrapUpPark]);
+    if (showSummary && savedRideId && !wrapUpText && !wrapUpPark && !tonight) setFinishing(true);
+  }, [showSummary, savedRideId, wrapUpText, wrapUpPark, tonight]);
   // Home once the overlay video (if any) is stored: the receipt flies into History there.
   useEffect(() => {
     if (!finishing || !savedRideId || pendingOverlay) return;
@@ -1056,6 +1058,7 @@ export default function ActiveRide() {
         duration={finalRideStats?.duration ?? 0}
         targetName={endTarget?.name ?? null}
         endSpot={wrapUpPark ? endSpot : null}
+        tonight={tonight}
         onContinue={() => setFinishing(true)}
       />
     );
@@ -1386,6 +1389,7 @@ export default function ActiveRide() {
             <GpsIndicator gpsStatus={rideState.gpsStatus} />
           </div>
           {!rideState.isPaused && <GpsNotice gpsStatus={rideState.gpsStatus} startedAt={rideState.startedAt} />}
+          <BreakNudge active={rideState.isActive} paused={rideState.isPaused} speedMph={rideState.currentSpeed} />
           <ScreenOnGuard active={rideState.isActive} paused={rideState.isPaused} lastFix={rideState.gpsStatus.lastUpdate} />
           {/* First-time tips, only at a standstill: they're put away the moment the rider moves. */}
           <PageTips

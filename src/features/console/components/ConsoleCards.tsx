@@ -7,6 +7,7 @@ import { BadgeCheck,
   Sun, Moon, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Wind, Snowflake, Sunset, Sunrise,
   Route as RouteIcon, Play, Wrench, Check, CircleParking, Footprints, Repeat2, TrendingUp, TrendingDown, Flame, Award, Users,
   Eye, Trophy, TriangleAlert, Waypoints, Map as MapIcon, Sparkles, Swords, Lightbulb, Radar, Target, Siren, CalendarDays, Coins, type LucideIcon,
+  Ban,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,8 @@ import { useTrips, legCount, tripFinished, chooseTrip, chooseRouteTrip, type Tri
 import { useSavedRoutes, type SavedRoute } from '@/features/map/lib/savedRoutes';
 import { openBlacktopMap } from '@/features/map/hooks/useMapOverlay';
 import { requestMapSearch } from '@/features/map/lib/mapConsole';
+import { closureName, closureWhen, officialClosures } from '@/features/map/lib/closures';
+import { shutAt, type Closure } from '@/features/map/lib/closureMatch';
 import { useGarage, useBikeStats, dueItems } from '@/features/garage';
 import { holdFillStyle, useAlarmHold } from '@/features/alarm';
 import { useCrew, setActiveCrew } from '@/features/crew/useCrew';
@@ -366,6 +369,7 @@ function PickUpCard({ active }: { active: boolean }) {
           <Btn primary className="flex-1" onClick={() => start(chooseRouteTrip(route))}>
             <Play className="w-4 h-4" /> {tr("Ride it")}
           </Btn>
+          <Btn onClick={() => navigate(`/routes/new?edit=${route.id}`)}>{tr("Plan")}</Btn>
         </div>
       </div>,
     );
@@ -865,6 +869,16 @@ function showHazardsOnMap() {
 
 function HazardsCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const all = useHazards();
+  const { settings } = useSettings();
+  const [closures, setClosures] = useState<Closure[]>([]);
+  useEffect(() => {
+    if (!active || !settings.roadClosuresEnabled) return;
+    let live = true;
+    void officialClosures().then((r) => live && setClosures(r.closures));
+    return () => {
+      live = false;
+    };
+  }, [active, settings.roadClosuresEnabled]);
   const lastFetch = useRef(0);
   useEffect(() => {
     if (!active || !spot || Date.now() - lastFetch.current < 120_000) return;
@@ -878,9 +892,17 @@ function HazardsCard({ spot, active }: { spot: Spot | null; active: boolean }) {
     .map((h) => ({ h, d: metresBetween(spot, h) }))
     .filter((x) => x.d <= NEAR_M)
     .sort((a, b) => a.d - b.d);
-  if (!near.length) return null;
-  // The count first, then the nearest few one at a time.
-  const faces: ReactNode[] = [
+  const shut = settings.roadClosuresEnabled
+    ? closures
+        .filter((c) => !c.times && shutAt(c, now))
+        .map((c) => ({ c, d: Math.min(...c.lines.flat().map(([lng, lat]) => metresBetween(spot, { lat, lng }))) }))
+        .filter((x) => x.d <= NEAR_M)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 2)
+    : [];
+  if (!near.length && !shut.length) return null;
+  // The count first, then the nearest few one at a time, and any closed road.
+  const faces: ReactNode[] = !near.length ? [] : [
     <div key="sum">
       <Lines
         icon={TriangleAlert}
@@ -910,6 +932,26 @@ function HazardsCard({ spot, active }: { spot: Spot | null; active: boolean }) {
         </div>
         <div className="mt-2.5">
           <Btn onClick={showHazardsOnMap} className="w-full">
+            <MapIcon className="w-4 h-4" /> {tr("Show on the map")}
+          </Btn>
+        </div>
+      </div>,
+    );
+  }
+  for (const { c, d } of shut) {
+    faces.push(
+      <div key={c.id}>
+        <div className="flex items-center gap-3 min-h-[44px]">
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-red-600">
+            <Ban className="w-5 h-5 text-white" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold truncate">{closureName(c)}</p>
+            <p className="text-xs text-muted-foreground truncate">{tr("{0} away", [metresText(d)])} · {closureWhen(c)}</p>
+          </div>
+        </div>
+        <div className="mt-2.5">
+          <Btn onClick={() => openBlacktopMap()} className="w-full">
             <MapIcon className="w-4 h-4" /> {tr("Show on the map")}
           </Btn>
         </div>

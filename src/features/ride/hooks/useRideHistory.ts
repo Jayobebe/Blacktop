@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { RideSession, RideStats, RidePhoto, RideRecording } from '@/types/blacktop';
-import { useDemoMode, DEMO_RIDES } from '@/lib/demoMode';
+import { useDemoMode, DEMO_RIDES, isDemoModeActive } from '@/lib/demoMode';
 import { recordRideDay } from '../lib/rideStreak';
 import { recordBadges, soloBadgesForRide } from '../lib/badgeWallet';
 import { BadgeType } from '@/types/convoy';
@@ -13,6 +13,14 @@ import { BURNED_TOTALS_KEY, EMPTY_BURNED_TOTALS, BurnedTotals, burnedAggregate, 
 import { clearRides, readRides, useRides, writeRides, writeRidesMakingRoom } from '../lib/rideStore';
 import { rememberPushLocation, schedulePushResync } from '@/features/notifications';
 import { tr } from '@/lib/i18n';
+
+/** Photos of rides that are gone go too (never on an empty list, which could be one that couldn't be read). */
+export const sweepPhotosSoon = () => {
+  window.setTimeout(() => {
+    const ids = readRides().map((r) => r.id);
+    if (ids.length && !isDemoModeActive()) void import('../lib/ridePhotoStore').then((m) => m.sweepPhotos(ids));
+  }, 1500);
+};
 
 /** Changes the list and saves it. */
 const setRides = (change: (prev: RideSession[]) => RideSession[]) => writeRides(change(readRides()));
@@ -135,6 +143,7 @@ export function useRideHistory() {
     setRides(prev => prev.filter(r => r.id !== rideId));
     // Out of its trip too (a trip left with no rides goes).
     dropTripRides([rideId]);
+    sweepPhotosSoon();
   }, []);
 
   const addRidePhoto = useCallback((rideId: string, photo: RidePhoto) => {
@@ -143,6 +152,10 @@ export function useRideHistory() {
         ? { ...r, photos: [...(r.photos || []), photo] }
         : r
     ));
+  }, []);
+
+  const updateRidePhoto = useCallback((rideId: string, photoId: string, patch: Partial<RidePhoto>) => {
+    setRides(prev => prev.map(r => (r.id === rideId ? { ...r, photos: (r.photos || []).map(p => (p.id === photoId ? { ...p, ...patch } : p)) } : r)));
   }, []);
 
   const removeRidePhoto = useCallback((rideId: string, photoId: string) => {
@@ -259,6 +272,7 @@ export function useRideHistory() {
     deleteRide,
     addRidePhoto,
     removeRidePhoto,
+    updateRidePhoto,
     addRideRecording,
     markRecordingSaved,
     removeRideRecording,

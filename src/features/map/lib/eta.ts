@@ -16,7 +16,7 @@ export type EtaSpread = readonly [number, number] | null;
  * (never a stopwatch's "7:00", which reads as a clock beside an ETA). The turn
  * banner, the destination card and a place's card all show it this way.
  */
-export function travelTime(seconds: number, spread: EtaSpread): string {
+export function travelTime(seconds: number, spread: EtaSpread = null): string {
   const mins = (s: number) => Math.max(1, Math.round(s / 60));
   if (spread && mins(seconds * spread[1]) < 60) {
     const a = mins(seconds * spread[0]);

@@ -5,6 +5,7 @@ import { geocodeReverse, geocodeSearch } from "./geocode.ts";
 import { cellBox, cellQuery, encodeCell, isFresh, readStoredCell, storeCell } from "./speedCells.ts";
 import { distanceM, ownSpots } from "./spots.ts";
 import { ownCells } from "./cells.ts";
+import { closuresFor } from "./closures.ts";
 import {
   buildLoop,
   buildTwisty,
@@ -13,6 +14,7 @@ import {
   type PlanOptions,
   type Prefs,
   readPrefs,
+  readRated,
   routeFor,
   type RoutePrefs,
   type ScenicSpot,
@@ -141,6 +143,13 @@ function isLngLat(c: unknown): c is [number, number] {
     c[0] >= -180 && c[0] <= 180 &&
     c[1] >= -90 && c[1] <= 90
   );
+}
+
+/** The ways to try that the phone found (map/lib/bendyRoads.ts): a few lists of a few real points. */
+function readHints(body: unknown, most = 6): LngLat[][] {
+  const h = (body as { hints?: unknown })?.hints;
+  if (!Array.isArray(h)) return [];
+  return h.slice(0, most).filter((l): l is LngLat[] => Array.isArray(l) && l.length >= 1 && l.length <= 4 && l.every(isLngLat));
 }
 
 function asBounded(v: SearchBody["bounded"]): "0" | "1" | undefined {
@@ -345,7 +354,7 @@ const PLAN: PlanOptions = { engine: hasOwn("valhalla") ? (hasOwn("osrm") ? "both
  * when its route comes out more than 15% longer or shorter.
  */
 function secondOpinion(coords: LngLat[], p: Prefs): Promise<{ duration: number; distance: number } | null> {
-  if (PLAN.engine !== "both" || p.vehicle === "bicycle" || Object.values(p.avoid).some(Boolean)) return Promise.resolve(null);
+  if (PLAN.engine !== "both" || p.vehicle === "bicycle" || p.closed?.length || Object.values(p.avoid).some(Boolean)) return Promise.resolve(null);
   return osrmRoute(coords).catch(() => null);
 }
 
@@ -410,6 +419,16 @@ serve(async (req) => {
   try {
     const body = (await req.json()) as SearchBody | ReverseBody | OverpassBody | RouteBody | CamerasBody | LoopBody | TwistyBody | RoadsBody | SpeedLimitsBody | RoadLimitBody;
 
+    // Road closures: one country's list (closures.ts). Only the country is sent.
+    if ((body as { kind: string }).kind === "closures") {
+      const country = String((body as { country?: unknown }).country ?? "");
+      const file = await closuresFor(country);
+      return new Response(JSON.stringify(file ?? { error: "none" }), {
+        headers: { ...cors, "Content-Type": "application/json" },
+        status: file ? 200 : 404,
+      });
+    }
+
     if (body.kind === "twisty") {
       const coords = Array.isArray(body.coordinates) ? body.coordinates : [];
       if (coords.length < 2 || !coords.every(isLngLat)) {
@@ -420,7 +439,7 @@ serve(async (req) => {
       }
       let plan: Awaited<ReturnType<typeof buildTwisty>>;
       try {
-        plan = await buildTwisty(coords as LngLat[], readPrefs(body), PLAN);
+        plan = await buildTwisty(coords as LngLat[], readPrefs(body), { ...PLAN, hints: readHints(body), rated: readRated((body as { rated?: unknown }).rated) });
       } catch (e) {
         console.warn("[PLACE-SEARCH] Twisty planning failed:", e instanceof Error ? e.message : e);
         plan = { direct: null, twisty: null };
@@ -450,6 +469,7 @@ serve(async (req) => {
               via: { lat: t.vias[0][1], lng: t.vias[0][0] },
               vias: t.vias.map(([lo, la]) => ({ lat: la, lng: lo })),
               motorwayPct: Math.round(t.a.motorway * 100),
+              ...(t.a.rated ? { rated: Math.round(t.a.rated * 100) } : {}),
             }
             : null,
         }),
@@ -473,7 +493,7 @@ serve(async (req) => {
       }
       let best: Awaited<ReturnType<typeof buildLoop>> = null;
       try {
-        best = await buildLoop(lat, lng, distanceKm, vibe, readPrefs(body), PLAN);
+        best = await buildLoop(lat, lng, distanceKm, vibe, readPrefs(body), { ...PLAN, hints: readHints(body, 24), rated: readRated((body as { rated?: unknown }).rated) });
       } catch (e) {
         console.warn("[PLACE-SEARCH] Loop planning failed:", e instanceof Error ? e.message : e);
       }
@@ -815,7 +835,12 @@ serve(async (req) => {
       // The rider's heading for a reroute while moving (Prefs.bearing): a real compass bearing or nothing.
       const b = Number((body as { bearing?: unknown }).bearing);
       const bearing = (body as { bearing?: unknown }).bearing != null && Number.isFinite(b) && b >= 0 && b <= 360 ? b : null;
-      const prefs = { ...readPrefs(body), steps: body.steps === true, bearing };
+      const closed = (body as { closed?: unknown }).closed;
+      const prefs = {
+        ...readPrefs(body), steps: body.steps === true, bearing,
+        // Closed roads the rider asked to go round.
+        ...(Array.isArray(closed) ? { closed: (closed.slice(0, 12) as unknown[]).filter(isLngLat) } : {}),
+      };
       // Asked at the same time as the route, for the ETA range (null without our own server).
       const other = secondOpinion(coords as LngLat[], prefs);
       try {
@@ -929,10 +954,11 @@ serve(async (req) => {
       } else {
         // Exact tag matches only: regex tag filters time out (504) on public Overpass.
         const SHOP_VALUES = new Set(["supermarket", "convenience", "bakery", "motorcycle", "car_repair", "tyres"]);
+        const TOURISM_VALUES = new Set(["hotel", "guest_house", "motel", "hostel", "camp_site", "caravan_site"]);
         const clauses = amenities
           .map((a) => a.replace(/[^a-z0-9_]/gi, ""))
           .filter(Boolean)
-          .map((a) => `nwr["${SHOP_VALUES.has(a) ? "shop" : "amenity"}"="${a}"]${around};`)
+          .map((a) => `nwr["${SHOP_VALUES.has(a) ? "shop" : TOURISM_VALUES.has(a) ? "tourism" : "amenity"}"="${a}"]${around};`)
           .join("\n            ");
         query = `
           [out:json][timeout:10];
@@ -974,7 +1000,7 @@ serve(async (req) => {
             };
             const jobs = amenities.slice(0, 4).flatMap((a) =>
               (words[a] ?? [a.replace(/_/g, " ")]).map((w) =>
-                photonSearch({ q: w, center, bbox, osmTags: [`amenity:${a}`, `shop:${a}`], limit: 15 })
+                photonSearch({ q: w, center, bbox, osmTags: [`amenity:${a}`, `shop:${a}`, `tourism:${a}`], limit: 15 })
                   .catch(() => [] as PhotonHit[])));
             const seenIds = new Set<string>();
             hits = (await Promise.all(jobs)).flat().filter((h) => !seenIds.has(h.id) && !!seenIds.add(h.id));

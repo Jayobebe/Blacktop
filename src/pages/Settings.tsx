@@ -23,6 +23,7 @@ import { BTLogo } from '@/components/BTLogo';
 import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Spline, Lock,
   Maximize,
   HardDrive, ChevronRight,
+  Ban,
 } from 'lucide-react';
 import { askNimiqFullscreen, canNimiqFullscreen, useNimiqFullscreen } from '@/lib/nimiqFullscreen';
 import { clearAlarmPattern, hasAlarmPattern, requestPattern } from '@/features/alarm';
@@ -39,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { DiscordSettingsCard, useDiscordIntegration } from '@/features/integrations/discord';
+import { closureCountry } from '@/features/map/lib/closures';
 import { discordWorksIn, pilotVoiceWorksIn, useHereCountry } from '@/lib/riderCountry';
 import { openBlacktopMap } from '@/features/map';
 import { useGarage } from '@/features/garage';
@@ -1262,6 +1264,21 @@ export default function Settings() {
                   checked={settings.windOverlayEnabled}
                   onCheckedChange={(v) => updateSetting('windOverlayEnabled', v)}
                 />
+              </div>
+
+              <div className="flex items-center justify-between gap-3" data-tip="road-closures">
+                <div className="pr-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Ban className="w-4 h-4 text-accent" />
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Road Closures")}</p>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {closureCountry(here)
+                      ? tr("Closed roads on the map, from the road authority and riders' reports, with a warning and a way round when one is on your route.")
+                      : tr("Roads riders report closed, with a warning and a way round when one is on your route.")}
+                  </p>
+                </div>
+                <Switch checked={settings.roadClosuresEnabled} onCheckedChange={(v) => updateSetting('roadClosuresEnabled', v)} aria-label={tr("Road Closures")} />
               </div>
 
               {roadRatings && (

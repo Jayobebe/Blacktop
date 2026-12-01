@@ -161,7 +161,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
         kind: 'ride',
         filter: 'rides',
         title: r.name || (r.track ? tr("Track Day: {0}", [r.track.trackName]) : terms.car ? tr("Drive") : tr("Ride")),
-        sub: [milesText(r.distance || 0), r.trip ? tr("Leg of {0}", [r.trip.name]) : r.isConvoyRide ? tr("Convoy") : null].filter(Boolean).join(' · '),
+        sub: [milesText(r.distance || 0), r.trip ? tr("Leg of {0}", [r.trip.name]) : r.isConvoyRide ? tr("Convoy") : null, r.photos?.length ? (r.photos.length === 1 ? tr("1 photo") : tr("{0} photos", [r.photos.length])) : null].filter(Boolean).join(' · '),
         color,
         icon: RideIcon,
         rideId: r.id,

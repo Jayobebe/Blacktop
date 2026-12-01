@@ -38,10 +38,12 @@ AMENITIES = {
     "fuel", "charging_station", "drinking_water", "parking", "motorcycle_parking", "bicycle_parking", "cafe",
     "restaurant", "fast_food", "pharmacy", "hospital", "bicycle_repair_station", "toilets", "convenience",
 }
+# Somewhere to stay (tours): place-search's TOURISM_VALUES.
+TOURISM = {"hotel", "guest_house", "motel", "hostel", "camp_site", "caravan_site"}
 SHOPS = {"supermarket", "convenience", "bakery", "motorcycle", "car_repair", "tyres"}
 # Tags a place keeps: what the app reads (names, hours, price signs, address lines).
 KEEP = {
-    "name", "brand", "operator", "opening_hours", "fee", "charge", "amenity", "shop", "addr:street",
+    "name", "brand", "operator", "opening_hours", "fee", "charge", "amenity", "shop", "tourism", "contact:phone", "contact:website", "addr:street",
     "addr:housenumber", "addr:city", "addr:postcode", "website", "phone", "socket:type2", "socket:ccs",
     "capacity", "motorcycle", "access",
 }
@@ -82,6 +84,8 @@ class Handler(osmium.SimpleHandler):
             kind, value = "amenity", amenity
         elif shop in SHOPS:
             kind, value = "shop", shop
+        elif tags.get("tourism") in TOURISM:
+            kind, value = "tourism", tags.get("tourism")
         elif h24 and (shop or amenity in ("fuel", "convenience")):
             kind, value = ("shop", shop) if shop else ("amenity", amenity)
         else:
@@ -93,7 +97,7 @@ class Handler(osmium.SimpleHandler):
             self.flush()
 
     def node(self, n):
-        if "amenity" in n.tags or "shop" in n.tags:
+        if "amenity" in n.tags or "shop" in n.tags or "tourism" in n.tags:
             self.place(f"n{n.id}", dict(n.tags), n.location.lat, n.location.lon)
 
     def way(self, w):
@@ -121,7 +125,7 @@ class Handler(osmium.SimpleHandler):
                 self.batch.append((self.roads, maxspeed, packed, min(xs), max(xs), min(ys), max(ys)))
             if len(self.batch) >= 5000:
                 self.flush()
-        elif "amenity" in tags or "shop" in tags:
+        elif "amenity" in tags or "shop" in tags or "tourism" in tags:
             # An area (most supermarkets, many fuel stations): its middle.
             lon = sum(p[0] for p in pts) / len(pts)
             lat = sum(p[1] for p in pts) / len(pts)

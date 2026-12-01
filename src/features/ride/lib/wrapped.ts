@@ -7,7 +7,7 @@
  * backups: it's only a "seen" mark).
  */
 import { useSyncExternalStore } from 'react';
-import type { RideSession } from '@/types/blacktop';
+import type { RidePhoto, RideSession } from '@/types/blacktop';
 
 export type WrappedPeriod = 'week' | 'month' | 'year' | 'all';
 export const WRAPPED_PERIODS: WrappedPeriod[] = ['week', 'month', 'year', 'all'];
@@ -42,6 +42,8 @@ export interface WrappedData extends WrappedRange {
   timeOfDay: 'morning' | 'afternoon' | 'evening' | 'night' | null;
   /** Towns ridden through, most visited first. */
   towns: string[];
+  /** Photos added to its rides, newest first. */
+  photos: RidePhoto[];
   badges: Array<{ badge: string; count: number }>;
   convoyRides: number;
 }
@@ -135,6 +137,7 @@ export function wrapUp(all: RideSession[], range: WrappedRange): WrappedData {
     previous,
     favouriteDay: fav,
     timeOfDay: tod,
+    photos: rides.flatMap((r) => r.photos ?? []).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     towns: [...towns.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n),
     badges: [...badgeCounts.entries()].sort((a, b) => b[1] - a[1]).map(([badge, count]) => ({ badge, count })),
     convoyRides: rides.filter((r) => r.isConvoyRide).length,

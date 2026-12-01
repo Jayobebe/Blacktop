@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
-import { Lock, X, Share2, Route as RouteIcon, Timer, Trophy, MapPin, Gauge, CalendarDays, Award, Users, Sparkles } from 'lucide-react';
+import { Lock, X, Share2, Route as RouteIcon, Timer, Trophy, MapPin, Gauge, CalendarDays, Award, Users, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { useRideHistory, usePeaksHidden, PEAK_HIDDEN } from '@/features/ride';
 import { firstRideAt, markWrappedSeen, wrappedRange, wrapUp, WRAPPED_PERIODS, type WrappedData, type WrappedPeriod } from '@/features/ride/lib/wrapped';
+import { usePhotoUrls } from '@/features/ride/lib/ridePhotoStore';
+import type { RidePhoto } from '@/types/blacktop';
 import { BADGE_ICON } from '@/features/ride/lib/badgeIcons';
 import { useSettings } from '@/features/settings';
 import { useExperience, badgeVisible } from '@/features/experience';
@@ -30,6 +32,21 @@ import { tr, getLanguage } from '@/lib/i18n';
  */
 
 const SLIDE_MS = 6000;
+
+function WrappedPhotos({ photos }: { photos: RidePhoto[] }) {
+  const some = useMemo(() => photos.slice(0, 4), [photos]);
+  const urls = usePhotoUrls(some);
+  return (
+    <div className="grid grid-cols-2 gap-2 max-w-sm">
+      {some.map((p) => (
+        <span key={p.id} className="aspect-square short:aspect-video rounded-xl overflow-hidden bg-white/10">
+          {urls[p.id] && <img src={urls[p.id]} alt="" className="w-full h-full object-cover" />}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 
 const fmtHours = (s: number) => tr("{0} h {1} min", [Math.floor(s / 3600), Math.round((s % 3600) / 60)]);
 
@@ -242,6 +259,15 @@ function buildSlides(d: WrappedData, o: Opts): ReactNode[] {
         <p className="text-xs uppercase tracking-[0.25em] text-white/60">{tr("Where you rode")}</p>
         <p className="text-3xl font-black leading-tight">{d.towns.slice(0, 6).join(' · ')}</p>
         {d.towns.length > 6 && <p className="text-white/70">{tr("and {0} more", [d.towns.length - 6])}</p>}
+      </div>,
+    );
+  }
+  if (d.photos.length) {
+    s.push(
+      <div key="photos" className="space-y-3">
+        <ImageIcon className="w-10 h-10 text-accent-2" aria-hidden />
+        <p className="text-xs uppercase tracking-[0.25em] text-white/60">{d.photos.length === 1 ? tr("1 photo") : tr("{0} photos", [d.photos.length])}</p>
+        <WrappedPhotos photos={d.photos} />
       </div>,
     );
   }

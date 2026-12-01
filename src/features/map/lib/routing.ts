@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { setRoutingOffline } from './routingStatus';
 import { getExperience } from '@/features/experience';
+import { loopHints, twistyHints } from './planHints';
 import { findSharedRoute, shareRoute, waitForSharedRoute } from './sharedRoute';
 
 /**
@@ -94,12 +95,14 @@ export async function fetchRouteThroughStops(
    * `bearing`: the rider's heading while moving, so the route sets off the way they're going rather
    * than turning them round (the server asks again without it if the router can't match it).
    */
-  opts: { steps?: boolean; quiet?: boolean; bearing?: number | null } = {},
+  opts: { steps?: boolean; quiet?: boolean; bearing?: number | null; /** Closed roads to go round (points on them). */ closed?: { lat: number; lng: number }[] } = {},
 ): Promise<RouteResult | null> {
   if (stops.length < 2) return null;
   // In a convoy: a convoy mate's route for the same plan, from where this rider is on it (sharedRoute.ts).
   const guiding = opts.steps === true && !opts.quiet;
-  if (guiding) {
+  const closed = opts.closed ?? [];
+  // Going round a closure, a mate's route may still be through it.
+  if (guiding && !closed.length) {
     // A convoy setting off: the leader's route, for a member who waits a moment for it.
     const mates = findSharedRoute(stops, routePrefsKey()) ?? (await waitForSharedRoute(stops, routePrefsKey()));
     if (mates) {
@@ -113,6 +116,7 @@ export async function fetchRouteThroughStops(
         kind: 'route',
         coordinates: stops.map(s => [s.lng, s.lat]),
         ...(opts.steps ? { steps: true } : {}),
+        ...(closed.length ? { closed: closed.slice(0, 12).map((c) => [c.lng, c.lat]) } : {}),
         ...(opts.bearing != null && Number.isFinite(opts.bearing) ? { bearing: Math.round(((opts.bearing % 360) + 360) % 360) } : {}),
         ...routePrefs(),
       },
@@ -168,7 +172,7 @@ export async function generateLoopRoute(
 ): Promise<LoopRouteResult | null> {
   try {
     const { data, error } = await supabase.functions.invoke('place-search', {
-      body: { kind: 'loop', lat: start.lat, lng: start.lng, distanceKm, vibe, ...routePrefs() },
+      body: { kind: 'loop', lat: start.lat, lng: start.lng, distanceKm, vibe, ...routePrefs(), ...(await loopHints(start, distanceKm)) },
     });
     if (error) throw error;
     const geometry = data?.geometry as RouteLineString | undefined;
@@ -194,6 +198,8 @@ export interface RoutePlanOption {
   curviness: number;
   /** Via points that make the route twisty: one bend, or two for an S (direct routes have none). */
   vias?: { lat: number; lng: number }[];
+  /** How riders rate it, when they've rated enough of it: above 0 is liked. */
+  rated?: number;
 }
 
 export interface RoutePlan {
@@ -209,7 +215,7 @@ export async function planRouteOptions(
   if (stops.length < 2) return null;
   try {
     const { data, error } = await supabase.functions.invoke('place-search', {
-      body: { kind: 'twisty', coordinates: stops.map(s => [s.lng, s.lat]), ...routePrefs() },
+      body: { kind: 'twisty', coordinates: stops.map(s => [s.lng, s.lat]), ...routePrefs(), ...(await twistyHints(stops)) },
     });
     if (error) throw error;
     if (!data?.direct || typeof data.direct.duration !== 'number') return null;
@@ -217,6 +223,7 @@ export async function planRouteOptions(
       distanceMeters: o.distance,
       durationSeconds: o.duration,
       curviness: o.curviness ?? 0,
+      rated: typeof o.rated === 'number' ? o.rated : undefined,
       vias: Array.isArray(o.vias) && o.vias.length ? o.vias : o.via ? [o.via] : undefined,
     });
     return {
