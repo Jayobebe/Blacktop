@@ -8,6 +8,8 @@ import { useBikeStats } from '../hooks/useBikeStats';
 import type { Bike } from '../types';
 import { partName, partWear, updateVehicleLedger, useLedger, vehicleLedger } from '../lib/ledger';
 import { tr } from '@/lib/i18n';
+import { notify } from '@/lib/inbox';
+import { CHECK_WARN_DAYS, checkDateText, checkDates, checksUrl, useOfficialChecks } from '../lib/officialChecks';
 import { dueItems } from '../lib/serviceReminders';
 import { clearGarageDue, setGarageDemo, setGarageDue } from '../lib/garageNews';
 
@@ -105,6 +107,26 @@ export function MaintenanceNotifier() {
       /* not fatal */
     }
   }, [demo]);
+
+  // Dates on the vehicles' official records (Garage, Checks): the glow from 30 days out, and a line in the Console's
+  // notifications once at 30 days, 7 and when it has run out (the push reminders are the calendar's, CalendarReminders).
+  const checks = useOfficialChecks();
+  useEffect(() => {
+    const due = checkDates(bikes, checks).filter((d) => d.left <= CHECK_WARN_DAYS);
+    const stage = (left: number) => (left < 0 ? 'over' : left <= 7 ? 'week' : 'month');
+    setGarageDue('checks', due.map((d) => `${d.bikeId}:${d.kind}:${d.day}:${stage(d.left)}`));
+    if (demo) return;
+    const told = readNotified() as Record<string, string>;
+    let changed = false;
+    for (const d of due) {
+      const key = `check:${d.bikeId}:${d.kind}:${d.day}:${stage(d.left)}`;
+      if (told[key]) continue;
+      told[key] = 'warn';
+      changed = true;
+      notify({ kind: 'service', title: checkDateText(d), body: d.bikeName, url: checksUrl(d.bikeId) });
+    }
+    if (changed) writeNotified(told as Record<string, Tone>);
+  }, [bikes, checks, demo]);
 
   // Demo mode: the demo bike's services glow on Home like a real one's (nothing notified, nothing kept).
   useEffect(() => setGarageDemo(demo), [demo]);

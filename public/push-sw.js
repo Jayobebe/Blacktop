@@ -29,6 +29,26 @@ function keepForInbox(entry) {
   });
 }
 
+// A reminder's words are on this phone, not in the push (the server only knows when it's due):
+// looked up by its tag, as src/features/notifications/lib/reminderTexts.ts keeps them.
+function reminderWords(tag) {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("blacktop-reminders", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("texts", { keyPath: "tag" });
+      req.onsuccess = () => {
+        const db = req.result;
+        const got = db.transaction("texts", "readonly").objectStore("texts").get(tag);
+        got.onsuccess = () => { db.close(); resolve(got.result || null); };
+        got.onerror = () => { db.close(); resolve(null); };
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 async function tellOpenApps() {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   windows.forEach((w) => w.postMessage({ type: "bt-push-inbox" }));
@@ -42,6 +62,14 @@ self.addEventListener("push", (event) => {
     msg = { body: event.data ? event.data.text() : "" };
   }
 
+  event.waitUntil(show(msg));
+});
+
+async function show(msg) {
+  if (typeof msg.tag === "string" && msg.tag.startsWith("reminder-")) {
+    const own = await reminderWords(msg.tag);
+    if (own) msg = { ...msg, title: own.title, body: own.body, url: own.url };
+  }
   const options = {
     body: typeof msg.body === "string" ? msg.body : "",
     icon: "/pwa-192x192.png",
@@ -59,13 +87,11 @@ self.addEventListener("push", (event) => {
 
   const title = typeof msg.title === "string" && msg.title ? msg.title : "Blacktop";
   // Every push must show a notification (iOS revokes permission otherwise).
-  event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(title, options),
-      keepForInbox({ title, body: options.body, url: options.data.url, tag: options.tag || "", at: Date.now() }).then(tellOpenApps),
-    ]),
-  );
-});
+  await Promise.all([
+    self.registration.showNotification(title, options),
+    keepForInbox({ title, body: options.body, url: options.data.url, tag: options.tag || "", at: Date.now() }).then(tellOpenApps),
+  ]);
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

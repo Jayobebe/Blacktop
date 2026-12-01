@@ -1,7 +1,9 @@
+import { CHECK_WARN_DAYS, checkDateText, checkDates, checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChecks';
+import { partName, partWear, useLedger, vehicleLedger } from '@/features/garage/lib/ledger';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useConsoleNavigate } from '../lib/consoleNavigate';
 import { useQuery } from '@tanstack/react-query';
-import {
+import { BadgeCheck,
   Sun, Moon, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Wind, Snowflake, Sunset, Sunrise,
   Route as RouteIcon, Play, Wrench, Check, CircleParking, Footprints, Repeat2, TrendingUp, TrendingDown, Flame, Award, Users,
   Eye, Trophy, TriangleAlert, Waypoints, Map as MapIcon, Sparkles, Swords, Lightbulb, Radar, Target, Siren, CalendarDays, Coins, type LucideIcon,
@@ -378,6 +380,9 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const navigate = useConsoleNavigate();
   const { bikes, activeBike, setActiveBike } = useGarage();
   const stats = useBikeStats(activeBike);
+  const checks = useOfficialChecks();
+  const ledger = useLedger();
+  const worn = activeBike ? vehicleLedger(ledger, activeBike.id).parts.filter((p) => !p.replacedAt && (partWear(p, stats.odometerKm) ?? 0) >= 0.9) : [];
   const parked = useParkedSpot();
   const peaksHidden = usePeaksHidden();
   const showBike = settings.garageEnabled && !!activeBike;
@@ -441,6 +446,47 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
             </button>
             <ServiceDoneButton bike={activeBike} item={due.item} odometerKm={stats.odometerKm} />
           </div>
+        </div>,
+      );
+    }
+    // Its official record: tax or inspection running out (any vehicle of theirs, so one not being ridden isn't missed).
+    for (const d of checkDates(bikes, checks).filter((x) => x.left <= CHECK_WARN_DAYS).slice(0, 2)) {
+      faces.push(
+        <div key={`check-${d.bikeId}-${d.kind}`}>
+          {head}
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tick();
+              navigate(checksUrl(d.bikeId));
+            }}
+            className={cn('mt-2.5 w-full rounded-xl px-3 py-1.5 flex items-center gap-2 text-left min-h-[44px]', d.left < 0 ? 'bg-destructive/15' : 'bg-[hsl(38_92%_50%/0.14)]')}
+          >
+            <BadgeCheck className={cn('w-4 h-4 shrink-0', d.left < 0 ? 'text-destructive' : 'text-[hsl(38_92%_55%)]')} />
+            <span className="flex-1 min-w-0 text-[13px] font-semibold leading-snug">
+              {checkDateText(d)}
+              {d.bikeId !== activeBike.id ? ` · ${d.bikeName}` : ''}
+            </span>
+          </button>
+        </div>,
+      );
+    }
+    // A part nearly worn out, from the logbook's ledger.
+    for (const p of worn.slice(0, 2)) {
+      faces.push(
+        <div key={`part-${p.id}`}>
+          {head}
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tick();
+              navigate(`/garage?logbook=ledger&bike=${activeBike.id}`);
+            }}
+            className="mt-2.5 w-full rounded-xl px-3 py-1.5 flex items-center gap-2 text-left min-h-[44px] bg-[hsl(38_92%_50%/0.14)]"
+          >
+            <Wrench className="w-4 h-4 shrink-0 text-[hsl(38_92%_55%)]" />
+            <span className="flex-1 min-w-0 text-[13px] font-semibold leading-snug">{tr("{0} nearly worn out", [p.name || partName(p.kind)])}</span>
+          </button>
         </div>,
       );
     }
@@ -878,6 +924,8 @@ function HazardsCard({ spot, active }: { spot: Spot | null; active: boolean }) {
 /** The rider's next few things on the calendar (14 days), each with that day's forecast; a tap opens the day. */
 function UpNextCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const navigate = useConsoleNavigate();
+  const { bikes } = useGarage();
+  const checks = useOfficialChecks();
   const { items } = useCalendarStore();
   const forecast = useDailyForecast(spot, active);
   const today = dayKey(Date.now());
@@ -895,6 +943,11 @@ function UpNextCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const crew = nextCrewPlan();
   if (crew && Date.parse(crew.starts_at) <= dayStart(until).getTime()) {
     next.push({ key: crew.id, day: dayKey(Date.parse(crew.starts_at)), at: Date.parse(crew.starts_at), title: crew.title, sub: [crew.place_name, crew.going === 1 ? tr("1 going") : tr("{0} going", [crew.going])].filter(Boolean).join(' · ') });
+  }
+  // Tax and inspections on the vehicles' records (one the rider put on as a reminder is there already).
+  for (const d of checkDates(bikes, checks)) {
+    if (d.day < today || d.day > until || items.some((i) => i.kind === 'reminder' && i.type === d.kind && i.day === d.day && i.notes === d.bikeName)) continue;
+    next.push({ key: `record-${d.bikeId}-${d.kind}`, day: d.day, at: itemTime({ day: d.day }), title: tr("{0} runs out", [d.name]), sub: d.bikeName });
   }
   next.sort((a, b) => a.at - b.at);
   const faces = next.slice(0, 4).map((n) => {

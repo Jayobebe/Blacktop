@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
-import { CornerUpRight, ChevronDown } from 'lucide-react';
+import { CornerUpRight, ChevronDown, Spline } from 'lucide-react';
+import { useSettings } from '@/features/settings';
+import { useServerCap } from '@/lib/serverCaps';
+import { speedText } from '@/lib/units';
+import { openBlacktopMap } from '@/features/map/hooks/useMapOverlay';
 import { analyseCorners } from '../lib/cornerScoring';
 import type { RideSession } from '@/types/blacktop';
 import { cn } from '@/lib/utils';
@@ -19,6 +23,8 @@ function toneFor(score: number) {
 export function CornerReportCard({ ride }: Props) {
   const report = useMemo(() => analyseCorners(ride), [ride]);
   const [expanded, setExpanded] = useState(false);
+  const { updateSetting } = useSettings();
+  const ratings = useServerCap('roadRatings');
 
   if (!report.count) return null;
 
@@ -34,7 +40,7 @@ export function CornerReportCard({ ride }: Props) {
           <div>
             <h3 className="font-semibold text-sm">{tr("Corner Report")}</h3>
             <p className="text-xs text-muted-foreground">
-              {report.count}{" "}{tr("corners ·")}{" "}{report.cornersPerMile}{tr("/mi ·")}{" "}{report.totalArc}{tr("° turned")}
+              {tr("{0} corners · {1} turned", [report.count, `${report.totalArc}°`])}
             </p>
           </div>
         </div>
@@ -56,12 +62,27 @@ export function CornerReportCard({ ride }: Props) {
               {c.direction === 'left' ? tr("Left") : tr("Right")}
             </span>
             <span className="flex-1 text-xs text-muted-foreground truncate">
-              {c.arc}° · {c.apexSpeed}{" "}{tr("mph apex")}{c.maxLean ? tr(" · {0}° lean", [c.maxLean]) : ''}
+              {[`${c.arc}°`, tr("{0} at the apex", [speedText(c.apexSpeed)]), c.maxLean ? tr("{0}° lean", [c.maxLean]) : null].filter(Boolean).join(' · ')}
             </span>
             <span className={cn('text-sm font-bold tabular-nums', toneFor(c.score))}>{c.score}</span>
           </li>
         ))}
       </ul>
+
+      {/* What riders make of these roads: the map, with its road ratings on. */}
+      {ratings && (
+        <button
+          type="button"
+          onClick={() => {
+            updateSetting('roadRatingsEnabled', true);
+            openBlacktopMap();
+          }}
+          className="w-full min-h-11 flex items-center justify-center gap-1.5 text-xs font-semibold text-accent border-t border-border/40"
+        >
+          <Spline className="w-4 h-4" />
+          {tr("See road ratings on the map")}
+        </button>
+      )}
 
       {report.count > 3 && (
         <button

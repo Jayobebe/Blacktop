@@ -236,7 +236,8 @@ export default function PrivacyPolicy() {
         <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Official vehicle checks")}</h2>
           <p className="text-muted-foreground">
-            {tr("Only when you press Check: the number plate (in the US, the VIN) goes through our server to that country's public vehicle register (DVLA and DVSA, RDW, Statens vegvesen, data.gov.il or NHTSA) and nothing else does, not your name or account. Our server doesn't store or log it. The number and the answer stay on your phone, and in a backup if you make one, until you press Forget or remove the vehicle.")}
+            {tr("Only when you press Check: the number plate (in the US, the VIN) goes through our server to that country's public vehicle register (DVLA and DVSA, RDW, Statens vegvesen, data.gov.il or NHTSA) and nothing else does, not your name or account. Our server doesn't store or log it. The number and the answer stay on your phone, and in a backup if you make one, until you press Forget or remove the vehicle.")}{" "}
+            {tr("If notifications are on, our server keeps only when a reminder is due, so it can wake your phone. What it says stays on your phone.")}
           </p>
         </section>
 

@@ -785,6 +785,7 @@ function stopConvoySync() {
   belowIdleThresholdSince = null;
 }
 
+// Whole degrees only: that's all the globe is ever told (get_world_presence).
 // World location sync — writes to world_locations for any active rider (solo or
 // convoy) who has opted into Blacktop World. Reads the flag directly from
 // localStorage so it doesn't need to be threaded through the hook's props.
@@ -800,7 +801,7 @@ async function syncWorldLocation() {
   const user = await sessionUser();
   if (!user) return;
   await supabase.from('world_locations').upsert(
-    { user_id: user.id, lat: lastPosition.lat, lng: lastPosition.lng, last_seen: new Date().toISOString() },
+    { user_id: user.id, lat: Math.round(lastPosition.lat), lng: Math.round(lastPosition.lng), last_seen: new Date().toISOString() },
     { onConflict: 'user_id' },
   );
 }

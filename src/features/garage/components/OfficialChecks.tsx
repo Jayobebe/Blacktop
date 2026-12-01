@@ -13,7 +13,7 @@ import { kmText, milesText } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import type { Bike } from '../types';
-import { checkCountries, daysUntil, forgetCheck, runCheck, useOfficialChecks, type Country, type VehicleRecord } from '../lib/officialChecks';
+import { checkCountries, daysUntil, forgetCheck, inspectionName, runCheck, useOfficialChecks, type Country, type VehicleRecord } from '../lib/officialChecks';
 
 const NAMES: Record<Country, () => string> = {
   GB: () => tr("United Kingdom"),
@@ -22,15 +22,6 @@ const NAMES: Record<Country, () => string> = {
   IL: () => tr("Israel"),
   US: () => tr("United States"),
 };
-/** What each country calls its periodic inspection (their own names). */
-const INSPECTION: Record<Country, () => string> = {
-  GB: () => 'MOT',
-  NL: () => 'APK',
-  NO: () => 'EU-kontroll',
-  IL: () => tr("Vehicle licence"),
-  US: () => tr("Inspection"),
-};
-
 const dateText = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -244,11 +235,10 @@ function Due({ title, status, due, bad, bikeName, type }: { title: string; statu
     : status;
   const add = () => {
     if (demoBlocked() || !due) return;
-    const label = `${title} · ${bikeName}`;
     // One reminder a vehicle: checked again next year, it moves on rather than doubling up.
-    const had = getCalendarItems().find((i) => i.kind === 'reminder' && i.type === type && i.title === label);
+    const had = getCalendarItems().find((i) => i.kind === 'reminder' && i.type === type && i.notes === bikeName);
     if (had) updateCalendarItem(had.id, { day: due });
-    else addCalendarItem({ kind: 'reminder', type, day: due, title: label, yearly: type === 'mot', notify: true });
+    else addCalendarItem({ kind: 'reminder', type, day: due, title: '', notes: bikeName, yearly: type === 'mot', notify: true });
     toast.success(tr("On your calendar"), { description: dateText(due) });
   };
   return (
@@ -270,7 +260,7 @@ function Due({ title, status, due, bad, bikeName, type }: { title: string; statu
 }
 
 function Inspection({ v, bikeName }: { v: VehicleRecord; bikeName: string }) {
-  const name = INSPECTION[v.country]();
+  const name = inspectionName(v.country);
   const i = v.inspection!;
   if (i.status === 'none' && !i.expires) return <Line icon={<BadgeCheck className="w-4 h-4" />} title={name} text={tr("None on record for this vehicle")} />;
   return <Due title={name} due={i.expires} status={i.expires ? undefined : i.status === 'expired' ? tr("Not valid") : undefined} bad={i.status === 'expired'} bikeName={bikeName} type="mot" />;

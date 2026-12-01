@@ -1,6 +1,6 @@
 import { useRideHistory } from '@/features/ride';
 import { useSettings } from '@/features/settings';
-import { Route, Clock, TrendingUp, Hash, Users, Zap, Ruler, Bike } from 'lucide-react';
+import { Route, Clock, TrendingUp, Hash, Users, Zap, Ruler, Bike, UserRound } from 'lucide-react';
 import { formatDuration, formatDistance, formatSpeed, getDistanceLabel, getSpeedLabel } from '@/lib/format';
 import { BadgeWalletPanel, WrappedPanel } from '@/features/ride';
 import { useExperience } from '@/features/experience';
@@ -11,7 +11,8 @@ import { PEAK_HIDDEN, usePeaksHidden } from '@/features/ride';
 
 export default function Stats() {
   const peaksHidden = usePeaksHidden();
-  const { stats } = useRideHistory();
+  const { stats, allRides } = useRideHistory();
+  const passenger = allRides.filter((r) => r.passenger);
   const { settings } = useSettings();
   const { terms, showGroup, canLean } = useExperience();
 
@@ -52,6 +53,13 @@ export default function Stats() {
       label: tr("Convoy {0}", [terms.Rides]),
       value: stats.convoyRides.toString(),
       unit: tr("convoys"),
+    },
+    // Never part of the totals above: their own line.
+    passenger.length > 0 && {
+      icon: UserRound,
+      label: tr("As a passenger"),
+      value: formatDistance(passenger.reduce((n, r) => n + (r.distance || 0), 0), settings.distanceUnit),
+      unit: getDistanceLabel(settings.distanceUnit),
     },
     canLean && settings.leanAngleEnabled && {
       icon: Bike,

@@ -12,7 +12,7 @@
 import { useMemo } from 'react';
 import {
   Bike, Car, Route as RouteIcon, Award, Trophy, History, Wrench, Check, BookOpen, Bell, MapPin, Flag, Users, Target,
-  ShieldCheck, LifeBuoy, Timer, Building2, type LucideIcon,
+  ShieldCheck, LifeBuoy, Timer, Building2, BadgeCheck, UserRound, type LucideIcon,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { milesText, kmText } from '@/lib/units';
@@ -23,6 +23,7 @@ import { useRideHistory, usePeaksHidden } from '@/features/ride';
 import { useTrips, legCount } from '@/features/ride/lib/trips';
 import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { useGarage, useBikeStats, serviceStatus } from '@/features/garage';
+import { checkDates, inspectionName, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { getInheritedLog } from '@/features/logbook/lib/logbookStore';
 import { useSpectreCards } from '@/features/cards/hooks/useSpectreCards';
 import { challengesForWeek, specialForWeek, monthlyGoalFor, weekKey } from '@/features/crew/challenges';
@@ -34,7 +35,7 @@ export const CAL_FILTERS: CalFilter[] = ['rides', 'plans', 'vehicle', 'crew', 's
 
 export type CalKind =
   | 'ride' | 'trip' | 'badge' | 'best' | 'memory' | 'spectre'
-  | 'service' | 'serviced' | 'logbook'
+  | 'service' | 'serviced' | 'logbook' | 'record'
   | 'plan' | 'reminder' | 'track'
   | 'crewEvent' | 'challenge' | 'crewGoal'
   | 'safety' | 'drill' | 'rescue'
@@ -58,6 +59,8 @@ export interface CalEvent {
   item?: CalendarItem;
   crewEvent?: CrewEvent;
   service?: { bikeId: string; itemId: string };
+  /** The vehicle whose official record this is from. */
+  record?: string;
   /** A date worked out (a service due by distance), not a fixed one. */
   estimate?: boolean;
 }
@@ -74,6 +77,7 @@ export const COLORS = {
   crew: 'hsl(var(--lava, var(--accent)))',
   safety: 'hsl(var(--burn))',
   gold: 'hsl(48 95% 60%)',
+  passenger: 'hsl(48 90% 60%)',
   business: 'hsl(265 70% 72%)',
 };
 
@@ -114,13 +118,14 @@ const mondayKey = (key: string) => {
 
 /** Everything between `from` and `to` (day keys, inclusive), with crew plans passed in. */
 export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[]): CalendarData {
-  const { rides } = useRideHistory();
+  const { rides, allRides } = useRideHistory();
+  const checks = useOfficialChecks();
   const trips = useTrips();
   const routes = useSavedRoutes();
   const { settings } = useSettings();
   const { terms } = useExperience();
   const peaksHidden = usePeaksHidden();
-  const { activeBike } = useGarage();
+  const { activeBike, bikes } = useGarage();
   const bikeStats = useBikeStats(activeBike);
   const { spectres } = useSpectreCards();
   const { items, log } = useCalendarStore();
@@ -187,6 +192,22 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
           rideId: r.id,
         });
       }
+    }
+    // Ridden as someone's passenger: on the day, but never the rider's own distance, badges or weeks.
+    for (const r of allRides) {
+      if (!r.passenger || !r.endedAt) continue;
+      push({
+        id: `ride:${r.id}`,
+        day: dayKey(Date.parse(r.startedAt)),
+        at: Date.parse(r.startedAt),
+        kind: 'ride',
+        filter: 'rides',
+        title: r.name || tr("Passenger"),
+        sub: [milesText(r.distance || 0), r.passenger.vehicle ? tr("Passenger · {0}", [r.passenger.vehicle]) : tr("Passenger")].join(' · '),
+        color: COLORS.passenger,
+        icon: UserRound,
+        rideId: r.id,
+      });
     }
     // Always Out: three in a day.
     if (settings.collectiblesEnabled) {
@@ -271,6 +292,20 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
       }
       for (const o of book?.owners ?? []) {
         if (o.from) push({ id: `owner:${o.name}:${o.from}`, day: dayKey(o.from), at: o.from, kind: 'logbook', filter: 'vehicle', title: tr("{0} took on {1}", [o.name, activeBike.name]), sub: tr("Logbook"), color: COLORS.done, icon: BookOpen });
+      }
+    }
+
+    // Every vehicle's official record (Garage, Checks): what runs out, unless the rider put that one on themselves, and its past tests.
+    if (settings.garageEnabled) {
+      for (const d of checkDates(bikes, checks)) {
+        if (items.some((i) => i.kind === 'reminder' && i.type === d.kind && i.day === d.day && i.notes === d.bikeName)) continue;
+        push({ id: `record:${d.bikeId}:${d.kind}`, day: d.day, kind: 'record', filter: 'vehicle', title: tr("{0} runs out", [d.name]), sub: d.bikeName, color: d.left < 0 ? COLORS.overdue : COLORS.reminder, icon: BadgeCheck, record: d.bikeId });
+      }
+      for (const b of bikes) {
+        const c = checks[b.id];
+        for (const t of c?.vehicle.tests ?? []) {
+          push({ id: `test:${b.id}:${t.date}:${t.passed}`, day: t.date, kind: 'record', filter: 'vehicle', title: t.passed ? tr("{0} passed", [inspectionName(c!.country)]) : tr("{0} failed", [inspectionName(c!.country)]), sub: b.name, color: t.passed ? COLORS.done : COLORS.overdue, icon: BadgeCheck, record: b.id });
+        }
       }
     }
 
@@ -359,7 +394,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
 
     for (const list of byDay.values()) list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
     return { byDay, heat, rideWeeks };
-  }, [from, to, rides, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, spectres, items, log, crewEvents, demo]);
+  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, spectres, items, log, crewEvents, demo]);
 }
 
 function timeOf(day: string, time?: string): number {

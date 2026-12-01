@@ -56,7 +56,7 @@ export default function Home() {
   const peaksHidden = usePeaksHidden();
   const navigate = useNavigate();
   const { profile } = useProfile();
-  const { stats, rides } = useRideHistory();
+  const { stats, rides, allRides } = useRideHistory();
   // A finished week, month or year of riding not opened yet: Stats glows (its Wrapped is waiting).
   useWrappedSeen();
   const wrappedNew = finishedWraps(rides).some((w) => w.isNew);
@@ -64,7 +64,7 @@ export default function Home() {
   useHistorySeen();
   const { enabled: demoOn } = useDemoMode();
   // Demo mode shows it off with its newest ride.
-  const historyNew = demoOn ? rides.some((r) => isDemoRideNew(r, rides)) : rides.some(isRideNew);
+  const historyNew = demoOn ? rides.some((r) => isDemoRideNew(r, rides)) : allRides.some(isRideNew);
   const garageNew = useGarageNews();
   const { rideState, startRide } = useActiveRide();
   const { convoy } = useConvoyState();

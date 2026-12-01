@@ -56,7 +56,7 @@ for (const f of files('src')) {
   for (const m of text.matchAll(/['"`]((?:blacktop[_-]|bt\.)[A-Za-z0-9_.:-]+)['"`]/g)) found.add(m[1]);
 }
 // Names on the prefixes that aren't storage keys (map layers, events, caches, CSS, databases).
-const NOT_KEYS = /^(blacktop-(badges|buildings-3d|card-copies|dem|devicecheck|enterprise|pilot-voice|poi-saved|radio|recent-saved|rescue-.*|ride|route.*|tile|user-marker|water-wordmark|world)|blacktop_tile_cache|blacktop_overlays|bt-.*)$/;
+const NOT_KEYS = /^(blacktop-(badges|reminders|inbox|buildings-3d|card-copies|dem|devicecheck|enterprise|pilot-voice|poi-saved|radio|recent-saved|rescue-.*|ride|route.*|tile|user-marker|water-wordmark|world)|blacktop_tile_cache|blacktop_overlays|bt-.*)$/;
 const keys = [...found].filter((k) => !NOT_KEYS.test(k)).sort();
 const carried = keys.filter((k) => !LEFT_OUT.includes(k));
 console.log(`${keys.length} storage keys in the source: ${carried.length} carried, ${keys.length - carried.length} left out on purpose`);

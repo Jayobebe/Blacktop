@@ -1,3 +1,5 @@
+import { useRoadRatings } from '@/features/map/hooks/useRoadRatings';
+import { useServerCap } from '@/lib/serverCaps';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as maplibregl from 'maplibre-gl';
@@ -130,6 +132,9 @@ export default function PlanRoute() {
   const hazeRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  // Which roads ride best, under the route being planned (the same layer and switch as the map's).
+  const ratingsThere = useServerCap('roadRatings');
+  useRoadRatings(mapReady ? mapRef.current : null, settings.roadRatingsEnabled && ratingsThere, true, false);
   const markers = useRef<maplibregl.Marker[]>([]);
   useEffect(() => {
     if (!boxRef.current) return;
@@ -328,8 +333,10 @@ export default function PlanRoute() {
       if (pack) packId = pack.id;
       else toast.error(tr("Offline download failed"));
     }
-    saveRoute({ name: title, from: start, via, to, distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds, packId });
+    const kept = saveRoute({ name: title, from: start, via, to, distanceMeters: route.distanceMeters, durationSeconds: route.durationSeconds, packId });
     toast.success(tr("Route saved"), {
+      // On the calendar for a day, from here.
+      action: kept ? { label: tr("Pick a day"), onClick: () => navigate(`/calendar?add=plan&route=${kept.id}`) } : undefined,
       description: estimate?.tooLarge ? tr("It's too long to keep its map offline, so it's saved without it.") : tr("It's in the map's search, under Saved routes."),
     });
     navigate(-1);

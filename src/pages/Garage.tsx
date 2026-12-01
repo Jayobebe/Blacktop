@@ -33,7 +33,7 @@ import {
 } from '@/features/garage';
 import { BikePhotos, type Bike } from '@/features/garage';
 import { OfficialChecks, useCheckCountries } from '@/features/garage/components/OfficialChecks';
-import { forgetCheck } from '@/features/garage/lib/officialChecks';
+import { CHECK_WARN_DAYS, checkDateText, checkDates, forgetCheck, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { buildNickLines } from '@/features/garage/lib/nickLines';
 import { toast } from 'sonner';
 import { useSettings } from '@/features/settings';
@@ -63,7 +63,8 @@ export default function Garage() {
 
   // Opened from a service reminder (Blacktop Console): straight to that vehicle's Maintenance tab.
   const [params] = useSearchParams();
-  const openTab = params.get('tab') === 'maint' ? 'maint' : 'stats';
+  const wantTab = params.get('tab');
+  const openTab = wantTab === 'maint' || wantTab === 'checks' ? wantTab : 'stats';
   const [tab, setTab] = useState(openTab);
   const wantBike = params.get('bike');
   useEffect(() => {
@@ -104,6 +105,8 @@ export default function Garage() {
       .map((m) => ({ m, dueIn: m.lastServiceKm + m.intervalKm - stats.odometerKm }))
       .filter((x) => x.dueIn > 0 && x.dueIn <= 200)
       .sort((a, b) => a.dueIn - b.dueIn)[0];
+    const paper = checkDates([activeBike]).find((d) => d.left <= CHECK_WARN_DAYS);
+    if (paper) return tr("{0}. Get it sorted.", [checkDateText(paper)]);
     if (due) return tr("Heads up — {0} due in {1}.", [lowerName(due.m.name), kmText(due.dueIn, settings.distanceUnit)]);
     return null;
   }, [activeBike, stats.odometerKm]);
@@ -111,7 +114,10 @@ export default function Garage() {
   const exp = useExperience();
   // Official checks: only once the server has the registers, and for something with plates.
   const countries = useCheckCountries(exp.motorised && !!activeBike);
-  const showChecks = exp.motorised && countries.length > 0;
+  const allChecks = useOfficialChecks();
+  // A record already looked up shows even when the registers can't be asked (offline).
+  const showChecks = exp.motorised && (countries.length > 0 || (!!activeBike && !!allChecks[activeBike.id]));
+  const dueChecks = activeBike ? checkDates([activeBike], allChecks).filter((d) => d.left <= CHECK_WARN_DAYS) : [];
   const { settings } = useSettings();
   const nickCtx = {
     vehicle: exp.primary.id,
@@ -351,7 +357,11 @@ export default function Garage() {
               <TabsTrigger value="maint" className={cn(tab !== 'maint' && dueItems(activeBike.maintenance, stats.odometerKm).length > 0 && 'news-glow')}>
                 {tr("Maintenance")}
               </TabsTrigger>
-              {showChecks && <TabsTrigger value="checks">{tr("Checks")}</TabsTrigger>}
+              {showChecks && (
+                <TabsTrigger value="checks" className={cn(tab !== 'checks' && dueChecks.length > 0 && 'news-glow')}>
+                  {tr("Checks")}
+                </TabsTrigger>
+              )}
             </TabsList>
             <TabsContent value="stats" className="mt-3">
               <StatsPanel stats={stats} baseOdometerKm={activeBike.baseOdometerKm} />

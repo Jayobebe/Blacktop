@@ -5,6 +5,7 @@ import { whenPwaCleanedUp } from '@/pwa';
 import { isDemoModeActive } from '@/lib/demoMode';
 import { getCrewCode, getCrews } from '@/features/crew/useCrew';
 import { getLanguage, tr } from '@/lib/i18n';
+import { keepReminderTexts, reminderId } from './reminderTexts';
 import { sessionUser } from '@/lib/sessionUser';
 import { kmText } from '@/lib/units';
 import { paymentsAvailable } from '@/lib/platform';
@@ -326,17 +327,18 @@ const REREGISTER_MS = 24 * 3600_000;
  * day, so the server still hears the device is alive), the call is skipped.
  */
 async function registerDevice(endpoint: string, p256dh: string, auth: string) {
-  // Rough area (rounded server-side to ~11 km) for weather alerts and for helping nearby riders.
+  // Rough area (to ~11 km) for weather alerts and for helping nearby riders.
   const loc = state.categories.includes('weather') || state.categories.includes('rescue_nearby') ? await weatherLocation() : null;
   const base = {
     _endpoint: endpoint,
     _p256dh: p256dh,
     _auth: auth,
     _categories: state.categories,
-    _user_agent: navigator.userAgent,
+    _user_agent: null, // nothing ever read it (an older server's function still takes the parameter)
     _crew_code: getCrewCode(),
-    _lat: loc?.lat ?? null,
-    _lng: loc?.lng ?? null,
+    // To 0.1°, as the server keeps it: rounded here, so nothing finer is sent.
+    _lat: loc ? Math.round(loc.lat * 10) / 10 : null,
+    _lng: loc ? Math.round(loc.lng * 10) / 10 : null,
   };
   // Every crew this rider is in, and their own name for each (crew
   // notifications start with it). A server from before several crews doesn't
@@ -621,15 +623,23 @@ export interface PushReminder {
 /** What each kind last sent (kinds are synced separately, so one doesn't hide the other's change). */
 const lastReminders: Record<string, string> = {};
 
-/** Hands the server this rider's upcoming time-based reminders of one kind (replacing the old set). */
+/**
+ * This rider's upcoming dated reminders of one kind (replacing the old set). The server is told when each is due,
+ * by an id that means nothing; what it says stays on the phone, where the push worker reads it (reminderTexts).
+ */
 export async function syncPushReminders(kind: 'maintenance' | 'calendar', reminders: PushReminder[]): Promise<void> {
   if (isDemoModeActive()) return;
   const list = wantsPush(kind) ? reminders : [];
   const sig = JSON.stringify([kind, list]);
   if (sig === lastReminders[kind]) return;
   try {
+    const blind = await Promise.all(
+      list.map(async (r) => ({ key: await reminderId(`${kind}:${r.key}`), title: tr("Blacktop reminder"), body: tr("Open Blacktop to see it."), url: kind === 'maintenance' ? '/garage' : '/calendar', due_at: r.due_at })),
+    );
+    // The words first: a push is never due before the phone can say what it's about.
+    await keepReminderTexts(kind, list.map((r, i) => ({ tag: `reminder-${blind[i].key}`, kind, title: r.title, body: r.body, url: r.url ?? blind[i].url })));
     await ensureSession();
-    const { error } = await supabase.rpc('set_push_reminders' as never, { _category: kind, _reminders: list } as never);
+    const { error } = await supabase.rpc('set_push_reminders' as never, { _category: kind, _reminders: blind } as never);
     if (!error) lastReminders[kind] = sig;
   } catch {
     /* retried on the next change */

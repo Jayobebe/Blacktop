@@ -14,7 +14,7 @@ import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { getSavedPOIs } from '@/features/map';
 import { searchPlaces, type MapSearchResult } from '@/features/map/lib/placeSearch';
 import { useRiderSpot } from '@/features/console/lib/whereRider';
-import { addCalendarItem, dayStart, type ReminderType } from '../lib/calendarStore';
+import { addCalendarItem, dayKey, dayStart, type ReminderType } from '../lib/calendarStore';
 import { useCrewEventActions } from '../lib/crewEvents';
 import { SlidingPill } from '@/components/SlidingPill';
 import { PixelLoader } from '@/components/PixelLoader';
@@ -39,7 +39,7 @@ const input = 'w-full h-11 rounded-xl bg-background/60 border border-border px-3
  * Track Day booking with its packing list, or a crew plan everyone in the
  * crew sees (when the server has crew plans).
  */
-export function AddSheet({ day, open, onOpenChange, crewPlans }: { day: string; open: boolean; onOpenChange: (o: boolean) => void; crewPlans: boolean }) {
+export function AddSheet({ day, open, onOpenChange, crewPlans, routeId }: { day: string; open: boolean; onOpenChange: (o: boolean) => void; crewPlans: boolean; /** A saved route to plan, its day still to pick. */ routeId?: string | null }) {
   const [tab, setTab] = useState<Tab>('plan');
   const lang = document.documentElement.lang || undefined;
   const tabs: Array<[Tab, string, typeof Flag]> = [
@@ -71,7 +71,7 @@ export function AddSheet({ day, open, onOpenChange, crewPlans }: { day: string; 
           ))}
         </div>
         <div className="mt-4">
-          {tab === 'plan' && <PlanForm day={day} done={() => onOpenChange(false)} />}
+          {tab === 'plan' && <PlanForm day={day} routeId={routeId ?? null} done={() => onOpenChange(false)} />}
           {tab === 'reminder' && <ReminderForm day={day} done={() => onOpenChange(false)} />}
           {tab === 'track' && <TrackForm day={day} done={() => onOpenChange(false)} />}
           {tab === 'crew' && <CrewForm day={day} done={() => onOpenChange(false)} />}
@@ -217,10 +217,14 @@ function WherePicker({ value, onChange, trips = true }: { value: Where; onChange
   );
 }
 
-function PlanForm({ day, done }: { day: string; done: () => void }) {
+function PlanForm({ day: opened, routeId, done }: { day: string; routeId: string | null; done: () => void }) {
+  const routes = useSavedRoutes();
+  const asked = routeId ? routes.find((r) => r.id === routeId) : undefined;
+  // Come with a route rather than from a day: the day is picked here.
+  const [day, setDay] = useState(opened);
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('09:00');
-  const [where, setWhere] = useState<Where>({ kind: 'none' });
+  const [where, setWhere] = useState<Where>(asked ? { kind: 'route', id: asked.id, name: asked.name } : { kind: 'none' });
   const [notify, setNotify] = useState(true);
   const save = () => {
     const name = title.trim() || (where.kind === 'route' || where.kind === 'trip' ? where.name : where.kind === 'place' ? tr("Ride to {0}", [where.name]) : tr("Ride"));
@@ -243,6 +247,11 @@ function PlanForm({ day, done }: { day: string; done: () => void }) {
       <Field label={tr("Name")}>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("Sunday ride")} maxLength={60} className={input} />
       </Field>
+      {asked && (
+        <Field label={tr("Day")}>
+          <input type="date" value={day} min={dayKey(Date.now())} onChange={(e) => e.target.value && setDay(e.target.value)} className={input} />
+        </Field>
+      )}
       <Field label={tr("Time")}>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={input} />
       </Field>

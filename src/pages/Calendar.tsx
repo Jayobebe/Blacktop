@@ -90,7 +90,9 @@ export default function CalendarPage() {
       }
       return next;
     });
-  const [adding, setAdding] = useState<string | null>(null);
+  // `?add=plan&route=<id>` (a route just saved, a ride's page): the add sheet on a ride plan, ready for its day.
+  const planRoute = useRef(params.get('route'));
+  const [adding, setAdding] = useState<string | null>(() => (params.get('add') === 'plan' ? selected : null));
 
   // The weeks on screen: the month's six, or the selected day's.
   const gridStart = mondayOf(cursor);
@@ -451,7 +453,11 @@ export default function CalendarPage() {
           { target: '[data-tip="cal-export"]', text: tr("Add it all to your phone's own calendar.") },
         ]}
       />
-      {adding && <AddSheet day={adding} open={!!adding} onOpenChange={(o) => !o && setAdding(null)} crewPlans={crew.available} />}
+      {adding && <AddSheet routeId={planRoute.current} day={adding} open={!!adding} onOpenChange={(o) => {
+        if (o) return;
+        planRoute.current = null;
+        setAdding(null);
+      }} crewPlans={crew.available} />}
     </div>
   );
 }

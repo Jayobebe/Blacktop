@@ -77,14 +77,14 @@ export function BlacktopConsole({ active, footer }: { active: boolean; footer?: 
     return hasItemsOn(today) || (nextCrewPlan() ? dayKey(Date.parse(nextCrewPlan()!.starts_at)) === today : false);
   }, [calendar, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const prefs = useConsoleCardPrefs();
-  const { rides } = useRideHistory();
+  const { rides, allRides } = useRideHistory();
   // Clear all clears the nav bar's glows too (Stats' Wrapped, Settings' What's new, History's new
   // rides, the Garage's services due) and the rows they lead to: everything waiting counts as seen.
   useHistorySeen();
   useWrappedSeen();
   const whatsNewState = useWhatsNew();
   const garageNews = useGarageNews();
-  const glowing = whatsNewState.unread || garageNews || rides.some(isRideNew) || finishedWraps(rides).some((w) => w.isNew);
+  const glowing = whatsNewState.unread || garageNews || allRides.some(isRideNew) || finishedWraps(rides).some((w) => w.isNew);
   const clearEverything = () => {
     clearInbox();
     markWhatsNewOpened();
@@ -93,9 +93,9 @@ export function BlacktopConsole({ active, footer }: { active: boolean; footer?: 
     markAllWrappedSeen(rides);
   };
   const lastEnded = useMemo(() => {
-    const t = rides.map((r) => (r.endedAt ? Date.parse(r.endedAt) : 0)).reduce((a, b) => Math.max(a, b), 0);
+    const t = allRides.map((r) => (r.endedAt ? Date.parse(r.endedAt) : 0)).reduce((a, b) => Math.max(a, b), 0);
     return t || null;
-  }, [rides]);
+  }, [allRides]);
   // The rider's order once they've set one; until then, what suits the moment (re-read each time it's opened).
   const cardOrder = useMemo(() => arranged(prefs.order, contextOrder(lastEnded)), [prefs.order, lastEnded, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownCards = cardOrder.filter((c) => !prefs.hidden.includes(c));
@@ -456,7 +456,7 @@ const fold = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[̀-
 
 function SearchResults({ query, actions, onRun, onDone }: { query: string; actions: ConsoleAction[]; onRun: (a: ConsoleAction) => void; onDone: () => void }) {
   const navigate = useConsoleNavigate();
-  const { rides } = useRideHistory();
+  const { allRides: rides } = useRideHistory();
   const q = fold(query);
   const hit = (...parts: (string | undefined)[]) => parts.some((p) => p && fold(p).includes(q));
 

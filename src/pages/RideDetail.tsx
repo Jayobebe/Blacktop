@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useRideHistory, RidePhotos, RideSummary } from '@/features/ride';
 import { useGarage } from '@/features/garage';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Users, UserRound, Trash2, Video, Download, Check, Film, Box, Share2, IdCard, Zap, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Users, UserRound, CalendarDays, Trash2, Video, Download, Check, Film, Box, Share2, IdCard, Zap, ChevronRight } from 'lucide-react';
 import { formatDate, formatTime, formatDuration } from '@/lib/format';
 import { deleteRideOverlayBlob, getRideOverlayParts } from '@/lib/overlayStore';
 import { convertWebmToMp4 } from '@/lib/convertToMp4';
@@ -20,6 +20,7 @@ import { CornerReportCard } from '@/features/ride/components/CornerReportCard';
 import { shareRecapCard } from '@/features/ride/lib/recapCard';
 import { useExperience } from '@/features/experience';
 import { PageHeader, HeaderButton } from '@/components/PageHeader';
+import { dayKey } from '@/features/calendar/lib/calendarStore';
 import { formatLap } from '@/features/track';
 import { tr } from '@/lib/i18n';
 import { PageTips } from '@/features/guide';
@@ -150,6 +151,9 @@ export default function RideDetail() {
         backTo="/history"
         right={
           <>
+            <HeaderButton onClick={() => navigate(`/calendar?day=${dayKey(Date.parse(ride.startedAt))}`)} aria-label={tr("See this day on the calendar")}>
+              <CalendarDays className="w-5 h-5" />
+            </HeaderButton>
             {ride.track && (
               <span className="flex items-center gap-1 text-xs font-medium text-[hsl(330_81%_60%)] bg-[hsl(330_81%_60%)]/10 px-2.5 py-1 rounded-full">
                 <Zap className="w-3.5 h-3.5" />

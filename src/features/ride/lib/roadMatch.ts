@@ -25,6 +25,8 @@ const CHUNK = 500;
 const SPLIT_M = 1500;
 /** A snapped point further than this from its fix is the wrong road. */
 const TRUST_M = 30;
+/** Nothing this near (m) where a ride began or ended is sent: those fixes stay as recorded. */
+const ENDS_M = 300;
 /** Longer rides aren't matched (that many requests for one flyover). */
 const MAX_FIXES = 12_000;
 
@@ -55,11 +57,18 @@ export async function roadMatchForRide(ride: RideSession, part?: [number, number
   const had = partly.get(ride.id);
   const known = had && had.length === pts.length ? had : new Array<[number, number] | 0 | undefined>(pts.length).fill(undefined);
   partly.set(ride.id, known);
+  const firstFix = pts.find(usable);
+  const lastFix = [...pts].reverse().find(usable);
+  const atAnEnd = (p: GpsPoint) => (!!firstFix && metres(p, firstFix) < ENDS_M) || (!!lastFix && metres(p, lastFix) < ENDS_M);
   // Runs of usable fixes, split at gaps and into pieces the function takes.
   const pieces: number[][] = [];
   let cur: number[] = [];
   for (let i = 0; i < pts.length; i++) {
     if (!usable(pts[i]) || known[i] !== undefined) continue;
+    if (atAnEnd(pts[i])) {
+      known[i] = 0;
+      continue;
+    }
     if (part && (pts[i].timestamp < part[0] - 5000 || pts[i].timestamp > part[1] + 5000)) continue;
     const prev = cur.length ? pts[cur[cur.length - 1]] : null;
     if (cur.length >= CHUNK || (prev && metres(prev, pts[i]) > SPLIT_M)) {

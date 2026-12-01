@@ -71,6 +71,7 @@ const LEFT_OUT = new Set([
   'blacktop_audio_input',
   'blacktop_audio_output',
   'bt.push.enabled.v1',
+  'bt.push.salt',
   'bt.push.location.v1',
   'bt.push.registered.v1',
   'blacktop_place_names',

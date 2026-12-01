@@ -8,6 +8,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { tr } from '@/lib/i18n';
 import { isDemoModeActive, onDemoModeChange, DEMO_BIKE_ID } from '@/lib/demoMode';
 import type { Country, VehicleRecord } from '../../../../supabase/functions/vehicle-check/providers';
 
@@ -103,4 +104,63 @@ export function daysUntil(day: string): number {
   const [y, m, d] = day.split('-').map(Number);
   const now = new Date();
   return Math.round((new Date(y, m - 1, d).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 864e5);
+}
+
+/** What each country calls its periodic inspection (their own names). */
+export function inspectionName(country: Country): string {
+  switch (country) {
+    case 'GB':
+      return 'MOT';
+    case 'NL':
+      return 'APK';
+    case 'NO':
+      return 'EU-kontroll';
+    case 'IL':
+      return tr("Vehicle licence");
+    default:
+      return tr("Inspection");
+  }
+}
+
+/** A date on a vehicle's record that runs out. */
+export interface CheckDate {
+  bikeId: string;
+  bikeName: string;
+  kind: 'tax' | 'mot';
+  name: string;
+  day: string;
+  /** Days left (negative: past). */
+  left: number;
+}
+/** From this many days before, it's worth saying (the Garage's glow, the Console). */
+export const CHECK_WARN_DAYS = 30;
+/** A date this long past is a record nobody has looked up since, not news. */
+const STALE_DAYS = -120;
+
+/** Every date on the garage's vehicles' records, soonest first (their Checks tab, the calendar, the Console, reminders). */
+export function checkDates(bikes: Array<{ id: string; name: string }>, all: Record<string, OfficialCheck> = snapshot()): CheckDate[] {
+  const out: CheckDate[] = [];
+  for (const b of bikes) {
+    const c = all[b.id];
+    if (!c) continue;
+    const add = (kind: 'tax' | 'mot', name: string, day: string | null | undefined) => {
+      if (!day) return;
+      const left = daysUntil(day);
+      if (left >= STALE_DAYS) out.push({ bikeId: b.id, bikeName: b.name, kind, name, day, left });
+    };
+    add('mot', inspectionName(c.country), c.vehicle.inspection?.expires);
+    add('tax', tr("Vehicle tax"), c.vehicle.tax?.due);
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** Where a record's date is looked after. */
+export const checksUrl = (bikeId: string) => `/garage?tab=checks&bike=${bikeId}`;
+
+/** "MOT runs out in 12 days", as it's said everywhere. */
+export function checkDateText(d: CheckDate): string {
+  if (d.left < 0) return tr("{0} ran out", [d.name]);
+  if (d.left === 0) return tr("{0} runs out today", [d.name]);
+  if (d.left === 1) return tr("{0} runs out tomorrow", [d.name]);
+  return tr("{0} runs out in {1} days", [d.name, d.left]);
 }

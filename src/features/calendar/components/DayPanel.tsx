@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  Sun, CloudSun, CloudRain, CloudDrizzle, Wind, Snowflake, Sunrise, Sunset, Plus, Trash2, Play, Check, X, HelpCircle, Wrench, ShieldCheck,
+  Sun, CloudSun, CloudRain, CloudDrizzle, Wind, Snowflake, Sunrise, Sunset, Plus, Trash2, Play, Check, X, HelpCircle, Wrench, ShieldCheck, BadgeCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -15,6 +15,7 @@ import { chooseRouteTrip, chooseTrip } from '@/features/ride/lib/trips';
 import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { openBlacktopMap } from '@/features/map/hooks/useMapOverlay';
 import { useGarage, useBikeStats } from '@/features/garage';
+import { checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { openRescueDrill } from '@/features/rescue';
 import { ServiceDoneButton } from '@/features/console/components/ServiceDoneButton';
 import { removeCalendarItem, updateCalendarItem, dayStart, type TrackItem } from '../lib/calendarStore';
@@ -69,6 +70,7 @@ function EventRow({ e }: { e: CalEvent }) {
   const { bikes } = useGarage();
   const crew = useCrewEventActions();
   const Icon = e.icon;
+  const checks = useOfficialChecks();
   const bike = e.service ? bikes.find((b) => b.id === e.service!.bikeId) ?? null : null;
   const stats = useBikeStats(bike);
 
@@ -102,10 +104,25 @@ function EventRow({ e }: { e: CalEvent }) {
     actions.push(<Small key="maint" onClick={() => navigate(`/garage?tab=maint&bike=${bike.id}`)}><Wrench className="w-3.5 h-3.5" />{tr("Maintenance")}</Small>);
     if (item) actions.push(<ServiceDoneButton key="done" bike={bike} item={item} odometerKm={stats.odometerKm} />);
   }
+  if (e.record) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(e.record!))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Checks")}</Small>);
+  // A tax or inspection reminder put on from a vehicle's record goes back to it.
+  if (e.kind === 'reminder' && e.item?.kind === 'reminder' && (e.item.type === 'mot' || e.item.type === 'tax')) {
+    const notes = e.item.notes;
+    const of = bikes.find((b) => b.name === notes);
+    if (of && checks[of.id]) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(of.id))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Checks")}</Small>);
+  }
+  if (e.kind === 'spectre') actions.push(<Small key="v" onClick={() => navigate('/world?vault=1')}>{tr("Vault")}</Small>);
   if (e.kind === 'serviced' || e.kind === 'logbook') actions.push(<Small key="g" onClick={() => navigate('/garage')}>{tr("Garage")}</Small>);
   if (e.kind === 'challenge' || e.kind === 'crewGoal') actions.push(<Small key="c" onClick={() => navigate('/crew/challenges')}>{tr("See board")}</Small>);
   if (e.kind === 'safety' && e.id.startsWith('drill-due')) actions.push(<Small key="drill" primary onClick={openRescueDrill}><ShieldCheck className="w-3.5 h-3.5" />{tr("Start the drill")}</Small>);
   if (e.kind === 'safety' && e.id.startsWith('check:')) actions.push(<Small key="s" onClick={() => navigate('/settings')}>{tr("Safety settings")}</Small>);
+
+  const crewPlan = (() => {
+    const c = e.crewEvent;
+    if (!c) return null;
+    const end = c.route?.length ? c.route[c.route.length - 1] : c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng, name: c.place_name } : null;
+    return end ? { destination: end, stops: c.route?.length ? c.route.slice(0, -1) : [] } : null;
+  })();
 
   const answer = async (status: RsvpStatus) => {
     if (!e.crewEvent) return;
@@ -160,6 +177,10 @@ function EventRow({ e }: { e: CalEvent }) {
           {dayStart(e.day).toDateString() === new Date().toDateString() && (
             <Small onClick={() => navigate(e.crewEvent!.mine ? '/create-convoy' : '/crew/convoys')}>{e.crewEvent.mine ? tr("Start the convoy") : tr("Crew convoys")}</Small>
           )}
+          {/* Straight there, or along its route, on one's own. */}
+          {crewPlan && dayStart(e.day).toDateString() === new Date().toDateString() && (
+            <Small primary onClick={() => start(crewPlan)}><Play className="w-3.5 h-3.5" />{tr("Ride there")}</Small>
+          )}
           {e.crewEvent.mine && <Small danger onClick={() => void crew.remove(e.crewEvent!.id)}><Trash2 className="w-3.5 h-3.5" />{tr("Remove")}</Small>}
         </div>
       )}
@@ -186,7 +207,7 @@ function Packing({ item }: { item: TrackItem }) {
         ))}
       </ul>
       <div className="mt-2 flex gap-1.5">
-        <Small onClick={() => navigate('/track')}>{tr("Track Day")}</Small>
+        <Small onClick={() => navigate(item.circuitId ? `/track?circuit=${item.circuitId}` : '/track')}>{tr("Track Day")}</Small>
         <Small danger onClick={() => removeCalendarItem(item.id)}><Trash2 className="w-3.5 h-3.5" />{tr("Remove")}</Small>
       </div>
     </div>

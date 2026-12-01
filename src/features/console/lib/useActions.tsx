@@ -1,7 +1,8 @@
 import { hasServerCap } from '@/lib/serverCaps';
+import { checksUrl } from '@/features/garage/lib/officialChecks';
 import type { ComponentType } from 'react';
 import { useConsoleNavigate } from './consoleNavigate';
-import {
+import { BadgeCheck, Receipt, CalendarDays, Sparkles, UserRound,
   Play, Pause, Users, UserPlus, Navigation, MapPin, Map as MapIcon, SquareParking, Siren, LifeBuoy, ShieldCheck, Gauge,
   CloudRain, CloudSun, Wind, Spline, Camera, Volume2, Radio, TriangleAlert, Ban, Coins, Ship, Mountain, Thermometer, Video, Megaphone,
   Bike, Handshake, Music, Timer, Wrench, History, BarChart3, Globe2, Swords, Gamepad2, Settings as SettingsIcon,
@@ -122,6 +123,7 @@ export function useActions(): ConsoleAction[] {
   if (exp.showGroup) {
     out.push({ id: 'ride.convoy', group: 'ride', label: tr("Start Convoy"), Icon: Users, run: () => navigate('/create-convoy') });
     out.push({ id: 'ride.join', group: 'ride', label: tr("Join Convoy"), Icon: UserPlus, run: () => navigate('/join-convoy') });
+    out.push({ id: 'ride.passenger', group: 'ride', label: tr("Join as a passenger"), Icon: UserRound, run: () => navigate('/join-convoy?role=pillion') });
   }
   const saved = getSavedPOIs();
   if (exp.showSolo) {
@@ -196,6 +198,14 @@ export function useActions(): ConsoleAction[] {
   for (const b of garage.bikes) {
     const on = !garageGate && garage.activeBikeId === b.id;
     out.push({ id: `vehicle:${b.id}`, group: 'vehicles', label: b.name, caption: on ? tr("On") : tr("Vehicle"), Icon: exp.VehicleIcon, on, needs: garageGate, run: () => { garage.setActiveBike(b.id); } });
+  }
+
+  // The active vehicle's own pages.
+  if (garage.activeBike) {
+    const id = garage.activeBike.id;
+    out.push({ id: 'vehicle.maint', group: 'vehicles', label: tr("Maintenance"), caption: garage.activeBike.name, Icon: Wrench, needs: garageGate, run: () => navigate(`/garage?tab=maint&bike=${id}`) });
+    if (exp.motorised) out.push({ id: 'vehicle.checks', group: 'vehicles', label: tr("Official checks"), caption: garage.activeBike.name, Icon: BadgeCheck, needs: garageGate, run: () => navigate(checksUrl(id)) });
+    out.push({ id: 'vehicle.ledger', group: 'vehicles', label: tr("Running costs"), caption: garage.activeBike.name, Icon: Receipt, needs: garageGate, run: () => navigate(`/garage?logbook=ledger&bike=${id}`) });
   }
 
   // ── Safety ──
@@ -327,6 +337,9 @@ export function useActions(): ConsoleAction[] {
   go('arcade', tr("Arcade"), Gamepad2, '/arcade', worldGate);
   go('settings', tr("Settings"), SettingsIcon, '/settings');
   go('storage', tr("Storage"), HardDrive, '/storage');
+  go('calendar', tr("Blacktop Calendar"), CalendarDays, '/calendar');
+  go('wrapped', tr("This week's Wrapped"), Sparkles, '/wrapped/week');
+  go('whatsnew', tr("What's new"), Megaphone, '/whats-new');
 
   return out;
 }

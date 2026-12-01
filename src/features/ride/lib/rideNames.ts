@@ -49,7 +49,7 @@ interface ReverseAnswer {
 }
 
 /**
- * The town a point is in: the city, else the town, village or suburb, else
+ * The town a point is in (asked by its kilometre square, never the exact spot: a ride starts at someone's home): the city, else the town, village or suburb, else
  * the county. Null when it can't be found (offline, the sea).
  */
 export async function placeName(lat: number, lng: number): Promise<string | null> {
@@ -57,7 +57,7 @@ export async function placeName(lat: number, lng: number): Promise<string | null
   const known = readCache()[key];
   if (known) return known;
   try {
-    const { data, error } = await supabase.functions.invoke('place-search', { body: { kind: 'reverse', lat, lon: lng, zoom: 12 } });
+    const { data, error } = await supabase.functions.invoke('place-search', { body: { kind: 'reverse', lat: Number(lat.toFixed(2)), lon: Number(lng.toFixed(2)), zoom: 12 } });
     if (error) return null;
     const a = (data as ReverseAnswer)?.address ?? {};
     const name = a.city || a.town || a.village || a.municipality || a.suburb || a.hamlet || a.county || a.state_district || null;

@@ -29,10 +29,20 @@ function rainSignal(): string {
   return r ? `rain:${r.t}` : '';
 }
 
+/** A vehicle's tax or inspection running out that day, read as it's stored (its module would weigh Home down). */
+function checkDayStored(day: string): boolean {
+  try {
+    const all = JSON.parse(localStorage.getItem('blacktop_vehicle_checks') || '{}') as Record<string, { vehicle?: { tax?: { due?: string } | null; inspection?: { expires?: string } | null } }>;
+    return Object.values(all).some((c) => c.vehicle?.tax?.due === day || c.vehicle?.inspection?.expires === day);
+  } catch {
+    return false;
+  }
+}
+
 /** Something on the calendar tomorrow (a plan, a reminder, a Track Day), or ''. */
 function tomorrowSignal(): string {
   const t = addDays(dayKey(Date.now()), 1);
-  return hasItemsOn(t) ? `cal:${t}` : '';
+  return hasItemsOn(t) || checkDayStored(t) ? `cal:${t}` : '';
 }
 
 /** What's news now: each signal the pip is about, joined. */

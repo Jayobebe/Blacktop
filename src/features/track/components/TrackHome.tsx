@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Footprints, History, Pencil, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -81,6 +82,30 @@ export function TrackHome({
       setLoadingCircuit(null);
     }
   };
+
+  // Opened for a circuit (a Track Day on the calendar): picked if it's already one of theirs, else its layout to place.
+  const [params, setParams] = useSearchParams();
+  const wanted = Number(params.get('circuit')) || null;
+  useEffect(() => {
+    if (!wanted) return;
+    setParams((p) => {
+      p.delete('circuit');
+      return p;
+    }, { replace: true });
+    const mine = tracks.find((t) => t.osmId === wanted);
+    if (mine) return pick(mine);
+    let live = true;
+    setLoadingCircuit(wanted);
+    loadCircuit(wanted)
+      .then((l) => live && setImporting(l))
+      .catch(() => {})
+      .finally(() => setLoadingCircuit(null));
+    return () => {
+      live = false;
+    };
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (editing || importing) {
     return (

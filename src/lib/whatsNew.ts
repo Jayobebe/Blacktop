@@ -43,6 +43,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-01c',
+      version: '1.38',
+      lines: [
+        { icon: 'calendar', text: tr("More joined up: tax and inspection dates show on the calendar, the Console and in your reminders, and a saved route goes on a day in a tap."), to: '/calendar', link: tr("Blacktop Calendar") },
+        { icon: 'ride', text: tr("Rides as a passenger show on the calendar, in search and on Stats, apart from your own.") },
+        { icon: 'privacy', text: tr("Less leaves your phone: reminders keep their words on it, and places and Blacktop World are sent only as roughly as they're used.") },
+      ],
+    },
+    {
       id: '2026-12-01b',
       version: '1.37',
       lines: [

@@ -10,12 +10,14 @@ import { useEffect } from 'react';
 import { tr } from '@/lib/i18n';
 import { useServerCap } from '@/lib/serverCaps';
 import { syncPushReminders, type PushReminder } from '@/features/notifications';
+import { useGarage } from '@/features/garage/hooks/useGarage';
+import { checkDates, checksUrl, useOfficialChecks, type CheckDate } from '@/features/garage/lib/officialChecks';
 import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { useCalendarStore, dayKey, addDays, itemTime, reminderDayFrom, reminderName, type CalendarItem } from './calendarStore';
 
 const at = (day: string, hhmm: string) => itemTime({ day, time: hhmm });
 
-function remindersFor(items: CalendarItem[], longRoutes: Set<string>): PushReminder[] {
+function remindersFor(items: CalendarItem[], longRoutes: Set<string>, checks: CheckDate[]): PushReminder[] {
   const now = Date.now();
   const today = dayKey(now);
   const out: PushReminder[] = [];
@@ -41,18 +43,29 @@ function remindersFor(items: CalendarItem[], longRoutes: Set<string>): PushRemin
       add(`cal:${i.id}:check`, at(addDays(i.day, -1), '19:00'), tr("Safety check for tomorrow"), tr("Crash check, your emergency contact and the safe-arrival text"));
     }
   }
+  // Dates on the vehicles' official records, whether or not the rider put them on the calendar: a month, a week and a
+  // day before. One they did put on has its own the day before, so only the earlier two go for it.
+  for (const d of checks) {
+    const own = items.some((i) => i.kind === 'reminder' && i.notify && i.type === d.kind && i.day === d.day && i.notes === d.bikeName);
+    for (const n of own ? [30, 7] : [30, 7, 1]) {
+      const body = n === 1 ? tr("{0} runs out tomorrow", [d.name]) : tr("{0} runs out in {1} days", [d.name, n]);
+      add(`check:${d.bikeId}:${d.kind}:${d.day}:${n}`, at(addDays(d.day, -n), '09:00'), d.bikeName, body, checksUrl(d.bikeId));
+    }
+  }
   return out.sort((a, b) => a.due_at.localeCompare(b.due_at)).slice(0, 200);
 }
 
 export function CalendarReminders() {
   const { items } = useCalendarStore();
   const routes = useSavedRoutes();
+  const { bikes } = useGarage();
+  const checks = useOfficialChecks();
   const cap = useServerCap('calendar');
   useEffect(() => {
     if (!cap) return;
     const long = new Set(routes.filter((r) => (r.via?.length ?? 0) > 0).map((r) => r.id));
-    const t = window.setTimeout(() => void syncPushReminders('calendar', remindersFor(items, long)), 1500);
+    const t = window.setTimeout(() => void syncPushReminders('calendar', remindersFor(items, long, checkDates(bikes, checks))), 1500);
     return () => window.clearTimeout(t);
-  }, [cap, items, routes]);
+  }, [cap, items, routes, bikes, checks]);
   return null;
 }
