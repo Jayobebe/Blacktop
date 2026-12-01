@@ -585,6 +585,22 @@ export type Database = {
           },
         ]
       }
+      country_tally: {
+        Row: {
+          country: number
+          riders: number
+        }
+        ComputedFields: never
+        Insert: {
+          country: number
+          riders?: number
+        }
+        Update: {
+          country?: number
+          riders?: number
+        }
+        Relationships: []
+      }
       crew_event_rsvps: {
         Row: {
           display_name: string
@@ -1679,25 +1695,44 @@ export type Database = {
         }
         Relationships: []
       }
-      hazard_votes: {
+      hazard_ration: {
         Row: {
-          created_at: string
-          hazard_id: string
-          still_there: boolean
-          voter_id: string
+          answers: number
+          day: string
+          reports: number
+          user_id: string
         }
         ComputedFields: never
         Insert: {
-          created_at?: string
-          hazard_id: string
-          still_there: boolean
-          voter_id?: string
+          answers?: number
+          day?: string
+          reports?: number
+          user_id: string
         }
         Update: {
-          created_at?: string
+          answers?: number
+          day?: string
+          reports?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      hazard_votes: {
+        Row: {
+          hazard_id: string
+          still_there: boolean
+          voter: string
+        }
+        ComputedFields: never
+        Insert: {
+          hazard_id: string
+          still_there: boolean
+          voter: string
+        }
+        Update: {
           hazard_id?: string
           still_there?: boolean
-          voter_id?: string
+          voter?: string
         }
         Relationships: [
           {
@@ -1720,7 +1755,8 @@ export type Database = {
           kind: string
           lat: number
           lng: number
-          reporter_id: string
+          owner_key: string | null
+          salt: string
         }
         ComputedFields: never
         Insert: {
@@ -1733,7 +1769,8 @@ export type Database = {
           kind: string
           lat: number
           lng: number
-          reporter_id?: string
+          owner_key?: string | null
+          salt?: string
         }
         Update: {
           confirmations?: number
@@ -1745,7 +1782,8 @@ export type Database = {
           kind?: string
           lat?: number
           lng?: number
-          reporter_id?: string
+          owner_key?: string | null
+          salt?: string
         }
         Relationships: []
       }
@@ -1861,25 +1899,6 @@ export type Database = {
           slug?: string
           tier?: string
           updated_at?: string
-        }
-        Relationships: []
-      }
-      profile_countries: {
-        Row: {
-          country: number
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          country: number
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          country?: number
-          updated_at?: string
-          user_id?: string
         }
         Relationships: []
       }
@@ -2738,6 +2757,7 @@ export type Database = {
           lng: number
         }[]
       }
+      hazard_ration_ok: { Args: { _answer: boolean }; Returns: boolean }
       hazard_ttl: { Args: { _kind: string }; Returns: string }
       hazards_in_bbox: {
         Args: { _east: number; _north: number; _south: number; _west: number }
@@ -2976,7 +2996,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      remove_my_hazard: { Args: { _id: string }; Returns: undefined }
+      remove_my_hazard: {
+        Args: { _id: string; _key?: string }
+        Returns: undefined
+      }
       report_fuel_price: {
         Args: {
           _country?: string
@@ -2988,7 +3011,14 @@ export type Database = {
         Returns: string
       }
       report_hazard: {
-        Args: { _heading?: number; _kind: string; _lat: number; _lng: number }
+        Args: {
+          _heading?: number
+          _id?: string
+          _key?: string
+          _kind: string
+          _lat: number
+          _lng: number
+        }
         Returns: string
       }
       road_areas_in_bbox: {
@@ -3093,6 +3123,10 @@ export type Database = {
               vehicle_name: string
             }[]
           }
+      tally_country: {
+        Args: { _from: number; _to: number }
+        Returns: undefined
+      }
       track_leaderboard: {
         Args: {
           _direction: string
