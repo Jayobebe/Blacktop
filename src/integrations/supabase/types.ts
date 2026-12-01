@@ -25,6 +25,7 @@ export type Database = {
           usdt_address: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           crew_code: string
           display_name?: string
@@ -56,6 +57,7 @@ export type Database = {
           set_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           crew_code: string
           label?: string
@@ -85,6 +87,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -122,6 +125,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -164,6 +168,7 @@ export type Database = {
           request_id: string
           tx_ref: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -205,6 +210,7 @@ export type Database = {
           voter_id: string
           voter_name: string
         }
+        ComputedFields: never
         Insert: {
           approve: boolean
           created_at?: string
@@ -239,6 +245,7 @@ export type Database = {
           drop_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           collector_id: string
           collector_name?: string
@@ -291,6 +298,7 @@ export type Database = {
           vehicle_name: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           card_zoom?: number
           copy_index?: number
@@ -364,6 +372,7 @@ export type Database = {
           top_speed: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string | null
           convoy_id: string
@@ -422,6 +431,7 @@ export type Database = {
           sender_name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           convoy_id: string
@@ -468,6 +478,7 @@ export type Database = {
           name: string
           order_index: number
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           completed_at?: string | null
@@ -523,6 +534,7 @@ export type Database = {
           ride_started_at: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string | null
@@ -581,6 +593,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           display_name?: string
           event_id: string
@@ -621,6 +634,7 @@ export type Database = {
           starts_at: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -666,6 +680,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           crew_code: string
           display_name?: string
@@ -707,6 +722,7 @@ export type Database = {
           user_id: string
           week_key: string
         }
+        ComputedFields: never
         Insert: {
           corner_score?: number | null
           crew_code: string
@@ -769,6 +785,7 @@ export type Database = {
           wild_streak: number
           wildcard: boolean
         }
+        ComputedFields: never
         Insert: {
           active_code?: string | null
           arcade_day?: string | null
@@ -842,6 +859,7 @@ export type Database = {
           ratings: number[]
           vehicle: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           id: string
@@ -866,6 +884,7 @@ export type Database = {
           run: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           run: string
@@ -886,6 +905,7 @@ export type Database = {
           progress: number[]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           day: string
           ids: string[]
@@ -912,7 +932,7 @@ export type Database = {
           deadline: string
           hp1: number[]
           hp2: number[]
-          log: Json
+          log: NonNullable<Json>
           move1: number | null
           move2: number | null
           p1: string
@@ -933,6 +953,7 @@ export type Database = {
           wild2: string[] | null
           winner: string | null
         }
+        ComputedFields: never
         Insert: {
           categories: number[]
           code?: string
@@ -942,7 +963,7 @@ export type Database = {
           deadline?: string
           hp1?: number[]
           hp2?: number[]
-          log?: Json
+          log?: NonNullable<Json>
           move1?: number | null
           move2?: number | null
           p1: string
@@ -972,7 +993,7 @@ export type Database = {
           deadline?: string
           hp1?: number[]
           hp2?: number[]
-          log?: Json
+          log?: NonNullable<Json>
           move1?: number | null
           move2?: number | null
           p1?: string
@@ -1004,6 +1025,7 @@ export type Database = {
           status: string
           trade_id: string
         }
+        ComputedFields: never
         Insert: {
           buyer: string
           created_at?: string
@@ -1037,6 +1059,7 @@ export type Database = {
           set_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           card_key: string
           ratings: number[]
@@ -1058,6 +1081,7 @@ export type Database = {
           copies: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bought_at?: string
           card_id: string
@@ -1088,6 +1112,7 @@ export type Database = {
           ratings: number[]
           vehicle: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           maker: string
@@ -1110,6 +1135,7 @@ export type Database = {
           code: string
           expires_at: string | null
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           code: string
@@ -1136,6 +1162,7 @@ export type Database = {
           user_id: string
           won_at: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           user_id: string
@@ -1162,6 +1189,7 @@ export type Database = {
           maker: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string
           maker: string
@@ -1180,6 +1208,7 @@ export type Database = {
           count: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           count?: number
@@ -1198,6 +1227,7 @@ export type Database = {
           loser: string
           winner: string
         }
+        ComputedFields: never
         Insert: {
           day?: string
           loser: string
@@ -1216,6 +1246,7 @@ export type Database = {
           side: number
           swap_id: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           side: number
@@ -1257,6 +1288,7 @@ export type Database = {
           id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           a: string
           a_ready?: boolean
@@ -1292,6 +1324,7 @@ export type Database = {
           user_id: string
           won_at: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           power: string
@@ -1324,6 +1357,7 @@ export type Database = {
           seller: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           code: string
@@ -1358,6 +1392,7 @@ export type Database = {
           used_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code_hash: string
           used_at?: string
@@ -1376,6 +1411,7 @@ export type Database = {
           condition: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           condition?: number
@@ -1395,6 +1431,7 @@ export type Database = {
           vehicle: string
           won_at: string
         }
+        ComputedFields: never
         Insert: {
           combo: string
           user_id: string
@@ -1415,6 +1452,7 @@ export type Database = {
           rival: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           day?: string
           rival: string
@@ -1442,6 +1480,7 @@ export type Database = {
           winner_id: string | null
           winner_name: string | null
         }
+        ComputedFields: never
         Insert: {
           arena?: Json | null
           code: string
@@ -1484,6 +1523,7 @@ export type Database = {
           lobby_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string
           display_name?: string
@@ -1526,6 +1566,7 @@ export type Database = {
           user_id: string
           webhook_url: string
         }
+        ComputedFields: never
         Insert: {
           auto_announce?: boolean
           created_at?: string
@@ -1553,6 +1594,7 @@ export type Database = {
           user_id: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           request_count?: number
@@ -1577,6 +1619,7 @@ export type Database = {
           role: string
           session_token: string
         }
+        ComputedFields: never
         Insert: {
           callsign?: string | null
           created_at?: string
@@ -1615,6 +1658,7 @@ export type Database = {
           reported_at: string
           station_id: string
         }
+        ComputedFields: never
         Insert: {
           country?: string | null
           currency: string
@@ -1642,6 +1686,7 @@ export type Database = {
           still_there: boolean
           voter_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hazard_id: string
@@ -1677,6 +1722,7 @@ export type Database = {
           lng: number
           reporter_id: string
         }
+        ComputedFields: never
         Insert: {
           confirmations?: number
           created_at?: string
@@ -1714,6 +1760,7 @@ export type Database = {
           role: string
           uses: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1753,6 +1800,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           callsign?: string | null
           created_at?: string
@@ -1781,34 +1829,35 @@ export type Database = {
       }
       organizations: {
         Row: {
-          branding: Json
+          branding: NonNullable<Json>
           contact_email: string | null
           created_at: string
           id: string
           name: string
-          settings: Json
+          settings: NonNullable<Json>
           slug: string
           tier: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          branding?: Json
+          branding?: NonNullable<Json>
           contact_email?: string | null
           created_at?: string
           id?: string
           name: string
-          settings?: Json
+          settings?: NonNullable<Json>
           slug: string
           tier?: string
           updated_at?: string
         }
         Update: {
-          branding?: Json
+          branding?: NonNullable<Json>
           contact_email?: string | null
           created_at?: string
           id?: string
           name?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           slug?: string
           tier?: string
           updated_at?: string
@@ -1821,6 +1870,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           country: number
           updated_at?: string
@@ -1841,6 +1891,7 @@ export type Database = {
           id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string | null
@@ -1862,6 +1913,7 @@ export type Database = {
           key: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           value: string
@@ -1878,21 +1930,22 @@ export type Database = {
           created_at: string
           id: number
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           created_at?: string
           id?: number
           kind: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Update: {
           claimed_at?: string | null
           created_at?: string
           id?: number
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1909,6 +1962,7 @@ export type Database = {
           url: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           category: string
@@ -1940,6 +1994,7 @@ export type Database = {
           key: string
           sent_at: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           sent_at?: string
@@ -1957,7 +2012,7 @@ export type Database = {
           created_at: string
           crew_code: string | null
           crew_codes: string[]
-          crew_names: Json
+          crew_names: NonNullable<Json>
           distance_unit: string | null
           endpoint: string
           id: string
@@ -1972,13 +2027,14 @@ export type Database = {
           weather_lat: number | null
           weather_lng: number | null
         }
+        ComputedFields: never
         Insert: {
           auth: string
           categories?: string[]
           created_at?: string
           crew_code?: string | null
           crew_codes?: string[]
-          crew_names?: Json
+          crew_names?: NonNullable<Json>
           distance_unit?: string | null
           endpoint: string
           id?: string
@@ -1999,7 +2055,7 @@ export type Database = {
           created_at?: string
           crew_code?: string | null
           crew_codes?: string[]
-          crew_names?: Json
+          crew_names?: NonNullable<Json>
           distance_unit?: string | null
           endpoint?: string
           id?: string
@@ -2016,6 +2072,37 @@ export type Database = {
         }
         Relationships: []
       }
+      road_ratings: {
+        Row: {
+          arc_sum: number
+          lat_i: number
+          lng_i: number
+          month: string
+          n: number
+          radius_sum: number
+          score_sum: number
+        }
+        ComputedFields: never
+        Insert: {
+          arc_sum?: number
+          lat_i: number
+          lng_i: number
+          month?: string
+          n?: number
+          radius_sum?: number
+          score_sum?: number
+        }
+        Update: {
+          arc_sum?: number
+          lat_i?: number
+          lng_i?: number
+          month?: string
+          n?: number
+          radius_sum?: number
+          score_sum?: number
+        }
+        Relationships: []
+      }
       speedshop_suggestions: {
         Row: {
           body: string
@@ -2023,6 +2110,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -2045,6 +2133,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           interest: string
           item_id: string
@@ -2072,6 +2161,7 @@ export type Database = {
           osm_id: number
           vehicle_class: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           beaten_id: string
@@ -2111,6 +2201,7 @@ export type Database = {
           vehicle_class: string
           vehicle_name: string | null
         }
+        ComputedFields: never
         Insert: {
           card?: Json | null
           direction: string
@@ -2152,6 +2243,7 @@ export type Database = {
           n: number
           platform: string
         }
+        ComputedFields: never
         Insert: {
           day?: string
           event: string
@@ -2173,6 +2265,7 @@ export type Database = {
           lng: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           last_seen?: string
           lat: number
@@ -2201,6 +2294,7 @@ export type Database = {
           rides_finished: number | null
           rides_started: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -2334,7 +2428,7 @@ export type Database = {
           created_at: string
           id: number
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
         }[]
         SetofOptions: {
           from: "*"
@@ -2426,12 +2520,12 @@ export type Database = {
         Returns: number
       }
       cw_armed_ref: { Args: { _tag: number; _tags: string[] }; Returns: string }
-      cw_available: { Args: never; Returns: boolean }
+      cw_available: { Args: Record<PropertyKey, never>; Returns: boolean }
       cw_boost_left: {
         Args: { _tags: string[]; _used: number[] }
         Returns: boolean
       }
-      cw_build_rules: { Args: never; Returns: Json }
+      cw_build_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_buy: { Args: { _card: string }; Returns: Json }
       cw_card_count: { Args: { _u: string }; Returns: number }
       cw_card_tier: { Args: { _price: number }; Returns: number }
@@ -2441,7 +2535,7 @@ export type Database = {
       }
       cw_claim_prize: { Args: { _card: string }; Returns: Json }
       cw_contract_defs: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           rpm: number
@@ -2452,24 +2546,24 @@ export type Database = {
         Args: { _facts: Json; _run: string }
         Returns: Json
       }
-      cw_contracts_today: { Args: never; Returns: Json }
-      cw_daily_claim: { Args: never; Returns: Json }
-      cw_daily_state: { Args: never; Returns: Json }
+      cw_contracts_today: { Args: Record<PropertyKey, never>; Returns: Json }
+      cw_daily_claim: { Args: Record<PropertyKey, never>; Returns: Json }
+      cw_daily_state: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_daily_topup: { Args: { _u: string }; Returns: undefined }
-      cw_flip: { Args: never; Returns: boolean }
+      cw_flip: { Args: Record<PropertyKey, never>; Returns: boolean }
       cw_grant_card: { Args: { _card: string; _u: string }; Returns: boolean }
       cw_is_race: { Args: { _card: string }; Returns: boolean }
-      cw_level_rules: { Args: never; Returns: Json }
-      cw_market_rules: { Args: never; Returns: Json }
+      cw_level_rules: { Args: Record<PropertyKey, never>; Returns: Json }
+      cw_market_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_market_sell: { Args: { _card: string }; Returns: Json }
       cw_my_wear: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           card_id: string
           condition: number
         }[]
       }
-      cw_pace_rules: { Args: never; Returns: Json }
+      cw_pace_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_pay_out: {
         Args: {
           _d1: string[]
@@ -2486,14 +2580,14 @@ export type Database = {
         Args: { _cats: string[]; _unowned_by?: string }
         Returns: string
       }
-      cw_prize_rules: { Args: never; Returns: Json }
+      cw_prize_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_redline_grant: { Args: { _u: string }; Returns: string }
       cw_redline_redeem: { Args: { _code: string }; Returns: Json }
-      cw_redline_rules: { Args: never; Returns: Json }
-      cw_redline_state: { Args: never; Returns: Json }
+      cw_redline_rules: { Args: Record<PropertyKey, never>; Returns: Json }
+      cw_redline_state: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_redline_wheel_set: { Args: { _cards: string[] }; Returns: Json }
       cw_repair: { Args: { _card: string; _to?: number }; Returns: Json }
-      cw_repair_rules: { Args: never; Returns: Json }
+      cw_repair_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_report_wear: {
         Args: {
           _deck: string[]
@@ -2511,7 +2605,7 @@ export type Database = {
         Returns: Json
       }
       cw_reward_offline: { Args: { _result: string }; Returns: Json }
-      cw_rules: { Args: never; Returns: Json }
+      cw_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_save_wear:
         | {
             Args: { _deck: string[]; _fought: string[]; _run: string }
@@ -2533,19 +2627,19 @@ export type Database = {
             }[]
           }
       cw_set_claim: { Args: { _maker: string }; Returns: Json }
-      cw_sets: { Args: never; Returns: Json }
-      cw_shop: { Args: never; Returns: Json }
+      cw_sets: { Args: Record<PropertyKey, never>; Returns: Json }
+      cw_shop: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_slot_ratings: {
         Args: { _base: number[]; _idx: number; _rt: Json }
         Returns: number[]
       }
       cw_spin: { Args: { _cat: string; _free?: boolean }; Returns: Json }
       cw_spin_cost: { Args: { _cat: string }; Returns: number }
-      cw_spin_tag: { Args: never; Returns: Json }
+      cw_spin_tag: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_swap_cancel: { Args: { _swap: string }; Returns: Json }
       cw_swap_join: { Args: { _code: string }; Returns: Json }
-      cw_swap_mine: { Args: never; Returns: Json }
-      cw_swap_open: { Args: never; Returns: Json }
+      cw_swap_mine: { Args: Record<PropertyKey, never>; Returns: Json }
+      cw_swap_open: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_swap_ready: { Args: { _ready: boolean; _swap: string }; Returns: Json }
       cw_swap_set: {
         Args: { _cards: string[]; _rpm: number; _swap: string }
@@ -2557,7 +2651,7 @@ export type Database = {
         Returns: number
       }
       cw_take_card: { Args: { _card: string; _u: string }; Returns: boolean }
-      cw_tier_rules: { Args: never; Returns: Json }
+      cw_tier_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_trade_cancel: { Args: { _trade: string }; Returns: Json }
       cw_trade_list: { Args: { _card: string }; Returns: Json }
       cw_trade_offer: { Args: { _code: string; _rpm: number }; Returns: Json }
@@ -2565,13 +2659,13 @@ export type Database = {
         Args: { _accept: boolean; _offer: string }
         Returns: Json
       }
-      cw_trade_sweep: { Args: never; Returns: undefined }
+      cw_trade_sweep: { Args: Record<PropertyKey, never>; Returns: undefined }
       cw_trade_up: { Args: { _cards: string[] }; Returns: Json }
       cw_trade_view: { Args: { _code: string }; Returns: Json }
       cw_trade_withdraw: { Args: { _offer: string }; Returns: Json }
-      cw_trades_mine: { Args: never; Returns: Json }
+      cw_trades_mine: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_unlock_all: { Args: { _code: string }; Returns: Json }
-      cw_unlock_open: { Args: never; Returns: boolean }
+      cw_unlock_open: { Args: Record<PropertyKey, never>; Returns: boolean }
       cw_wear_for: {
         Args: { _fought: string[]; _user: string }
         Returns: undefined
@@ -2595,7 +2689,7 @@ export type Database = {
         Args: { _cards: string[]; _rounds: number[]; _user: string }
         Returns: undefined
       }
-      cw_wear_rules: { Args: never; Returns: Json }
+      cw_wear_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_wheel_pick: {
         Args: { _cat: number; _wheel: string[] }
         Returns: string
@@ -2606,7 +2700,7 @@ export type Database = {
         Returns: number
       }
       cw_wild_pick: { Args: { _vehicle: string }; Returns: Json }
-      cw_wild_rules: { Args: never; Returns: Json }
+      cw_wild_rules: { Args: Record<PropertyKey, never>; Returns: Json }
       cw_wild_spin: {
         Args: {
           _cat: number
@@ -2633,9 +2727,12 @@ export type Database = {
           station_id: string
         }[]
       }
-      generate_convoy_code: { Args: never; Returns: string }
+      generate_convoy_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_world_presence: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           lat: number
           lng: number
@@ -2674,7 +2771,10 @@ export type Database = {
         Args: { _endpoint: string }
         Returns: boolean
       }
-      leave_track_leaderboards: { Args: never; Returns: undefined }
+      leave_track_leaderboards: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       list_card_drops: {
         Args: {
           _crew_code: string
@@ -2775,7 +2875,7 @@ export type Database = {
         }[]
       }
       list_my_kickbacks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           collector_name: string
           created_at: string
@@ -2836,10 +2936,13 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      my_card_collection_count: { Args: never; Returns: number }
-      profile_count: { Args: never; Returns: number }
+      my_card_collection_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      profile_count: { Args: Record<PropertyKey, never>; Returns: number }
       profile_country_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           country: number
           riders: number
@@ -2854,7 +2957,7 @@ export type Database = {
         Args: { _cooldown_seconds?: number; _key: string }
         Returns: boolean
       }
-      push_tick: { Args: never; Returns: undefined }
+      push_tick: { Args: Record<PropertyKey, never>; Returns: undefined }
       register_push_subscription: {
         Args: {
           _auth: string
@@ -2888,6 +2991,26 @@ export type Database = {
         Args: { _heading?: number; _kind: string; _lat: number; _lng: number }
         Returns: string
       }
+      road_areas_in_bbox: {
+        Args: { _east: number; _north: number; _south: number; _west: number }
+        Returns: {
+          col_i: number
+          corners: number
+          row_i: number
+          score: number
+        }[]
+      }
+      road_ratings_in_bbox: {
+        Args: { _east: number; _north: number; _south: number; _west: number }
+        Returns: {
+          arc: number
+          lat_i: number
+          lng_i: number
+          n: number
+          radius: number
+          score: number
+        }[]
+      }
       rsvp_crew_event: {
         Args: { _display_name: string; _id: string; _status: string }
         Returns: undefined
@@ -2899,7 +3022,7 @@ export type Database = {
       }
       shares_convoy_with: { Args: { _other_user_id: string }; Returns: boolean }
       speedshop_results: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           item_id: string
           maybe: number
@@ -2916,7 +3039,7 @@ export type Database = {
         }[]
       }
       speedshop_survey_table: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           item_id: string
           last_at: string
@@ -2926,6 +3049,7 @@ export type Database = {
           yes: number
         }[]
       }
+      submit_road_ratings: { Args: { _corners: Json }; Returns: number }
       submit_track_lap:
         | {
             Args: {
