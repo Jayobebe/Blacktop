@@ -63,11 +63,11 @@ export default function PrivacyPolicy() {
           </p>
           <ul className="space-y-1.5 text-muted-foreground list-disc pl-5">
             <li>{tr("An anonymous identifier (no email, no phone, no real name required)")}</li>
-            <li>{tr("Your current GPS coordinates and speed")}</li>
+            <li>{tr("Your current GPS coordinates and speed, passed live to the convoy's members only and never stored")}</li>
             <li>{tr("Convoy chat messages and shared waypoints")}</li>
           </ul>
           <p className="text-muted-foreground">
-            {tr("The moment a ride ends, a server-side trigger automatically erases all of this — coordinates, speed, distance, messages, waypoints — without human intervention. The only persistent server-side metric is the total number of profiles created. No per-user history is retained.")}
+            {tr("The moment a ride ends, a server-side trigger erases the convoy's member list, messages and waypoints without human intervention. No per-user history is retained.")}
           </p>
         </section>
 
@@ -89,20 +89,20 @@ export default function PrivacyPolicy() {
           </p>
 
           <p className="text-muted-foreground">
-            <span className="text-foreground">{tr("What gets shared when you enable it and start a ride:")}</span>{" "}{tr("your precise GPS coordinates and a timestamp are written to our server every 30 seconds while you are actively riding. Only you can read that record. It powers the live rider count and the glow on the globe: other riders see positions rounded to whole degrees of latitude and longitude (about 110 km), with no name or ID, never your individual pin or identity. No display name, speed, route history, or device identifier is included.")}
+            <span className="text-foreground">{tr("What gets shared when you enable it and start a ride:")}</span>{" "}{tr("while you ride, your position rounded to whole degrees of latitude and longitude (about 110 km) and a timestamp are written to our server every two minutes. Only you can read that record. It powers the live rider count and the glow on the globe, with no name or ID. No display name, speed, route history, or device identifier is included.")}
           </p>
           <p className="text-muted-foreground">
             <span className="text-foreground">{tr("When it is removed:")}</span>{" "}{tr("your location record is deleted from our servers the moment you end your ride. If your ride is interrupted (app crash, phone dies, signal lost) the record expires automatically within 10 minutes based on a freshness check — it is never retained beyond your active session. Disabling Blacktop World in Settings stops any further writes immediately.")}
           </p>
           <p className="text-muted-foreground">
-            <span className="text-foreground">{tr("Your country:")}</span>{" "}{tr("with Blacktop World on, your phone works out which country it is in from its last known position and sends only that country to our server, so the globe can glow where accounts are and list how many each country has. No coordinates are sent for this, nobody can look up your country, and it is removed when you turn Blacktop World off or burn your account.")}
+            <span className="text-foreground">{tr("Your country:")}</span>{" "}{tr("with Blacktop World on, your phone works out which country it is in and adds one to that country's count on our server, so the globe can glow where riders are. No coordinates are sent, and the count isn't tied to your account, so nobody can look up your country. Your one is taken back when you turn Blacktop World off or burn your account.")}
           </p>
           <p className="text-muted-foreground">
             <span className="text-foreground">{tr("Logbook hand-over:")}</span>{" "}{tr("when you hand a vehicle to another rider, its logbook (vehicle name, photo, service items, keepers and that vehicle's ride summaries, without GPS tracks) is sent straight to their phone over a one-off realtime channel opened by the QR code. It passes through our realtime relay but is never stored on our servers.")}
           </p>
           <p className="text-muted-foreground">
             <span className="text-foreground">{tr("Notifications (opt-in, Settings → Notifications):")}</span>{" "}{tr("if you turn them on, we store this device's push address and keys (issued by your browser's push service, e.g. Google or Apple), which kinds of notification you've switched on and your crew code, linked to your anonymous account. For heavy-weather alerts we also keep your last location rounded to about 11 km (from where your last ride ended, or your phone's location if you've allowed it) and check the forecast there with Open-Meteo. If you switch on")}{' '}
-            <span className="text-foreground">{tr("Riders near me who need help")}</span>{tr(", the same rounded location (about 11 km) is kept so a nearby rider's rescue call can reach you. For time-based maintenance reminders we keep the reminder text (service item and vehicle name) and its date until it's sent. Notifications are encrypted end to end to your phone; the push service only delivers them. A rescue call sends your name and location to whoever you've chosen in Settings → Safety: your convoy, your crew, your Discord, and riders nearby (within the distance you pick) who have opted in to help. With Blacktop World on, your crew-board totals and this week's challenge stats are also published after each ride, so your crew can be told when the board changes. Turning notifications off, or using the Burn Button, deletes the device and its reminders from our server.")}
+            <span className="text-foreground">{tr("Riders near me who need help")}</span>{tr(", the same rounded location (about 11 km) is kept so a nearby rider's rescue call can reach you. Notifications are encrypted end to end to your phone; the push service only delivers them. A rescue call sends your name and location to whoever you've chosen in Settings → Safety: your convoy, your crew, your Discord, and riders nearby (within the distance you pick) who have opted in to help. With Blacktop World on, your crew-board totals and this week's challenge stats are also published after each ride, so your crew can be told when the board changes. Turning notifications off, or using the Burn Button, deletes the device and its reminders from our server.")}
           </p>
           <p className="text-muted-foreground">
             <span className="text-foreground">{tr("Speedshop survey:")}</span>{" "}{tr("nothing is sold yet. When you answer whether you'd buy an item and what you'd pay, or send a suggestion, we store that answer linked to your anonymous account. Other riders only ever see anonymous totals, and the survey table in the app's demo mode shows those totals and the suggestion text (never who sent them). The Burn Button deletes your answers.")}
@@ -259,7 +259,7 @@ export default function PrivacyPolicy() {
             <li><span className="text-foreground">{tr("Hugging Face, cdnjs, jsDelivr")}</span>{" "}{tr("— the pilot voice download, only if you download it in Settings (they see your IP address). The voice then runs on your phone: nothing it says is sent anywhere.")}</li>
             <li><span className="text-foreground">{tr("Google and Cloudflare STUN")}</span>{" "}{tr("— help two phones find each other for voice chat (they see your IP address)")}</li>
             <li><span className="text-foreground">{tr("Cloudflare TURN")}</span>{" "}{tr("— relays encrypted voice audio when phones can't connect directly (typical on mobile data)")}</li>
-            <li><span className="text-foreground">{tr("Discord")}</span>{" "}{tr("— only if you opt in by adding a webhook in your account")}</li>
+            <li><span className="text-foreground">{tr("Discord")}</span>{" "}{tr("— only if you add a webhook; it stays on your phone, which posts to Discord directly")}</li>
             {(!__STORE_BUILD__ && paymentsAvailable()) && <li><span className="text-foreground">{tr("Nimiq Pay")}</span>{" "}{tr("— only if you use Pay Up or Blacktank; payments happen in your own wallet and we never see your keys")}</li>}
           </ul>
         </section>

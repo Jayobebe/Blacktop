@@ -1,5 +1,6 @@
 import { hasServerCap } from '@/lib/serverCaps';
-import { checksUrl } from '@/features/garage/lib/officialChecks';
+import { useCheckCountries } from '@/features/garage/hooks/useCheckCountries';
+import { checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import type { ComponentType } from 'react';
 import { useConsoleNavigate } from './consoleNavigate';
 import { BadgeCheck, Receipt, CalendarDays, Sparkles, UserRound,
@@ -98,6 +99,9 @@ export function useActions(): ConsoleAction[] {
   const exp = useExperience();
   const { startRide, rideState } = useActiveRide();
   const garage = useGarage();
+  // Official checks: only where this rider's country has a register to ask, or one was already looked up.
+  const checkCountries = useCheckCountries(exp.motorised && !!garage.activeBike);
+  const checked = useOfficialChecks();
   const radio = useRadioPlayer();
   const parked = useParkedSpot();
   const savedRoutes = useSavedRoutes();
@@ -204,7 +208,7 @@ export function useActions(): ConsoleAction[] {
   if (garage.activeBike) {
     const id = garage.activeBike.id;
     out.push({ id: 'vehicle.maint', group: 'vehicles', label: tr("Maintenance"), caption: garage.activeBike.name, Icon: Wrench, needs: garageGate, run: () => navigate(`/garage?tab=maint&bike=${id}`) });
-    if (exp.motorised) out.push({ id: 'vehicle.checks', group: 'vehicles', label: tr("Official checks"), caption: garage.activeBike.name, Icon: BadgeCheck, needs: garageGate, run: () => navigate(checksUrl(id)) });
+    if (exp.motorised && (checkCountries.length > 0 || checked[id])) out.push({ id: 'vehicle.checks', group: 'vehicles', label: tr("Official checks"), caption: garage.activeBike.name, Icon: BadgeCheck, needs: garageGate, run: () => navigate(checksUrl(id)) });
     out.push({ id: 'vehicle.ledger', group: 'vehicles', label: tr("Running costs"), caption: garage.activeBike.name, Icon: Receipt, needs: garageGate, run: () => navigate(`/garage?logbook=ledger&bike=${id}`) });
   }
 

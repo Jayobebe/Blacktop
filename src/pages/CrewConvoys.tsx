@@ -1,5 +1,3 @@
-import { useSettings } from '@/features/settings';
-import { challengeScore, type CrewUnits } from '@/features/crew/challenges';
 import { useDemoMode } from '@/lib/demoMode';
 import { demoCrewConvoyDetail, demoCrewConvoys } from '@/features/crew/demo';
 import { useState } from 'react';
@@ -11,7 +9,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { useCrew } from '@/features/crew/useCrew';
 import { PageHeader, HeaderButton } from '@/components/PageHeader';
 import { tr } from '@/lib/i18n';
-import { PEAK_HIDDEN } from '@/features/ride';
 import { toast } from 'sonner';
 import { useConvoyState } from '@/features/convoy';
 import { setRideRole } from '@/features/pillion';
@@ -35,18 +32,12 @@ interface CrewConvoyRow {
 interface DetailRow {
   member_name: string;
   is_leader: boolean;
-  lat: number | null;
-  lng: number | null;
-  top_speed: number | null;
-  distance_driven: number | null;
 }
 
 export default function CrewConvoys() {
   const navigate = useNavigate();
   const crew = useCrew();
   const [selected, setSelected] = useState<CrewConvoyRow | null>(null);
-  const { settings } = useSettings();
-  const units: CrewUnits = { distance: settings.distanceUnit, speed: settings.speedUnit };
 
   const { enabled: demo } = useDemoMode();
   const { data: convoys = [], isFetching, isLoading, refetch } = useQuery({
@@ -67,10 +58,8 @@ export default function CrewConvoys() {
       const { data } = await (supabase as any).rpc('crew_convoy_detail', { _convoy_id: selected!.id });
       return (data ?? []) as DetailRow[];
     },
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
-
-  const leader = detail.find((d) => d.is_leader);
 
   // Joins straight from the list: no trip to the join page with a code to remember.
   const locked = useDemoLocked();
@@ -184,12 +173,6 @@ export default function CrewConvoys() {
               </div>
             )}
 
-            {leader && leader.lat != null && (
-              <p className="text-[11px] text-muted-foreground">
-                {tr("Leader near")}{" "}{Number(leader.lat).toFixed(2)}, {Number(leader.lng).toFixed(2)}
-              </p>
-            )}
-
             <div>
               <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">
                 {tr("Riders (")}{detail.length})
@@ -200,10 +183,6 @@ export default function CrewConvoys() {
                     <span className="flex items-center gap-2">
                       {m.is_leader ? <Crown className="w-3.5 h-3.5 text-accent" /> : <Users className="w-3.5 h-3.5 text-muted-foreground" />}
                       {m.member_name}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {/* null: that rider keeps peaks private (Public Road Privacy). */}
-                      {m.top_speed == null ? PEAK_HIDDEN : <>{challengeScore('top_speed', Number(m.top_speed), units)}{" "}{tr("top")}</>}
                     </span>
                   </li>
                 ))}

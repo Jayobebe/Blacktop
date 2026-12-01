@@ -1,3 +1,4 @@
+import { discordWorksIn, useHereCountry } from '@/lib/riderCountry';
 import { HoldRescueButton } from './HoldRescueButton';
 import { RescueDrillButton } from './RescueDrill';
 import { useState } from 'react';
@@ -173,6 +174,8 @@ function SafetyPanel({
   const navigate = useNavigate();
   const { settings, updateSetting } = useSettings();
   const { integration, loading: discordLoading } = useDiscordIntegration();
+  // Blocked in some countries: its row goes, nothing in its place.
+  const discordHere = discordWorksIn(useHereCountry());
   const { showGroup, terms } = useExperience();
   const { icon: Icon, title, tone } = LEVELS[status.level];
 
@@ -237,7 +240,7 @@ function SafetyPanel({
       </div>
 
       {/* Who gets alerted */}
-      <div className="p-3 rounded-2xl bg-card/50 border border-border/50 space-y-3">
+      {(showGroup || discordHere) && <div className="p-3 rounded-2xl bg-card/50 border border-border/50 space-y-3">
         <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{tr("Who gets alerted")}</p>
         {showGroup && (
           <div className="flex items-center gap-3">
@@ -246,7 +249,7 @@ function SafetyPanel({
             <span className="text-[11px] text-muted-foreground">{tr("On group {0}", [terms.rides])}</span>
           </div>
         )}
-        <div className="flex items-center gap-3">
+        {discordHere && <div className="flex items-center gap-3">
           <MessageSquare className="w-4 h-4 text-muted-foreground shrink-0" />
           <p className="text-sm flex-1">{tr("Discord")}</p>
           {discordLoading ? (
@@ -258,15 +261,15 @@ function SafetyPanel({
               {tr("Not connected. Set up")}
             </button>
           )}
-        </div>
-        {!discordLoading && !integration && (
+        </div>}
+        {discordHere && !discordLoading && !integration && (
           <p className="text-[11px] text-muted-foreground">
             {showGroup
               ? tr("On solo {0}, rescue pings only go to Discord. Connect a server so someone hears about it.", [terms.rides])
               : tr("Discord is the only place rescue pings can go. Connect a server so someone hears about it.")}
           </p>
         )}
-      </div>
+      </div>}
 
       <RescueDrillButton onOpen={onClose} />
 

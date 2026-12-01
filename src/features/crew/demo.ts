@@ -112,9 +112,9 @@ export function demoCrewConvoys(code: string) {
 export function demoCrewConvoyDetail(id: string) {
   if (id !== 'demo-crew-convoy') return [];
   return [
-    { member_name: 'Marco', is_leader: true, lat: 51.2556, lng: -0.3221, top_speed: 71, distance_driven: 24.8 },
-    { member_name: 'Priya', is_leader: false, lat: 51.2561, lng: -0.3240, top_speed: 68, distance_driven: 24.6 },
-    { member_name: 'Kit', is_leader: false, lat: 51.2570, lng: -0.3262, top_speed: 66, distance_driven: 24.3 },
-    { member_name: 'Dave', is_leader: false, lat: 51.2579, lng: -0.3281, top_speed: null, distance_driven: 24.1 },
+    { member_name: 'Marco', is_leader: true },
+    { member_name: 'Priya', is_leader: false },
+    { member_name: 'Kit', is_leader: false },
+    { member_name: 'Dave', is_leader: false },
   ];
 }

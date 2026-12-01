@@ -1,3 +1,4 @@
+import { hereCountry } from '@/lib/riderCountry';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, Fuel, PlugZap, Send } from 'lucide-react';
@@ -11,7 +12,7 @@ import { priceableStation, reportFuelPrice, type PricedFuel } from '@/lib/fuelPr
 import { searchNearbyPOIs } from '@/features/map/lib/placeSearch';
 import { useSettings } from '@/features/settings';
 import { useGarage } from '../hooks/useGarage';
-import { CHARGES, FUELS, fuelName, ledgerCurrency, phoneRegion, powerOf, updateVehicleLedger, useLedger, usesGallons, vehicleLedger, type FuelType } from '../lib/ledger';
+import { CHARGES, FUELS, fuelName, currencyHere, powerOf, updateVehicleLedger, useLedger, usesGallons, vehicleLedger, type FuelType } from '../lib/ledger';
 
 /** Close enough to a station's mapped point to be at it. */
 const AT_STATION_KM = 0.08;
@@ -75,7 +76,7 @@ export function FillUpPrompt({ paused, at }: { paused: boolean; rideMi?: number;
   }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!station || !activeBike) return null;
-  const currency = ledgerCurrency(ledger);
+  const currency = currencyHere(ledger);
   const perGallon = !electric && usesGallons();
   const n = parseFloat(price.replace(',', '.'));
   const ok = !!fuel && n > 0;
@@ -89,7 +90,7 @@ export function FillUpPrompt({ paused, at }: { paused: boolean; rideMi?: number;
     updateVehicleLedger(activeBike.id, (vl) => ({ ...vl, lastFuel: fuel }));
     const id = station.id;
     setStation(null);
-    void reportFuelPrice(id, fuel as PricedFuel, perGallon ? n / US_GAL : n, currency, phoneRegion()).then((sent) => {
+    void reportFuelPrice(id, fuel as PricedFuel, perGallon ? n / US_GAL : n, currency, hereCountry() ?? 'GB').then((sent) => {
       if (sent) {
         haptics.success();
         toast.success(tr("Thanks: that price is on the map for every rider"));

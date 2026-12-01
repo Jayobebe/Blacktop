@@ -1,3 +1,4 @@
+import { takeBackCountry } from '@/lib/profileCountry';
 import { useSyncExternalStore } from 'react';
 import { NavigationApp, UserProfile } from '@/types/blacktop';
 import { supabase } from '@/integrations/supabase/client';
@@ -268,6 +269,8 @@ async function resetIdentity() {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) {
+      // Its one comes out of Blacktop World's country count first: nothing on the server ties it to the account.
+      await Promise.race([takeBackCountry().catch(() => false), new Promise((r) => setTimeout(r, 3000))]);
       const { error } = await supabase.functions.invoke('burn-account');
       if (error) console.error('Server-side account deletion failed:', error);
     }

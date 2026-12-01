@@ -46,6 +46,8 @@ const LEFT_OUT = new Set([
   'blacktop_arcade_legacy_derez_wins',
   'blacktop_derez_lobby_id',
   'blacktop_profile_country',
+  'blacktop_country',
+  'blacktop_discord_moved',
   'blacktop_enterprise_workspaces',
   'bt.switchback.v1',
   'bt.server_caps',

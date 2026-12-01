@@ -1,3 +1,4 @@
+import { discordWorksIn, hereCountry } from '@/lib/riderCountry';
 import type { AppSettings } from '@/features/settings';
 
 /**
@@ -22,7 +23,8 @@ export function rescueReach(s: Pick<AppSettings, 'rescueToConvoy' | 'rescueToCre
   return {
     convoy: s.rescueToConvoy !== false,
     crew: s.rescueToCrew !== false,
-    discord: s.rescueToDiscord !== false,
+    // Not where Discord is blocked: a call must never say it went somewhere it can't go.
+    discord: s.rescueToDiscord !== false && discordWorksIn(hereCountry()),
     nearbyKm: s.rescueToNearby ? Math.min(50, Math.max(1, Number(s.rescueNearbyKm) || 10)) : null,
   };
 }

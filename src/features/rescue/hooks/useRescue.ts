@@ -22,6 +22,8 @@ export interface RescueRequest {
   timestamp: number;
   /** The rider's Medical ID, when they chose to send it with rescue calls (convoy channel only, never stored). */
   medical?: MedicalFacts | null;
+  /** The caller wants it on Discord: the leader's phone posts it to the leader's own channel. */
+  discord?: boolean;
 }
 
 // Minimum gap between rescue requests from the same device. Prevents a member
@@ -34,6 +36,8 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
   const { settings } = useSettings();
   const reachRef = useRef(rescueReach(settings));
   reachRef.current = rescueReach(settings);
+  const leaderRef = useRef(isLeader);
+  leaderRef.current = isLeader;
   const lastCallRef = useRef<{ lat: number; lng: number } | null>(null);
   const [rescueRequests, setRescueRequests] = useState<RescueRequest[]>([]);
   const [hasPendingRescue, setHasPendingRescue] = useState(false);
@@ -85,6 +89,9 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
           }
           return [...prev, request];
         });
+        if (leaderRef.current && request.discord === true && reachRef.current.discord) {
+          void announceRescueToDiscord({ convoyId, riderName: String(request.userName), lat: Number(request.lat), lng: Number(request.lng) });
+        }
         toast.warning(tr("{0} needs rescue!", [request.userName]), {
           duration: 10000,
         });
@@ -173,6 +180,7 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
       lng,
       timestamp: Date.now(),
       medical: medicalForRescue(),
+      discord: reachRef.current.discord,
     };
 
     const reach = reachRef.current;
@@ -197,7 +205,7 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
     if (told.length) toast.info(tr("Rescue call sent to {0}", [describeReach(told)]));
     else toast.warning(tr("Rescue call not sent to anyone"), { description: tr("Settings → Safety chooses who it reaches.") });
 
-    // Fire-and-forget Discord ping to the convoy's server if configured
+    // This rider's own Discord, if they have one; the leader's phone posts to the leader's as the call reaches it.
     if (reach.discord) announceRescueToDiscord({ convoyId, riderName: userName, lat, lng });
     // Push to the convoy, the crew and riders nearby (as chosen), even if their app is closed.
     void notifyRescue({

@@ -3,7 +3,7 @@ import { MessageSquare, ExternalLink, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { useDiscordIntegration } from './useDiscordIntegration';
+import { isDiscordWebhook, useDiscordIntegration } from './useDiscordIntegration';
 import { tr } from '@/lib/i18n';
 
 export function DiscordSettingsCard() {
@@ -23,9 +23,7 @@ export function DiscordSettingsCard() {
     }
   }, [integration]);
 
-  const canSave =
-    webhook.trim().startsWith('https://discord.com/api/webhooks/') ||
-    webhook.trim().startsWith('https://discordapp.com/api/webhooks/');
+  const canSave = isDiscordWebhook(webhook);
 
   const handleSave = async () => {
     setSaving(true);
@@ -46,7 +44,8 @@ export function DiscordSettingsCard() {
       </div>
 
       <p className="text-xs text-muted-foreground mb-3">
-        {tr("Connect a Discord server so BlackTop can ping it when you start a convoy or trigger a rescue alert. Paste a channel webhook URL from your Discord server settings.")}
+        {tr("Connect a Discord server so BlackTop can ping it when you start a convoy or trigger a rescue alert. Paste a channel webhook URL from your Discord server settings.")}{" "}
+        {tr("It's kept on this phone, which posts to Discord itself: our server never sees it.")}
       </p>
 
       <a

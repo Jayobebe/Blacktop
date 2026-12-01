@@ -1,4 +1,4 @@
-export { useActiveRide, useRideSpeed, useRideBasics, recordLean, recordG, attachRideToConvoy, subscribeRawFixes, setGpsHighRate, setActiveRidePaused, getActiveRideStatus } from './hooks/useActiveRide';
+export { useActiveRide, useRideSpeed, useRideBasics, recordLean, recordG, attachRideToConvoy, resumeConvoyRide, subscribeRawFixes, setGpsHighRate, setActiveRidePaused, getActiveRideStatus } from './hooks/useActiveRide';
 export type { RawFix } from './hooks/useActiveRide';
 export { useRideHistory } from './hooks/useRideHistory';
 export { keepPeakTelemetry, usePeaksHidden, PEAK_HIDDEN } from './lib/telemetryPrivacy';

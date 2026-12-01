@@ -19,6 +19,7 @@ import { getExperience } from '@/features/experience/lib/profile';
 import { SpeedFilter, speedLimitsFor } from '../lib/speedFilter';
 import { countUsage } from '@/lib/usage';
 import { sessionUser } from '@/lib/sessionUser';
+import { holdConvoyLive, sendConvoyLive, setConvoyLiveAnswer } from '@/lib/convoyLive';
 import { keepPeaks, packG, packLean, packPoints, unpackG, unpackLean, unpackPoints } from '../lib/trackCodec';
 
 const SPEED_SMOOTHING_FACTOR = 0.75; // Higher = more responsive to current reading
@@ -701,39 +702,50 @@ async function stopGpsWatch() {
   }
 }
 
-// Sync stats to database for convoy members
+// This rider's position and stats, to the convoy over its live channel (lib/convoyLive): nothing of it is written to
+// the server. All the database is told, every quarter of an hour, is that they're still there, which keeps the server
+// from ending a long tour as abandoned (no member heard from for 16 hours).
+const CONVOY_STILL_HERE_MS = 15 * 60_000;
+let stillHereAt = 0;
+let stillHereConvoy: string | null = null;
+let releaseConvoyLive: (() => void) | null = null;
+
 async function syncConvoyStats() {
-  if (!currentConvoyId || !rideState.isActive) return;
+  const convoyId = currentConvoyId;
+  if (!convoyId || !rideState.isActive) return;
+  const stats = {
+    currentSpeed: Math.round(rideState.currentSpeed),
+    // Public Road Privacy: the peak stays on the phone (null: convoy mates see "--", no Speed Demon from it).
+    topSpeed: keepPeakTelemetry(false) ? Math.round(rideState.maxSpeed) : null,
+    distanceDriven: Number(rideState.distance.toFixed(2)),
+    stationaryTime: Math.round(stationaryTimeSeconds),
+    currentLat: lastPosition?.lat ?? null,
+    currentLng: lastPosition?.lng ?? null,
+  };
 
   const user = await sessionUser();
   if (!user) return;
+  sendConvoyLive(convoyId, user.id, stats);
 
+  if (stillHereConvoy === convoyId && Date.now() - stillHereAt < CONVOY_STILL_HERE_MS) return;
+  stillHereConvoy = convoyId;
+  stillHereAt = Date.now();
   const { error } = await supabase
     .from('convoy_members')
-    .update({
-      current_speed: Math.round(rideState.currentSpeed),
-      // Public Road Privacy: the peak stays on the phone (null: convoy mates see "--", no Speed Demon from it).
-      top_speed: keepPeakTelemetry(false) ? Math.round(rideState.maxSpeed) : null,
-      distance_driven: Number(rideState.distance.toFixed(2)),
-      current_lat: lastPosition?.lat,
-      current_lng: lastPosition?.lng,
-      last_seen: new Date().toISOString(),
-      stationary_time: Math.round(stationaryTimeSeconds),
-    })
-    .eq('convoy_id', currentConvoyId)
+    .update({ last_seen: new Date().toISOString() })
+    .eq('convoy_id', convoyId)
     .eq('user_id', user.id);
-
   if (error) {
-    console.warn('[Convoy] Failed to sync stats:', error.message);
-  } else {
-    console.log('[Convoy] Synced stats:', { 
-      speed: Math.round(rideState.currentSpeed), 
-      topSpeed: Math.round(rideState.maxSpeed),
-      distance: rideState.distance.toFixed(2),
-      stationaryTime: Math.round(stationaryTimeSeconds)
-    });
+    console.warn('[Convoy] Not marked as still here:', error.message);
+    // Asked again in a minute, not with every position.
+    stillHereAt = Date.now() - CONVOY_STILL_HERE_MS + 60_000;
   }
 }
+
+// Someone has just joined the convoy or come back to it: tell them where this rider is.
+setConvoyLiveAnswer(() => {
+  if (convoySyncTimeout) void syncConvoyStats().catch(() => {});
+});
 
 // Picks the next sync delay. Backgrounded app overrides everything with the
 // conservative fallback ticker; otherwise fast while moving, slow only after
@@ -774,6 +786,9 @@ function forceRescheduleConvoySync() {
 function startConvoySync() {
   if (convoySyncTimeout) clearTimeout(convoySyncTimeout);
   belowIdleThresholdSince = null;
+  const release = releaseConvoyLive;
+  releaseConvoyLive = currentConvoyId ? holdConvoyLive(currentConvoyId) : null;
+  release?.();
   scheduleConvoySync();
 }
 
@@ -782,6 +797,9 @@ function stopConvoySync() {
     clearTimeout(convoySyncTimeout);
     convoySyncTimeout = null;
   }
+  // The channel itself lingers a few seconds, so a ride's last figures still get out.
+  releaseConvoyLive?.();
+  releaseConvoyLive = null;
   belowIdleThresholdSince = null;
 }
 
@@ -976,6 +994,16 @@ export function attachRideToConvoy(convoyId: string | null) {
     startConvoySync();
     syncConvoyStats().catch(err => console.warn('[Convoy] Sync error:', err));
   }
+}
+
+/**
+ * A convoy ride picked up after a reload: its convoy is only known once the store has read it back, after the ride
+ * itself has resumed, so until December 2026 such a rider never went back to sharing with the convoy.
+ */
+export function resumeConvoyRide(convoyId: string) {
+  if (!rideState.isActive || !rideState.isConvoyMode || isPaused) return;
+  if (currentConvoyId === convoyId && convoySyncTimeout) return;
+  attachRideToConvoy(convoyId);
 }
 
 /**

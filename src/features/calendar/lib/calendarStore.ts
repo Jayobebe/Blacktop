@@ -8,7 +8,8 @@
  * answered. Light on purpose: Home's pip reads it.
  */
 import { useSyncExternalStore } from 'react';
-import { tr } from '@/lib/i18n';
+import { homeCountry } from '@/lib/riderCountry';
+import { getLanguage, tr } from '@/lib/i18n';
 import { isDemoModeActive, onDemoModeChange } from '@/lib/demoMode';
 import { demoBlocked } from '@/lib/demoGuard';
 
@@ -210,11 +211,14 @@ export function hasItemsOn(key: string): boolean {
   return getCalendarItems().some((i) => (i.kind === 'reminder' ? reminderDayFrom(i, key) === key : i.day === key));
 }
 
+/** The yearly inspection by the name it goes by: MOT is the UK's; in English elsewhere it's an inspection (other languages have their own). */
+export const inspectionReminderName = () => (getLanguage() === 'en' && homeCountry() !== 'GB' ? tr("Inspection") : tr("MOT / inspection"));
+
 /** A reminder's name: its type's, or what the rider typed. */
 export function reminderName(r: ReminderItem): string {
   switch (r.type) {
     case 'mot':
-      return tr("MOT / inspection");
+      return inspectionReminderName();
     case 'insurance':
       return tr("Insurance renewal");
     case 'tax':

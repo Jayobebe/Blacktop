@@ -5,6 +5,7 @@ import { useProfile } from '@/features/profile';
 import { useSettings, ACCENT_COLORS } from '@/features/settings';
 import { supabase } from '@/integrations/supabase/client';
 import { convoyChannel } from '@/lib/convoyChannel';
+import { holdConvoyLive, liveStatsOf, setConvoyLiveListener } from '@/lib/convoyLive';
 import { toast } from 'sonner';
 import { tr } from '@/lib/i18n';
 import { demoBlocked } from '@/lib/demoGuard';
@@ -101,13 +102,13 @@ function soundMemberChanges(prev: ConvoyState, next: ConvoyState) {
 }
 
 /** A convoy_members row as the queries here select it (with the rider's display name). */
-type MemberRow = Pick<Tables<'convoy_members'>, 'id' | 'user_id' | 'joined_at' | 'has_navigated' | 'accent_color' | 'current_lat' | 'current_lng'> &
-  Partial<Pick<Tables<'convoy_members'>, 'current_speed' | 'top_speed' | 'distance_driven' | 'stationary_time'>> & {
-    profiles?: { display_name: string | null } | null;
-  };
+type MemberRow = Pick<Tables<'convoy_members'>, 'id' | 'user_id' | 'joined_at' | 'has_navigated' | 'accent_color'> & {
+  profiles?: { display_name: string | null } | null;
+};
 
-/** A member row as the app's ConvoyMemberInfo; `withStats` when the query selected the live stats. */
-function toMemberInfo(m: MemberRow, leaderId: string | null | undefined, withStats: boolean): ConvoyMemberInfo {
+/** A member row as the app's ConvoyMemberInfo, with the last heard from them on the live channel (lib/convoyLive). */
+function toMemberInfo(m: MemberRow, leaderId: string | null | undefined, convoyId: string): ConvoyMemberInfo {
+  const live = liveStatsOf(convoyId, m.user_id);
   return {
     id: m.id,
     userId: m.user_id,
@@ -117,17 +118,21 @@ function toMemberInfo(m: MemberRow, leaderId: string | null | undefined, withSta
     hasNavigated: m.has_navigated || false,
     joinedAt: m.joined_at ?? '',
     accentColor: m.accent_color || 'orange',
-    ...(withStats && {
-      currentSpeed: m.current_speed || 0,
-      // null: that rider keeps peaks private (Public Road Privacy), shown as "--".
-      topSpeed: m.top_speed == null ? null : m.top_speed,
-      distanceDriven: m.distance_driven || 0,
-      stationaryTime: m.stationary_time || 0,
-    }),
-    currentLat: m.current_lat,
-    currentLng: m.current_lng,
+    currentSpeed: live?.currentSpeed ?? 0,
+    // null: that rider keeps peaks private (Public Road Privacy), shown as "--".
+    topSpeed: live ? live.topSpeed : 0,
+    distanceDriven: live?.distanceDriven ?? 0,
+    stationaryTime: live?.stationaryTime ?? 0,
+    currentLat: live?.currentLat ?? null,
+    currentLng: live?.currentLng ?? null,
   };
 }
+
+// Riders' positions and stats, as they arrive: straight into the member list.
+setConvoyLiveListener((userId, stats) => {
+  if (!convoyState.members.some((m) => m.userId === userId)) return;
+  setConvoyState((prev) => ({ ...prev, members: prev.members.map((m) => (m.userId === userId ? { ...m, ...stats } : m)) }));
+});
 
 function clearActiveConvoySession() {
   rememberActiveConvoy(null);
@@ -146,32 +151,19 @@ function clearActiveConvoySession() {
 }
 
 /**
- * A rider's own row changed (their position and stats, written every few
- * seconds while moving): put it straight into the member list. False when the
- * rider isn't in the list yet, which needs the whole list read.
+ * A rider's own row changed (the lobby's "navigated" tick, their colour, the
+ * now and then mark that they're still there): put it straight into the member
+ * list. False when the rider isn't in the list yet, which needs the whole list
+ * read. Positions and stats never come this way (lib/convoyLive).
  */
 function patchMemberFromRow(row: Partial<Tables<'convoy_members'>> | null | undefined): boolean {
   if (!row?.user_id) return false;
-  if (!convoyState.members.some((m) => m.userId === row.user_id)) return false;
-  setConvoyState((prev) => ({
-    ...prev,
-    members: prev.members.map((m) =>
-      m.userId !== row.user_id
-        ? m
-        : {
-            ...m,
-            hasNavigated: row.has_navigated ?? m.hasNavigated,
-            accentColor: row.accent_color || m.accentColor,
-            currentSpeed: row.current_speed ?? m.currentSpeed,
-            // null: that rider keeps peaks private (Public Road Privacy), shown as "--".
-            topSpeed: 'top_speed' in row ? (row.top_speed == null ? null : row.top_speed) : m.topSpeed,
-            distanceDriven: row.distance_driven ?? m.distanceDriven,
-            stationaryTime: row.stationary_time ?? m.stationaryTime,
-            currentLat: row.current_lat ?? m.currentLat,
-            currentLng: row.current_lng ?? m.currentLng,
-          },
-    ),
-  }));
+  const now = convoyState.members.find((m) => m.userId === row.user_id);
+  if (!now) return false;
+  const hasNavigated = row.has_navigated ?? now.hasNavigated;
+  const accentColor = row.accent_color || now.accentColor;
+  if (hasNavigated === now.hasNavigated && accentColor === now.accentColor) return true;
+  setConvoyState((prev) => ({ ...prev, members: prev.members.map((m) => (m.userId === row.user_id ? { ...m, hasNavigated, accentColor } : m)) }));
   return true;
 }
 
@@ -243,10 +235,8 @@ function acquireConvoyRealtimeSubscription(
           filter: `convoy_id=eq.${convoyId}`,
         },
         async (payload) => {
-          // Every rider writes their position and stats every few seconds while moving. Each of
-          // those used to make every phone read the whole member list again (riders × riders reads
-          // a few seconds apart, the convoy's main cost on the database): an update to a rider already
-          // listed is applied as it arrives, and only joins, leaves and newcomers read the list.
+          // An update to a rider already listed is applied as it arrives; only joins, leaves and
+          // newcomers read the list.
           if (payload.eventType === 'UPDATE' && patchMemberFromRow(payload.new as Partial<Tables<'convoy_members'>>)) return;
           await refreshMembers(convoyId);
         }
@@ -261,11 +251,13 @@ function acquireConvoyRealtimeSubscription(
   }
 
   convoyRealtimeRefCount += 1;
+  const releaseLive = holdConvoyLive(convoyId);
   let released = false;
 
   return () => {
     if (released) return;
     released = true;
+    releaseLive();
     convoyRealtimeRefCount = Math.max(0, convoyRealtimeRefCount - 1);
 
     if (convoyRealtimeRefCount === 0 && convoyRealtimeChannelId === convoyId && convoyRealtimeChannel) {
@@ -386,18 +378,12 @@ export function useConvoyState() {
           user_id,
           joined_at,
           has_navigated,
-          current_speed,
-          top_speed,
-          distance_driven,
-          stationary_time,
-          current_lat,
-          current_lng,
           accent_color,
           profiles!convoy_members_user_id_fkey(display_name)
         `)
         .eq('convoy_id', convoy.id);
 
-      const members: ConvoyMemberInfo[] = (membersData || []).map((m) => toMemberInfo(m, convoy.leader_id, true));
+      const members: ConvoyMemberInfo[] = (membersData || []).map((m) => toMemberInfo(m, convoy.leader_id, convoy.id));
 
       // Parse destination if set
       // A destination needs its coordinates (an ended convoy's is blanked).
@@ -457,12 +443,6 @@ export function useConvoyState() {
         user_id,
         joined_at,
         has_navigated,
-        current_speed,
-        top_speed,
-        distance_driven,
-        stationary_time,
-        current_lat,
-        current_lng,
         accent_color,
         profiles!convoy_members_user_id_fkey(display_name)
       `)
@@ -475,7 +455,7 @@ export function useConvoyState() {
       .maybeSingle();
 
     if (membersData) {
-      const members: ConvoyMemberInfo[] = membersData.map((m) => toMemberInfo(m, convoyData?.leader_id, true));
+      const members: ConvoyMemberInfo[] = membersData.map((m) => toMemberInfo(m, convoyData?.leader_id, convoyId));
 
       console.log('[Convoy] Refreshed members:', members.map(m => ({ name: m.name, hasNavigated: m.hasNavigated })));
 
@@ -685,13 +665,11 @@ export function useConvoyState() {
         joined_at,
         has_navigated,
         accent_color,
-        current_lat,
-        current_lng,
         profiles!convoy_members_user_id_fkey(display_name)
       `)
       .eq('convoy_id', convoy.id);
 
-    const members: ConvoyMemberInfo[] = (membersData || []).map((m) => toMemberInfo(m, convoy.leader_id, false));
+    const members: ConvoyMemberInfo[] = (membersData || []).map((m) => toMemberInfo(m, convoy.leader_id, convoy.id));
 
     // Parse destination if set
     const destination: ConvoyDestination | null = convoy.destination_name ? {

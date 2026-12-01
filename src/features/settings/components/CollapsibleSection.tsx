@@ -24,6 +24,8 @@ interface CollapsibleSectionProps {
    * Without it, the section expands inline (full-width blocks).
    */
   index?: number;
+  /** Takes the whole row of the grid: the last of an odd number of tiles. */
+  wide?: boolean;
   /** A name a first-time tip can point at (`[data-tip="…"]` on the tile's header). */
   tip?: string;
 }
@@ -42,6 +44,7 @@ export function CollapsibleSection({
   status,
   onHeaderClick,
   index,
+  wide,
   tip,
 }: CollapsibleSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
@@ -135,7 +138,7 @@ export function CollapsibleSection({
     <>
       <section
         style={{ order: index * 2 }}
-        className={cn(surface, open && 'border-accent/40', delayClass, className)}
+        className={cn(surface, open && 'border-accent/40', wide && 'col-span-2', delayClass, className)}
       >
         {header}
       </section>

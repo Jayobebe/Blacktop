@@ -25,7 +25,7 @@ const WRITE_RPCS = new Set([
   'submit_road_ratings',
   'delete_crew_event',
   'rsvp_crew_event',
-  'set_profile_country',
+  'tally_country',
   'cw_save_wear',
   'cw_report_wear',
   'cw_wear_offline',
@@ -81,9 +81,6 @@ const WRITE_FUNCTIONS = new Set([
   'burn-account',
   'account-recovery',
   'send-push',
-  'discord-announce-convoy',
-  'discord-announce-rescue',
-  'discord-announce-solo-rescue',
 ]);
 
 /** Written in the background, not by a tap: blocked without a notice. */

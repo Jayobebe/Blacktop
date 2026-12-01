@@ -38,7 +38,8 @@ import { NavigationApp } from '@/types/blacktop';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { DiscordSettingsCard } from '@/features/integrations/discord';
+import { DiscordSettingsCard, useDiscordIntegration } from '@/features/integrations/discord';
+import { discordWorksIn, pilotVoiceWorksIn, useHereCountry } from '@/lib/riderCountry';
 import { openBlacktopMap } from '@/features/map';
 import { useGarage } from '@/features/garage';
 import { BurnFlameOverlay, markBurnReveal } from '@/components/BurnFlameOverlay';
@@ -86,6 +87,10 @@ export default function Settings() {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const nimiqFull = __STORE_BUILD__ ? false : useNimiqFullscreen();
   const { settings, toggleSpeedUnit, toggleDistanceUnit, updateSetting, updateSettings, toggleLeanAngle, setLeanAngleThreshold } = useSettings();
+  // Discord's tile and switch, the pilot voice's download: not where they're blocked (a webhook already here stays in reach).
+  const here = useHereCountry();
+  const { integration: discord } = useDiscordIntegration();
+  const showDiscord = discordWorksIn(here) || !!discord;
   const { stations: radioStations } = useRadioStations();
   const [showStations, setShowStations] = useState(false);
   const [burnStep, setBurnStep] = useState(0);
@@ -749,7 +754,7 @@ export default function Settings() {
                     ['rescueToDiscord', 'Discord', tr("A post in your connected Discord channel.")],
                     ['rescueToNearby', tr("Riders nearby"), tr("Other Blacktop riders close by who’ve opted in to help (Notifications → Riders near me who need help).")],
                   ] as const
-                ).map(([key, title, desc]) => (
+                ).filter(([key]) => key !== 'rescueToDiscord' || showDiscord).map(([key, title, desc]) => (
                   <div key={key} className="flex items-center justify-between gap-3">
                     <div className="pr-2">
                       <p className="text-sm font-medium">{title}</p>
@@ -1177,7 +1182,7 @@ export default function Settings() {
                 </div>
               )}
 
-              <PilotVoiceSetting />
+              {pilotVoiceWorksIn(here) && <PilotVoiceSetting />}
 
               <div className="flex items-center justify-between gap-3">
                 <div className="pr-2">
@@ -1438,12 +1443,14 @@ export default function Settings() {
 
 
         {/* Discord Integration */}
-        <CollapsibleSection icon={MessageSquare} label={tr("Discord")} index={5} delayClass="delay-200">
-          <DiscordSettingsCard />
-        </CollapsibleSection>
+        {showDiscord && (
+          <CollapsibleSection icon={MessageSquare} label={tr("Discord")} index={5} delayClass="delay-200">
+            <DiscordSettingsCard />
+          </CollapsibleSection>
+        )}
 
         {/* Accent Color Section */}
-        <CollapsibleSection icon={Palette} label={tr("Accent Color")} index={6} delayClass="delay-200">
+        <CollapsibleSection icon={Palette} label={tr("Accent Color")} index={showDiscord ? 6 : 5} delayClass="delay-200">
           <AccentColorPicker 
             selected={settings.accentColor} 
             secondary={settings.secondaryAccentColor}
@@ -1452,7 +1459,7 @@ export default function Settings() {
         </CollapsibleSection>
 
         {/* Privacy Section */}
-        <CollapsibleSection icon={Shield} label={tr("Privacy")} index={7} delayClass="delay-250">
+        <CollapsibleSection icon={Shield} label={tr("Privacy")} index={showDiscord ? 7 : 6} wide={!showDiscord} delayClass="delay-250">
           <ul className="space-y-1.5 text-xs text-muted-foreground">
             <li>{tr("• Ride history stored locally on device")}</li>
             <li>{tr("• No background tracking unless ride is active")}</li>
@@ -1703,7 +1710,7 @@ function BlacktopWorldOptIn({ enabled, onToggle }: { enabled: boolean; onToggle:
           <span className="text-foreground font-medium">{tr("How to open it.")}</span>{" "}{tr("Once it's on, press and hold the spinning globe on the Home screen.")}
         </p>
         <p>
-          <span className="text-foreground font-medium">{tr("What it shares.")}</span>{" "}{tr("While you ride, your position is saved to our server so you can appear on the globe. Other riders only ever see an anonymous glow rounded to about 110 km, never your exact position or name. It's deleted when your ride ends. Crew boards see the totals you publish, and card drops you plant are visible to the riders you choose.")}
+          <span className="text-foreground font-medium">{tr("What it shares.")}</span>{" "}{tr("While you ride, your position rounded to about 110 km is saved to our server, so you can be an anonymous glow on the globe. It's deleted when your ride ends. Crew boards see the totals you publish, and card drops you plant are visible to the riders you choose.")}
         </p>
         <Button
           onClick={() => onToggle(!enabled)}

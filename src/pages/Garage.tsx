@@ -32,7 +32,8 @@ import {
   MaintenanceList,
 } from '@/features/garage';
 import { BikePhotos, type Bike } from '@/features/garage';
-import { OfficialChecks, useCheckCountries } from '@/features/garage/components/OfficialChecks';
+import { OfficialChecks } from '@/features/garage/components/OfficialChecks';
+import { useCheckCountries } from '@/features/garage/hooks/useCheckCountries';
 import { CHECK_WARN_DAYS, checkDateText, checkDates, forgetCheck, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { buildNickLines } from '@/features/garage/lib/nickLines';
 import { toast } from 'sonner';
@@ -350,7 +351,7 @@ export default function Garage() {
         </div>
       ) : (
         <div className="mt-4 flex-1 min-h-0">
-          <Tabs value={tab} onValueChange={setTab} className="w-full">
+          <Tabs value={tab === 'checks' && !showChecks ? 'stats' : tab} onValueChange={setTab} className="w-full">
             <TabsList data-tip="garage-tabs" className={cn('grid w-full', showChecks ? 'grid-cols-3' : 'grid-cols-2')}>
               <TabsTrigger value="stats">{tr("Stats")}</TabsTrigger>
               {/* Glows while a service is overdue or due soon and the tab isn't open: the way to it from Home's glow. */}

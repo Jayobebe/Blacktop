@@ -9,6 +9,7 @@
  * money in the currency it was paid in (the ledger's currency, from the
  * phone's region until the rider picks one).
  */
+import { hereCountry, homeCountry } from '@/lib/riderCountry';
 import { useSyncExternalStore } from 'react';
 import { tr } from '@/lib/i18n';
 import { DEMO_BIKE_ID, isDemoModeActive, onDemoModeChange } from '@/lib/demoMode';
@@ -186,22 +187,15 @@ export function powerOf(v: VehicleLedger | undefined): Power {
   return main === 'bicycle' ? 'none' : main === 'ebike' || main === 'escooter' ? 'electric' : 'fuel';
 }
 
-/** The phone's region ("GB", "US"). */
-export function phoneRegion(): string {
-  try {
-    const loc = new Intl.Locale(navigator.language);
-    return (loc.maximize().region || 'GB').toUpperCase();
-  } catch {
-    return 'GB';
-  }
-}
 const REGION_CURRENCY: Record<string, string> = {
   GB: 'GBP', US: 'USD', IE: 'EUR', DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', BE: 'EUR', PT: 'EUR', AT: 'EUR', FI: 'EUR', GR: 'EUR', LU: 'EUR',
   SK: 'EUR', SI: 'EUR', EE: 'EUR', LV: 'EUR', LT: 'EUR', HR: 'EUR', MT: 'EUR', CY: 'EUR', DK: 'DKK', NO: 'NOK', SE: 'SEK', PL: 'PLN', CZ: 'CZK', HU: 'HUF',
   CH: 'CHF', TR: 'TRY', UA: 'UAH', IN: 'INR', ID: 'IDR', JP: 'JPY', KR: 'KRW', CN: 'CNY', AU: 'AUD', NZ: 'NZD', CA: 'CAD', BR: 'BRL', MX: 'MXN', ZA: 'ZAR',
 };
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'DKK', 'NOK', 'SEK', 'PLN', 'CZK', 'HUF', 'CHF', 'TRY', 'UAH', 'INR', 'IDR', 'JPY', 'KRW', 'CNY', 'AUD', 'NZD', 'CAD', 'BRL', 'MXN', 'ZAR'];
-export const ledgerCurrency = (l: Ledger) => l.currency || REGION_CURRENCY[phoneRegion()] || 'GBP';
+export const ledgerCurrency = (l: Ledger) => l.currency || REGION_CURRENCY[homeCountry() ?? ''] || 'GBP';
+/** What a station here is paid in, whatever the ledger is kept in (a tour abroad). */
+export const currencyHere = (l: Ledger) => REGION_CURRENCY[hereCountry() ?? ''] || ledgerCurrency(l);
 
 export function moneyText(amount: number, currency: string, digits?: number): string {
   try {
@@ -212,7 +206,7 @@ export function moneyText(amount: number, currency: string, digits?: number): st
 }
 
 /** Fuel by the gallon where the pumps sell it so (the US); litres everywhere else. */
-export const usesGallons = () => phoneRegion() === 'US';
+export const usesGallons = () => hereCountry() === 'US';
 
 /** Economy in the rider's units: mpg (UK gallons in the UK, US elsewhere on miles), L/100 km, or per kWh. */
 

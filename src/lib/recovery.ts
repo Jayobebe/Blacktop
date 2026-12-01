@@ -26,7 +26,7 @@ const LENGTH = 20;
 const PENDING_KEY = 'blacktop_recovery_pending';
 const EMAIL = /^r-[0-9a-f]{40}@recovery\.blacktoplive\.com$/;
 /** Left behind when the phone becomes another account: copies of what the old one's server said. */
-const ACCOUNT_KEYS = ['bt.switchback.v1', 'blacktop_enterprise_workspaces', 'blacktop_profile_country'];
+const ACCOUNT_KEYS = ['bt.switchback.v1', 'blacktop_enterprise_workspaces'];
 
 /** As typed or pasted: any case, with or without the dashes. */
 export const normalizeCode = (text: string) => text.toUpperCase().replace(/[^0-9A-Z]/g, '');

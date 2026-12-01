@@ -6,7 +6,7 @@ import { RideWrapUp } from '@/features/ride/components/RideWrapUp';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useConvoyState, useRegroupListener, getConvoySnapshot, ConvoyQrButton } from '@/features/convoy';
 import { useProximity, useConvoyMergeSync, announceMergeToConvoy, type ConvoyActions } from '@/features/proximity';
-import { attachRideToConvoy, subscribeRawFixes } from '@/features/ride';
+import { attachRideToConvoy, resumeConvoyRide, subscribeRawFixes } from '@/features/ride';
 import { armTripForRide, trackTripFix, lastTripLeg, type RideTripLeg } from '@/features/ride/lib/trips';
 import { notify } from '@/lib/inbox';
 import { finishCarrying, useCarryPassengers, useReactionsListener } from '@/features/pillion';
@@ -469,6 +469,11 @@ export default function ActiveRide() {
     // The members are read when the count changes; the list itself changes every few seconds with their positions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideState.isActive, rideState.isConvoyMode, convoy.isActive, convoy.id, others]);
+
+  // A convoy ride picked up after a reload goes back to sharing once its convoy has been read back.
+  useEffect(() => {
+    if (rideState.isActive && rideState.isConvoyMode && convoy.isActive && convoy.id) resumeConvoyRide(convoy.id);
+  }, [rideState.isActive, rideState.isConvoyMode, convoy.isActive, convoy.id]);
 
   // Backing out of Active Ride during a convoy returns the rider to the lobby
   // (not Home), so they can rejoin the running ride from there.

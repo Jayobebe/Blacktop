@@ -75,7 +75,7 @@ export const useOfficialChecks = () =>
 
 /** The registers the server can ask (none: the function isn't there yet, or offline). */
 export async function checkCountries(): Promise<Country[]> {
-  if (isDemoModeActive()) return ['GB', 'NL', 'IL', 'US'];
+  if (isDemoModeActive()) return ['GB'];
   const { data, error } = await supabase.functions.invoke('vehicle-check', { body: { action: 'status' } });
   const list = (data as { countries?: unknown } | null)?.countries;
   return !error && Array.isArray(list) ? (list as Country[]) : [];

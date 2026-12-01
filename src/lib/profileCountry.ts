@@ -6,8 +6,10 @@ import { locationWasGranted, noteLocationGranted } from '@/lib/locationGrant';
 
 /**
  * The rider's country, for Blacktop World's globe (which glows by where
- * accounts are). The phone works it out from where it is and sends only the
- * country's number; the position stays here. Where it is: the last fix the
+ * riders are). The phone works it out from where it is and adds one to that
+ * country's count; the position stays here. The count isn't tied to an account:
+ * moving, turning World off or Burn takes one away from the country this phone
+ * remembers adding to. Where it is: the last fix the
  * Blacktop map had, or, for a rider who has never had one there (the map isn't
  * everyone's first stop, and at first nobody at all was being counted), a
  * rough fix asked for now, only on a phone that has already allowed location,
@@ -79,6 +81,16 @@ async function whereNow(): Promise<{ lat: number; lng: number } | null> {
   );
 }
 
+/** This phone's one, taken back out of the count (Blacktop World off, Burn). False when it wasn't in it, or couldn't be. */
+export async function takeBackCountry(): Promise<boolean> {
+  const before = sent();
+  if (!before || isDemoModeActive()) return false;
+  const { error } = await supabase.rpc('tally_country' as never, { _to: null, _from: before.c } as never);
+  if (error) return false;
+  localStorage.removeItem(KEY);
+  return true;
+}
+
 let running = false;
 
 /** True when the server's answer changed (so a count on screen is worth fetching again). */
@@ -89,10 +101,7 @@ export async function syncProfileCountry(): Promise<boolean> {
     const before = sent();
     if (!worldOn()) {
       if (!before) return false;
-      const { error } = await supabase.rpc('set_profile_country' as never, { _country: null } as never);
-      if (error) return false;
-      localStorage.removeItem(KEY);
-      return true;
+      return await takeBackCountry();
     }
     // Already counted, and no newer map fix to say they've moved: nothing to do (and no fix asked for).
     const seen = getLastView();
@@ -105,7 +114,7 @@ export async function syncProfileCountry(): Promise<boolean> {
     if (c === null) return false;
     const changed = !before || before.c !== c;
     if (changed) {
-      const { error } = await supabase.rpc('set_profile_country' as never, { _country: c } as never);
+      const { error } = await supabase.rpc('tally_country' as never, { _to: c, _from: before?.c ?? null } as never);
       if (error) return false;
     }
     localStorage.setItem(KEY, JSON.stringify({ c, lat: +at.lat.toFixed(1), lng: +at.lng.toFixed(1) }));

@@ -1,10 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { tr } from '@/lib/i18n';
 import { demoBlocked } from '@/lib/demoGuard';
+import { isDemoModeActive } from '@/lib/demoMode';
 import { sessionUser } from '@/lib/sessionUser';
+import { wordsAt } from '@/lib/what3words';
 
+/**
+ * Discord: the rider's own webhook, kept on their phone (`blacktop_discord`)
+ * and posted to straight from it. Until December 2026 it was stored on the
+ * server and three Edge Functions posted for it; whoever holds a webhook can
+ * post to that channel, so it has no business anywhere but here. A webhook
+ * saved before is brought home once (`bringDiscordHome`) and its row deleted.
+ *
+ * A convoy's rescue call is posted by the rider who calls (their own webhook)
+ * and by the leader's phone when the call reaches it: nobody's webhook is ever
+ * handed to another phone.
+ */
 export interface DiscordIntegration {
   webhook_url: string;
   server_name: string | null;
@@ -12,164 +25,182 @@ export interface DiscordIntegration {
   auto_announce: boolean;
 }
 
-// Client-side cooldown so repeatedly cycling the same trigger (e.g. spamming
-// "create convoy", mashing the rescue button) can't flood a user's Discord
-// webhook or burn through Discord's own rate limit. Keyed per action so a
-// rescue ping isn't held hostage by an unrelated convoy announce, and rescue
-// keys include the convoy id so a genuine new rescue elsewhere isn't blocked
-// by someone else's cooldown.
-const WEBHOOK_COOLDOWN_MS = 30000;
-const lastWebhookFiredAt = new Map<string, number>();
+const KEY = 'blacktop_discord';
+const MOVED_KEY = 'blacktop_discord_moved';
+const WEBHOOK = /^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+/;
+export const isDiscordWebhook = (url: string) => WEBHOOK.test(url.trim());
 
-function shouldThrottleWebhook(key: string): boolean {
-  const now = Date.now();
-  const last = lastWebhookFiredAt.get(key) ?? 0;
-  if (now - last < WEBHOOK_COOLDOWN_MS) return true;
-  lastWebhookFiredAt.set(key, now);
-  return false;
+function read(): DiscordIntegration | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!v || typeof v.webhook_url !== 'string' || !isDiscordWebhook(v.webhook_url)) return null;
+    return {
+      webhook_url: v.webhook_url,
+      server_name: typeof v.server_name === 'string' ? v.server_name : null,
+      role_to_ping: typeof v.role_to_ping === 'string' ? v.role_to_ping : null,
+      auto_announce: v.auto_announce !== false,
+    };
+  } catch {
+    return null;
+  }
 }
+let current: DiscordIntegration | null = typeof window === 'undefined' ? null : read();
+const listeners = new Set<() => void>();
+function keep(next: DiscordIntegration | null): boolean {
+  try {
+    if (next) localStorage.setItem(KEY, JSON.stringify(next));
+    else localStorage.removeItem(KEY);
+  } catch {
+    return false;
+  }
+  current = next;
+  listeners.forEach((l) => l());
+  return true;
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+const snapshot = () => current;
 
-export function useDiscordIntegration() {
-  const [integration, setIntegration] = useState<DiscordIntegration | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
+/** Once a phone: a webhook saved on the server before comes here, and its row there goes. */
+export async function bringDiscordHome(): Promise<void> {
+  try {
+    if (isDemoModeActive() || localStorage.getItem(MOVED_KEY)) return;
     const user = await sessionUser();
-    if (!user) {
-      setIntegration(null);
-      setLoading(false);
-      return;
-    }
-    const { data } = await supabase
-      .from('discord_integrations' as any)
+    if (!user) return;
+    const { data, error } = await supabase
+      .from('discord_integrations' as never)
       .select('webhook_url, server_name, role_to_ping, auto_announce')
       .eq('user_id', user.id)
       .maybeSingle();
-    setIntegration((data as unknown as DiscordIntegration | null) ?? null);
-    setLoading(false);
-  }, []);
+    if (error) {
+      // The table is gone: nothing left to bring.
+      if (error.code === 'PGRST205' || error.code === '42P01') localStorage.setItem(MOVED_KEY, '1');
+      return;
+    }
+    const row = data as unknown as DiscordIntegration | null;
+    if (row) {
+      if (!current && isDiscordWebhook(row.webhook_url) && !keep(row)) return;
+      const { error: gone } = await supabase.from('discord_integrations' as never).delete().eq('user_id', user.id);
+      if (gone) return;
+    }
+    localStorage.setItem(MOVED_KEY, '1');
+  } catch {
+    /* next launch */
+  }
+}
 
-  useEffect(() => { refresh(); }, [refresh]);
+export function useDiscordIntegration() {
+  const integration = useSyncExternalStore(subscribe, snapshot, snapshot);
 
   const save = useCallback(async (payload: Partial<DiscordIntegration> & { webhook_url: string }) => {
     if (demoBlocked()) return false;
-    const user = await sessionUser();
-    if (!user) {
-      // Anonymous sign in if needed
-      const { error } = await supabase.auth.signInAnonymously();
-      if (error) {
-        toast.error(tr("Could not connect to backend"));
-        return false;
-      }
-    }
-    const u2 = await sessionUser();
-    if (!u2) return false;
-
-    const row = {
-      user_id: u2.id,
-      webhook_url: payload.webhook_url,
+    const ok = isDiscordWebhook(payload.webhook_url) && keep({
+      webhook_url: payload.webhook_url.trim(),
       server_name: payload.server_name ?? null,
       role_to_ping: payload.role_to_ping ?? null,
       auto_announce: payload.auto_announce ?? true,
-    };
-    const { error } = await supabase
-      .from('discord_integrations' as any)
-      .upsert(row, { onConflict: 'user_id' });
-    if (error) {
+    });
+    if (!ok) {
       toast.error(tr("Failed to save Discord integration"));
       return false;
     }
-    await refresh();
     toast.success(tr("Discord server connected"));
     return true;
-  }, [refresh]);
+  }, []);
 
   const disconnect = useCallback(async () => {
-    const user = await sessionUser();
-    if (!user) return;
-    const { error } = await supabase
-      .from('discord_integrations' as any)
-      .delete()
-      .eq('user_id', user.id);
-    if (error) {
+    if (demoBlocked()) return;
+    if (!keep(null)) {
       toast.error(tr("Failed to disconnect"));
       return;
     }
-    setIntegration(null);
     toast.success(tr("Discord disconnected"));
   }, []);
 
-  return { integration, loading, save, disconnect, refresh };
+  return { integration, loading: false, save, disconnect };
 }
 
-export async function announceConvoyToDiscord(args: {
-  convoyCode: string;
-  convoyName?: string;
-  joinUrl?: string;
-  leaderName?: string;
-}) {
-  if (shouldThrottleWebhook('convoy')) {
-    console.warn('[Discord] announce convoy throttled (cooldown active)');
-    return false;
-  }
+// Cooldown so the same trigger over and over (mashing rescue, making convoys) can't flood the channel.
+// Keyed per action: a rescue is never held up by a convoy announcement, nor by another convoy's rescue.
+const COOLDOWN_MS = 30_000;
+const lastPostAt = new Map<string, number>();
+
+const clean = (s: string, max: number) =>
+  (s ?? '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1F\x7F]/g, ' ')
+    .replace(/`{3,}/g, '``')
+    .trim()
+    .slice(0, max);
+
+type Posted = 'sent' | 'skipped' | 'failed';
+
+async function post(key: string, body: (rolePrefix: string) => Promise<Record<string, unknown>> | Record<string, unknown>): Promise<Posted> {
+  const d = current;
+  if (!d || !d.auto_announce || isDemoModeActive()) return 'skipped';
+  const now = Date.now();
+  if (now - (lastPostAt.get(key) ?? 0) < COOLDOWN_MS) return 'skipped';
+  lastPostAt.set(key, now);
+  const role = d.role_to_ping && /^\d+$/.test(d.role_to_ping) ? d.role_to_ping : null;
   try {
-    const { error } = await supabase.functions.invoke('discord-announce-convoy', { body: args });
-    if (error) {
-      console.warn('[Discord] announce convoy failed', error);
-      return false;
-    }
-    return true;
+    const message = await body(role ? `<@&${role}> ` : '');
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 15_000);
+    const res = await fetch(d.webhook_url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // Only the rider's own chosen role can ever be pinged, whatever the text says.
+      body: JSON.stringify({ ...message, allowed_mentions: role ? { roles: [role] } : { parse: [] } }),
+      signal: stop.signal,
+    }).finally(() => clearTimeout(timer));
+    if (res.ok) return 'sent';
+    console.warn('[Discord] refused', res.status);
   } catch (e) {
-    console.warn('[Discord] announce convoy error', e);
-    return false;
+    console.warn('[Discord] not sent', e);
   }
+  // It didn't go: the next try needn't wait.
+  lastPostAt.delete(key);
+  return 'failed';
 }
 
-export async function announceRescueToDiscord(args: {
-  convoyId: string;
-  riderName: string;
-  lat: number;
-  lng: number;
-}) {
-  if (shouldThrottleWebhook(`rescue:${args.convoyId}`)) {
-    console.warn('[Discord] announce rescue throttled (cooldown active)');
-    return false;
-  }
-  try {
-    const { error } = await supabase.functions.invoke('discord-announce-rescue', { body: args });
-    if (error) {
-      console.warn('[Discord] announce rescue failed', error);
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.warn('[Discord] announce rescue error', e);
-    return false;
-  }
+async function rescueMessage(prefix: string, riderName: string, lat: number, lng: number) {
+  // The what3words square too, when Blacktop has a what3words key; never worth holding a rescue up for.
+  const words = await Promise.race([
+    wordsAt(lat, lng).then((p) => p?.words ?? null).catch(() => null),
+    new Promise<null>((r) => setTimeout(() => r(null), 2500)),
+  ]);
+  const w3w = words ? ` · ///${words} https://w3w.co/${words}` : '';
+  return { content: `${prefix}🚨 ${clean(riderName, 64)} needs rescue, https://www.google.com/maps?q=${lat},${lng}${w3w}` };
 }
 
-export async function announceSoloRescueToDiscord(args: {
-  riderName: string;
-  lat: number;
-  lng: number;
-}) {
-  if (shouldThrottleWebhook('solo-rescue')) {
-    console.warn('[Discord] solo rescue throttled (cooldown active)');
-    return { ok: false, skipped: true };
-  }
-  try {
-    const { data, error } = await supabase.functions.invoke('discord-announce-solo-rescue', { body: args });
-    if (error) {
-      console.warn('[Discord] solo rescue failed', error);
-      return { ok: false, skipped: false };
-    }
-    if ((data as any)?.skipped) {
-      return { ok: false, skipped: true };
-    }
-    return { ok: true, skipped: false };
-  } catch (e) {
-    console.warn('[Discord] solo rescue error', e);
-    return { ok: false, skipped: false };
-  }
+export async function announceConvoyToDiscord(args: { convoyCode: string; convoyName?: string; joinUrl?: string; leaderName?: string }) {
+  const name = clean(args.leaderName || 'A rider', 64);
+  return (
+    (await post('convoy', (prefix) => ({
+      content: `${prefix}🏁 **${name}** started a convoy!`,
+      embeds: [
+        {
+          title: clean(args.convoyName || `${name}'s Convoy`, 80),
+          description: `Convoy code: **${args.convoyCode}**`,
+          color: 0xff6a00,
+          footer: { text: 'Blacktop' },
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    }))) === 'sent'
+  );
+}
+
+/** Posted by the caller's phone and by the leader's, each to its own channel. */
+export async function announceRescueToDiscord(args: { convoyId: string; riderName: string; lat: number; lng: number }) {
+  return (await post(`rescue:${args.convoyId}:${args.riderName}`, (p) => rescueMessage(p, args.riderName, args.lat, args.lng))) === 'sent';
+}
+
+export async function announceSoloRescueToDiscord(args: { riderName: string; lat: number; lng: number }) {
+  const r = await post('solo-rescue', (p) => rescueMessage(p, args.riderName, args.lat, args.lng));
+  return { ok: r === 'sent', skipped: r === 'skipped' };
 }

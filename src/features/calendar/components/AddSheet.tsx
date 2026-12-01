@@ -14,7 +14,7 @@ import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { getSavedPOIs } from '@/features/map';
 import { searchPlaces, type MapSearchResult } from '@/features/map/lib/placeSearch';
 import { useRiderSpot } from '@/features/console/lib/whereRider';
-import { addCalendarItem, dayKey, dayStart, type ReminderType } from '../lib/calendarStore';
+import { inspectionReminderName, addCalendarItem, dayKey, dayStart, type ReminderType } from '../lib/calendarStore';
 import { useCrewEventActions } from '../lib/crewEvents';
 import { SlidingPill } from '@/components/SlidingPill';
 import { PixelLoader } from '@/components/PixelLoader';
@@ -281,7 +281,7 @@ function ReminderForm({ day, done }: { day: string; done: () => void }) {
   const [notes, setNotes] = useState('');
   const [notify, setNotify] = useState(true);
   const types: Array<[ReminderType, string]> = [
-    ['mot', tr("MOT / inspection")],
+    ['mot', inspectionReminderName()],
     ['insurance', tr("Insurance renewal")],
     ['tax', tr("Vehicle tax")],
     ['tyres', tr("Tyre swap")],

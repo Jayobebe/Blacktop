@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, BadgeCheck, CalendarPlus, CircleCheck, CircleX, RefreshCw, ScrollText, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,7 +12,7 @@ import { kmText, milesText } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import type { Bike } from '../types';
-import { checkCountries, daysUntil, forgetCheck, inspectionName, runCheck, useOfficialChecks, type Country, type VehicleRecord } from '../lib/officialChecks';
+import { daysUntil, forgetCheck, inspectionName, runCheck, useOfficialChecks, type Country, type VehicleRecord } from '../lib/officialChecks';
 
 const NAMES: Record<Country, () => string> = {
   GB: () => tr("United Kingdom"),
@@ -26,23 +25,8 @@ const dateText = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
-function myCountry(): Country | null {
-  try {
-    const region = new Intl.Locale(navigator.language).region;
-    return region && region in NAMES ? (region as Country) : null;
-  } catch {
-    return null;
-  }
-}
 /** "PETROL" → "Petrol": registers shout. */
 const calm = (s: string | null) => (s && s === s.toUpperCase() && /[A-Z]/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s);
-
-/** The registers this vehicle can be looked up in; empty hides the tab. */
-export function useCheckCountries(enabled: boolean): Country[] {
-  const { enabled: demo } = useDemoMode();
-  const { data } = useQuery({ queryKey: ['vehicle-check-countries', demo], queryFn: checkCountries, enabled, staleTime: 6 * 3600_000 });
-  return data ?? [];
-}
 
 /**
  * The Garage's Checks tab: the vehicle in its country's own register, looked up
@@ -53,15 +37,16 @@ export function useCheckCountries(enabled: boolean): Country[] {
 export function OfficialChecks({ bike, countries }: { bike: Bike; countries: Country[] }) {
   const check = useOfficialChecks()[bike.id];
   const { enabled: demo } = useDemoMode();
-  const [country, setCountry] = useState<Country>(() => check?.country ?? countries.find((c) => c === myCountry()) ?? countries[0]);
+  const [country, setCountry] = useState<Country>(() => check?.country ?? countries[0]);
   const [plate, setPlate] = useState(check?.plate ?? '');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setPlate(check?.plate ?? '');
     if (check) setCountry(check.country);
+    else if (countries.length && !countries.includes(country)) setCountry(countries[0]);
     // Only as the vehicle shown changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bike.id]);
+  }, [bike.id, countries.join()]);
   const vin = country === 'US';
 
   const look = async (c: Country, p: string) => {
@@ -82,11 +67,12 @@ export function OfficialChecks({ bike, countries }: { bike: Bike; countries: Cou
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-accent-2" />
           <h3 className="text-sm font-semibold">{tr("Official checks")}</h3>
+          {countries.length === 1 && <span className="ml-auto text-xs text-muted-foreground">{NAMES[countries[0]]()}</span>}
         </div>
         <p className="text-xs text-muted-foreground">
           {tr("Tax, inspections and recalls from your country's own vehicle register. The number goes to the register and nowhere else, and is kept on your phone.")}
         </p>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tr("Country")}>
+        {countries.length > 1 && <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={tr("Country")}>
           {countries.map((c) => (
             <button
               key={c}
@@ -98,7 +84,7 @@ export function OfficialChecks({ bike, countries }: { bike: Bike; countries: Cou
               {NAMES[c]()}
             </button>
           ))}
-        </div>
+        </div>}
         <form
           className="flex gap-2"
           onSubmit={(e) => {

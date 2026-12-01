@@ -1,2 +1,2 @@
 export { DiscordSettingsCard } from './DiscordSettingsCard';
-export { useDiscordIntegration, announceConvoyToDiscord, announceRescueToDiscord, announceSoloRescueToDiscord } from './useDiscordIntegration';
+export { useDiscordIntegration, bringDiscordHome, announceConvoyToDiscord, announceRescueToDiscord, announceSoloRescueToDiscord } from './useDiscordIntegration';

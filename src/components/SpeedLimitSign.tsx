@@ -1,17 +1,10 @@
+import { useHereCountry } from '@/lib/riderCountry';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { limitFigure, type SpeedLimit } from '@/lib/speedLimit';
 
-/** The US and Canada post a white rectangle; everywhere else a red ring. From the phone's region. */
-function rectangleSigns(): boolean {
-  try {
-    const region = new Intl.Locale(navigator.language).maximize().region;
-    return region === 'US' || region === 'CA';
-  } catch {
-    return false;
-  }
-}
-const RECT = rectangleSigns();
+/** The US and Canada post a white rectangle; everywhere else a red ring. By where the rider is, not what their phone speaks. */
+const RECTANGLES = new Set(['US', 'CA']);
 
 /**
  * The road's speed limit drawn as its sign (lib/speedLimit), in the rider's
@@ -19,10 +12,11 @@ const RECT = rectangleSigns();
  * height in px. Hidden from screen readers' flow as a picture with a label.
  */
 export function SpeedLimitSign({ limit, unit, size = 44, className }: { limit: SpeedLimit; unit: string; size?: number; className?: string }) {
+  const rectangle = RECTANGLES.has(useHereCountry() ?? '');
   const figure = limitFigure(limit, unit);
   const label = tr("Speed limit {0}", [figure]);
   const digits = String(figure).length;
-  if (RECT) {
+  if (rectangle) {
     return (
       <div
         role="img"
