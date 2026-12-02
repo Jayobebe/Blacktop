@@ -33,7 +33,7 @@ export function PilotVoiceSetting() {
     <div>
       <div className="flex items-center gap-2 mb-1">
         <Radio className="w-4 h-4 text-accent" />
-        <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Pilot Voice")}</p>
+        <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Pilot voice")}</p>
       </div>
       <p className="text-xs text-muted-foreground">
         {pv.status === 'unavailable'

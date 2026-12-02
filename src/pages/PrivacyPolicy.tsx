@@ -115,7 +115,7 @@ export default function PrivacyPolicy() {
           </p>
           <p className="text-muted-foreground">
             <span className="text-foreground">{tr("Collector cards:")}</span>{" "}{tr("opting in also unlocks the ability to flip your custom vehicle stats card to reveal a shareable QR code. The QR contains your display name, vehicle info, tier, and ride stats — nothing else. Other riders can scan it to add your card to their local")}{' '}
-            <span className="text-foreground">{tr("Card Collection")}</span>{tr(". Collected cards are stored entirely on the scanning rider's device and are never uploaded anywhere. Stats on a collected card are frozen at the moment of scan and only update if the owner explicitly shares an updated QR and the collector chooses to rescan it. You can delete any card from your collection at any time, and the Burn Button wipes the entire collection instantly.")}
+            <span className="text-foreground">{tr("Card collection")}</span>{tr(". Collected cards are stored entirely on the scanning rider's device and are never uploaded anywhere. Stats on a collected card are frozen at the moment of scan and only update if the owner explicitly shares an updated QR and the collector chooses to rescan it. You can delete any card from your collection at any time, and the Burn Button wipes the entire collection instantly.")}
           </p>
         </section>
 

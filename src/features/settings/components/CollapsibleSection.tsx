@@ -95,12 +95,12 @@ export function CollapsibleSection({
           )}
         </span>
       )}
-      <p className={cn('text-[13px] font-medium tracking-[-0.01em] text-foreground flex-1 min-w-0 truncate', labelClassName)}>{label}</p>
+      <p className={cn('text-[13px] font-medium tracking-[-0.01em] text-foreground flex-1 min-w-0 leading-tight line-clamp-2 text-balance', labelClassName)}>{label}</p>
       {rightElement ? (
         <span className="shrink-0">{rightElement}</span>
       ) : (
         <ChevronDown
-          className={cn('w-4 h-4 text-accent transition-transform duration-300 ease-spring shrink-0', open && 'rotate-180')}
+          className={cn('w-4 h-4 text-accent transition-transform duration-300 ease-spring shrink-0 max-[359px]:hidden', open && 'rotate-180')}
         />
       )}
     </button>

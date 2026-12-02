@@ -1,3 +1,5 @@
+import { collapseCredit } from '@/features/map/lib/collapseCredit';
+import '@/features/map/components/blacktopMap.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { MAP_PIXEL_RATIO } from '@/lib/maplibreWorker';
@@ -124,6 +126,7 @@ export function ChaseCamPlacer({
       maxPitch: 70,
       attributionControl: { compact: true },
     });
+    collapseCredit(map);
     mapRef.current = map;
 
     const el = document.createElement('div');

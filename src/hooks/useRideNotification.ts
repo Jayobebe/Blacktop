@@ -9,7 +9,7 @@ interface UseRideNotificationOptions {
 
 export function useRideNotification({ 
   isActive, 
-  title = tr("Blacktop Active"),
+  title = tr("Blacktop active"),
   body = tr("Return to Blacktop") 
 }: UseRideNotificationOptions) {
   const notificationRef = useRef<Notification | null>(null);

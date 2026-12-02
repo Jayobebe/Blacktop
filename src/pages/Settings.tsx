@@ -540,7 +540,7 @@ export default function Settings() {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium">{tr("Thermal / High-Speed Mode")}</p>
+                  <p className="text-sm font-medium">{tr("Thermal / high-speed mode")}</p>
                   <p className="text-[10px] text-muted-foreground">{tr("For heat, long rides and low battery: no animation, no moving backdrop, a plain black-and-white look. Maps go lighter from the next start.")}</p>
                 </div>
                 <Switch checked={settings.thermalMode === true} onCheckedChange={(v) => updateSetting('thermalMode', v)} />
@@ -565,7 +565,7 @@ export default function Settings() {
             {/* Speed Alerts — they colour the live speed readout, so only for speed-focused riders */}
             {settings.speedFocusEnabled && (
             <div>
-              <p className="text-xs text-muted-foreground mb-3">{tr("Speed Alerts")}</p>
+              <p className="text-xs text-muted-foreground mb-3">{tr("Speed alerts")}</p>
               {/* Tied to the road's limit (lib/speedLimit): the sliders below then only count where no limit is mapped. */}
               <div className="flex items-center justify-between gap-3 mb-4">
                 <div>
@@ -594,7 +594,7 @@ export default function Settings() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <div>
-                          <p className="text-sm font-medium text-warning">{tr("Amber Warning")}</p>
+                          <p className="text-sm font-medium text-warning">{tr("Amber warning")}</p>
                           <p className="text-[10px] text-muted-foreground">{tr("Display turns amber")}</p>
                         </div>
                         <span className="font-mono text-sm font-bold text-warning">
@@ -622,7 +622,7 @@ export default function Settings() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <div>
-                          <p className="text-sm font-medium text-destructive">{tr("Red Alert")}</p>
+                          <p className="text-sm font-medium text-destructive">{tr("Red alert")}</p>
                           <p className="text-[10px] text-muted-foreground">{tr("Display turns red")}</p>
                         </div>
                         <span className="font-mono text-sm font-bold text-destructive">
@@ -653,7 +653,7 @@ export default function Settings() {
 
             {/* Auto Rescue */}
             <div className={cn(settings.speedFocusEnabled && 'border-t border-border/30 pt-4')}>
-              <p className="text-xs text-muted-foreground mb-3">{tr("Auto Rescue")}</p>
+              <p className="text-xs text-muted-foreground mb-3">{tr("Auto rescue")}</p>
               <div className="flex items-center justify-between mb-2">
                 <div className="pr-3">
                   <p className="text-sm font-medium flex items-center gap-1.5">{tr("Crash check")} <BetaPill className="text-accent" /></p>
@@ -882,7 +882,7 @@ export default function Settings() {
         </CollapsibleSection>
 
          {/* Ride Metrics Section */}
-         <CollapsibleSection icon={Gauge} label={tr("Ride Metrics")} index={3} delayClass="delay-200">
+         <CollapsibleSection icon={Gauge} label={tr("Ride metrics")} index={3} delayClass="delay-200">
            <div className="space-y-3">
              <div className="flex items-center justify-between">
                <div>
@@ -945,7 +945,7 @@ export default function Settings() {
 
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/30">
               <div>
-                <p className="text-sm font-medium">{tr("Enable G-Force Gauge")}</p>
+                <p className="text-sm font-medium">{tr("Enable G-force gauge")}</p>
                 <p className="text-[10px] text-muted-foreground">{tr("Live G-force gauge and max-G tracking during rides")}</p>
               </div>
               <Switch
@@ -976,7 +976,7 @@ export default function Settings() {
             {exp.canLean && (<>
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/30">
               <div>
-                <p className="text-sm font-medium">{tr("Enable Lean Angle")}</p>
+                <p className="text-sm font-medium">{tr("Enable lean angle")}</p>
                 <p className="text-[10px] text-muted-foreground">{tr("Track vehicle lean angle in real-time")}</p>
               </div>
               <Switch
@@ -989,7 +989,7 @@ export default function Settings() {
               <div className="pt-3 pb-4 border-t border-border/30 mt-3">
                 <div className="flex items-center justify-between mb-2">
                   <div>
-                    <p className="text-sm font-medium text-destructive">{tr("Warning Threshold")}</p>
+                    <p className="text-sm font-medium text-destructive">{tr("Warning threshold")}</p>
                     <p className="text-[10px] text-muted-foreground">{tr("Arc glows red above this angle")}</p>
                   </div>
                   <span className="font-mono text-sm font-bold text-destructive">
@@ -1015,7 +1015,7 @@ export default function Settings() {
 
            <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/30">
              <div>
-               <p className="text-sm font-medium">{tr("3D Ride Flyover")}</p>
+               <p className="text-sm font-medium">{tr("3D ride flyover")}</p>
                <p className="text-[10px] text-muted-foreground">{tr("3D route overview button in ride history")}</p>
              </div>
              <Switch
@@ -1025,7 +1025,7 @@ export default function Settings() {
            </div>
            <div className="flex items-center justify-between mt-4">
              <div>
-               <p className="text-sm font-medium">{tr("Ride Overlay")}</p>
+               <p className="text-sm font-medium">{tr("Ride overlay")}</p>
                <p className="text-[10px] text-muted-foreground">{tr("Recorded overlay download in ride history")}</p>
              </div>
              <Switch
@@ -1077,7 +1077,7 @@ export default function Settings() {
            {settings.rideOverlayEnabled && (
              <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/30">
                <div>
-                  <p className="text-sm font-medium">{tr("Voice Channel Recording")}</p>
+                  <p className="text-sm font-medium">{tr("Voice channel recording")}</p>
                   <p className="text-[10px] text-muted-foreground">{tr("Add convoy voice audio to the recorded overlay. This also acts as your consent: riders with this off are never included in anyone else's recording — only riders who have it on can be heard.")}</p>
                </div>
                <Switch
@@ -1139,7 +1139,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <Volume2 className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Spoken Directions")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Spoken directions")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("Reads each turn aloud while you navigate on the Blacktop map, and lowers the radio and crew voice while it speaks. The turn banner stays on screen either way.")}
@@ -1153,7 +1153,7 @@ export default function Settings() {
 
               {settings.navVoiceEnabled && (
                 <div>
-                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold mb-2">{tr("Voice Style")}</p>
+                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold mb-2">{tr("Voice style")}</p>
                   <div className="grid grid-cols-3 gap-2">
                     {([
                       ['standard', tr("Standard")],
@@ -1190,7 +1190,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <Video className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Traffic Cameras")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Traffic cameras")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("Show speed cameras &amp; ANPR poles on the map when zoomed in. Crowd-sourced from OpenStreetMap — informational only, coverage varies by area.")}
@@ -1206,7 +1206,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <CloudRain className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Weather Overlay")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Weather overlay")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("Animated rain radar on the Blacktop map, powered by RainViewer.")}
@@ -1222,7 +1222,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <CloudRain className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Weather Routing")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Weather routing")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("Warns when heavy rain sits on your route and offers a drier line.")}
@@ -1238,7 +1238,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <Wind className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Wind Warnings")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Wind warnings")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("Warns about strong side gusts on your route, before you set off and as you ride up to them.")}
@@ -1254,7 +1254,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <Wind className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Wind on the Map")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Wind on the map")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("Arrows across the Blacktop map showing which way the wind blows and how hard, from Open-Meteo.")}
@@ -1270,7 +1270,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <Ban className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Road Closures")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Road closures")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {closureCountry(here)
@@ -1278,7 +1278,7 @@ export default function Settings() {
                       : tr("Roads riders report closed, with a warning and a way round when one is on your route.")}
                   </p>
                 </div>
-                <Switch checked={settings.roadClosuresEnabled} onCheckedChange={(v) => updateSetting('roadClosuresEnabled', v)} aria-label={tr("Road Closures")} />
+                <Switch checked={settings.roadClosuresEnabled} onCheckedChange={(v) => updateSetting('roadClosuresEnabled', v)} aria-label={tr("Road closures")} />
               </div>
 
               {roadRatings && (
@@ -1287,13 +1287,13 @@ export default function Settings() {
                     <div className="pr-2">
                       <div className="flex items-center gap-2 mb-1">
                         <Spline className="w-4 h-4 text-accent" />
-                        <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Road Ratings")}</p>
+                        <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Road ratings")}</p>
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {tr("Roads on the Blacktop map coloured by how good they are to ride, from riders' corner reports. Zoom out for areas.")}
                       </p>
                     </div>
-                    <Switch checked={settings.roadRatingsEnabled} onCheckedChange={(v) => updateSetting('roadRatingsEnabled', v)} aria-label={tr("Road Ratings")} />
+                    <Switch checked={settings.roadRatingsEnabled} onCheckedChange={(v) => updateSetting('roadRatingsEnabled', v)} aria-label={tr("Road ratings")} />
                   </div>
                   {exp.motorised && (
                     <div className="flex items-center justify-between gap-3">
@@ -1319,7 +1319,7 @@ export default function Settings() {
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <Route className="w-4 h-4 text-accent" />
-                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Route Preferences")}</p>
+                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Route preferences")}</p>
                 </div>
                 <p className="text-xs text-muted-foreground mb-2">
                   {tr("Keeps directions, twisty routes and loops off these wherever there's another way.")}
@@ -1343,7 +1343,7 @@ export default function Settings() {
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">
                     <Users className="w-4 h-4 text-accent" />
-                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Nearby Riders")}</p>
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Nearby riders")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {tr("When another opted-in rider rides near you for a bit, Blacktop offers to join up. Both of you have to accept, then you share a convoy with voice. Convoy leaders can merge convoys and either leader can unmerge. Your name and position are only shared with opted-in riders within a few km, and only while you ride.")}
@@ -1375,7 +1375,7 @@ export default function Settings() {
               <div className="pr-2">
                 <div className="flex items-center gap-2 mb-1">
                   <Megaphone className="w-4 h-4 text-accent" />
-                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Spoken Hazard Warnings")}</p>
+                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Spoken hazard warnings")}</p>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {tr("Says it out loud when you're riding up to a reported hazard (\"Oil on the road ahead, 300 metres\") and lowers the radio and crew voice while it speaks. The warning banner shows either way.")}
@@ -1394,7 +1394,7 @@ export default function Settings() {
               <div className="pr-2">
                 <div className="flex items-center gap-2 mb-1">
                   <MonitorSmartphone className="w-4 h-4 text-accent" />
-                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Car Display")}</p>
+                  <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Car display")}</p>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {tr("Oversized, low-clutter Active Ride layout for wired Android screen mirroring (USB/HDMI head units). Kicks in automatically in landscape. Bluetooth-only units and iPhone can't mirror.")}
@@ -1467,7 +1467,7 @@ export default function Settings() {
         )}
 
         {/* Accent Color Section */}
-        <CollapsibleSection icon={Palette} label={tr("Accent Color")} index={showDiscord ? 6 : 5} delayClass="delay-200">
+        <CollapsibleSection icon={Palette} label={tr("Accent colour")} index={showDiscord ? 6 : 5} delayClass="delay-200">
           <AccentColorPicker 
             selected={settings.accentColor} 
             secondary={settings.secondaryAccentColor}
@@ -1486,7 +1486,7 @@ export default function Settings() {
           </ul>
           <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-border/30">
             <div>
-              <p className="text-sm font-medium">{tr("Log Peak Speed & Gs")}</p>
+              <p className="text-sm font-medium">{tr("Log peak speed & Gs")}</p>
               <p className="text-[10px] text-muted-foreground">
                 {settings.logPeakTelemetry !== false
                   ? tr("Top speed, peak G and max lean show across the app.")

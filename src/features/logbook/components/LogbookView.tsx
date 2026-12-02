@@ -139,7 +139,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
 
   pages.push((n, side) => (
     <Page n={n} side={side}>
-      <p className="text-center text-[9px] font-black uppercase tracking-[0.25em]">{tr("Vehicle Logbook")}</p>
+      <p className="text-center text-[9px] font-black uppercase tracking-[0.25em]">{tr("Vehicle logbook")}</p>
       <div className="mt-2 mx-auto w-full aspect-[4/3] rounded border-2 border-[#2b2118]/70 bg-[#e6d9b8] flex items-center justify-center overflow-hidden">
         {bike.photos?.hero ? (
           <img src={bike.photos.hero} alt={bike.name} className="max-h-full max-w-full object-contain [image-rendering:pixelated]" />
@@ -529,7 +529,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
               )}
               style={{ backgroundColor: b.color, rotate: `${b.tilt}deg` }}
             >
-              <span className="block truncate">{b.label()}</span>
+              <span className="block line-clamp-2 leading-[1.05]">{b.label()}</span>
             </button>
           );
         })}

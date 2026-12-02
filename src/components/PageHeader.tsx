@@ -20,7 +20,7 @@ interface PageHeaderProps {
 }
 
 /**
- * The one header every screen uses: circular back button, title with an
+ * The one header every screen uses (games too): a square back button, title with an
  * optional subtitle, and trailing actions. Keeps size, spacing and hit areas
  * identical app-wide.
  */
@@ -51,8 +51,8 @@ export function PageHeader({ title, subtitle, backTo, onBack, backLabel = 'Back'
         </HeaderButton>
       )}
       <div className="flex-1 min-w-0">
-        <h1 className="text-[22px] landscape:text-xl font-semibold tracking-[-0.025em] leading-tight truncate">{title}</h1>
-        {subtitle && <p className="text-[13px] text-muted-foreground leading-snug mt-0.5 truncate">{subtitle}</p>}
+        <h1 className="text-[clamp(18px,5.6vw,22px)] landscape:text-xl font-semibold tracking-[-0.025em] leading-tight line-clamp-2 text-balance">{title}</h1>
+        {subtitle && <p className="text-[13px] text-muted-foreground leading-snug mt-0.5 line-clamp-2">{subtitle}</p>}
       </div>
       {right && <div className="flex items-center gap-2 shrink-0">{right}</div>}
     </header>

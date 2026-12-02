@@ -1,9 +1,10 @@
+import { FeatureOff } from '@/components/FeatureOff';
 import { paymentsAvailable } from '@/lib/platform';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Crown } from 'lucide-react';
+import { ArrowLeft, Crown, Globe2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { geoContains } from 'd3-geo';
 import { feature } from 'topojson-client';
@@ -33,11 +34,11 @@ import { SpectreTagBack } from '@/features/switchback/light';
 // Crew hub landmarks dotted around the globe. Rotating the globe brings each
 // one into view; tapping the chip opens its page.
 const CREW_LANDMARKS: (WorldLandmark & { route?: string })[] = [
-  { id: 'convoys', lat: 51.5, lng: -0.12, label: tr("Crew Convoys"), kind: 'convoys', route: '/crew/convoys' },
-  { id: 'leaderboard', lat: 35.68, lng: 139.69, label: tr("Crew Leaderboards"), kind: 'leaderboard', route: '/crew/leaderboard' },
-  { id: 'join', lat: 34.05, lng: -118.24, label: tr("Join Crew"), kind: 'join', route: '/crew/join' },
+  { id: 'convoys', lat: 51.5, lng: -0.12, label: tr("Crew convoys"), kind: 'convoys', route: '/crew/convoys' },
+  { id: 'leaderboard', lat: 35.68, lng: 139.69, label: tr("Crew leaderboards"), kind: 'leaderboard', route: '/crew/leaderboard' },
+  { id: 'join', lat: 34.05, lng: -118.24, label: tr("Join crew"), kind: 'join', route: '/crew/join' },
   { id: 'crewqr', lat: -33.87, lng: 151.21, label: tr("Crew QR"), kind: 'qr' },
-  { id: 'challenge', lat: -15.8, lng: -47.9, label: tr("Crew Challenge"), kind: 'challenge', route: '/crew/challenges' },
+  { id: 'challenge', lat: -15.8, lng: -47.9, label: tr("Crew challenge"), kind: 'challenge', route: '/crew/challenges' },
   { id: 'arcade', lat: -29.0, lng: 25.0, label: tr("Blacktop Arcade"), kind: 'arcade' },
   { id: 'speedshop', lat: 28.6, lng: 77.2, label: tr("Speedshop"), kind: 'shop', route: '/speedshop' },
   // Bottom of the globe, on the Antarctic landmass (Enderby Land): comes into
@@ -193,28 +194,12 @@ export default function World() {
   // Blacktop World (and therefore card drops) is strictly opt-in.
   if (!settings.blacktopWorldEnabled) {
     return (
-      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 px-8 text-center safe-top safe-bottom">
-        <h1 className="text-lg font-bold tracking-[0.22em] uppercase">{tr("Blacktop World")}</h1>
-        <p className="text-[12px] text-muted-foreground leading-relaxed">
-          {tr("You're opted out. Blacktop World — the crew globe, card collection and card drops on the map — is only active once you opt in.")}
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            className="px-4 py-2.5 rounded-xl bg-accent text-accent-foreground text-[11px] font-semibold uppercase tracking-[0.15em]"
-          >
-            {tr("Open settings")}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/', { replace: true })}
-            className="px-4 py-2.5 rounded-xl border border-border/50 text-[11px] font-semibold uppercase tracking-[0.15em]"
-          >
-            {tr("Back")}
-          </button>
-        </div>
-      </div>
+      <FeatureOff
+        title={tr("Blacktop World")}
+        icon={Globe2}
+        text={tr("Your crew's globe, boards and convoys, your card collection and card drops on the map. It stays off until you turn it on.")}
+        onTurnOn={() => updateSetting('blacktopWorldEnabled', true)}
+      />
     );
   }
 

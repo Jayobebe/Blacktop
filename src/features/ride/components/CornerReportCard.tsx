@@ -38,7 +38,7 @@ export function CornerReportCard({ ride }: Props) {
             <CornerUpRight className="w-5 h-5 text-accent" />
           </div>
           <div>
-            <h3 className="font-semibold text-sm">{tr("Corner Report")}</h3>
+            <h3 className="font-semibold text-sm">{tr("Corner report")}</h3>
             <p className="text-xs text-muted-foreground">
               {tr("{0} corners · {1} turned", [report.count, `${report.totalArc}°`])}
             </p>

@@ -83,7 +83,7 @@ export default function CrewLeaderboard() {
 
   return (
     <div className="min-h-dvh safe-top safe-bottom px-4 pt-4 pb-8">
-      <PageHeader title={tr("Crew Leaderboards")} backTo="/world" backLabel={tr("Back to Blacktop World")} />
+      <PageHeader title={tr("Crew leaderboards")} backTo="/world" backLabel={tr("Back to Blacktop World")} />
 
       {/* This page publishes the rider's own totals (see the effect above), so say so. */}
       <p className="text-[11px] text-muted-foreground mb-3">

@@ -87,6 +87,11 @@ const WRITE_FUNCTIONS = new Set([
 const SILENT = new Set([
   'world_locations',
   'crew_scores',
+  'crew_weekly_scores',
+  'tally_country',
+  'usage_count',
+  'submit_road_ratings',
+  'cw_report_wear',
   'register_push_subscription',
   'unregister_push_subscription',
   'set_push_reminders',

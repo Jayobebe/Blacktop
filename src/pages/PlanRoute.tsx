@@ -1,3 +1,4 @@
+import { collapseCredit } from '@/features/map/lib/collapseCredit';
 import { useRoadRatings } from '@/features/map/hooks/useRoadRatings';
 import { useServerCap } from '@/lib/serverCaps';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -190,6 +191,7 @@ function Planner() {
         attributionControl: { compact: true },
         pixelRatio: MAP_PIXEL_RATIO,
       });
+      collapseCredit(map);
       mapRef.current = map;
       setMapReady(true);
       whenStyleReady(map, () => void tileTemplatesFor(map!).then(setTemplates));

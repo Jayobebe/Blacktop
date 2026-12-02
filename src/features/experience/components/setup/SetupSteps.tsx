@@ -35,7 +35,7 @@ export function VehicleStep({ value, onToggle }: { value: VehicleType[]; onToggl
               onToggle(id);
             }}
             style={{ ['--i' as string]: i }}
-            className={cn('pressable w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors', selected && 'bg-accent/[0.07]')}
+            className={cn('pressable w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors', selected && 'bg-accent/[0.12] shadow-[inset_3px_0_0_hsl(var(--accent))]')}
           >
             <IconTile icon={info.icon} active={selected} />
             <div className="flex-1 min-w-0">

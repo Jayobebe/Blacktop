@@ -319,7 +319,7 @@ export default function SoloLobby() {
         {showAddStop && (
           <div className="animate-fade-in">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Add Stop")}</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Add stop")}</p>
               <button
                 onClick={() => setShowAddStop(false)}
                 className="text-muted-foreground hover:text-foreground"

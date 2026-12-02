@@ -47,7 +47,7 @@ export function SetupShell({ stepKey, direction, progress, onBack, eyebrow, titl
           {progress && (
             <div className="flex-1 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.current}>
               {Array.from({ length: progress.total }, (_, i) => (
-                <div key={i} className="h-1 flex-1 rounded-full bg-white/10 overflow-hidden">
+                <div key={i} className="h-1 flex-1 rounded-full bg-white/[0.22] overflow-hidden">
                   <div
                     className="h-full bg-accent rounded-full transition-[width] duration-500 ease-spring"
                     style={{ width: i < progress.current ? '100%' : '0%' }}

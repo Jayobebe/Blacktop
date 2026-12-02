@@ -70,7 +70,7 @@ const FEATURES: { icon: React.ElementType; title: string; body: string }[] = [
   },
   {
     icon: Handshake,
-    title: tr("Nearby Riders"),
+    title: tr("Nearby riders"),
     body: tr("Riding near someone else on Blacktop? Send a handshake and ride together: you join the same convoy, map and voice chat, and whole convoys can merge and split again."),
   },
   {
@@ -80,7 +80,7 @@ const FEATURES: { icon: React.ElementType; title: string; body: string }[] = [
   },
   {
     icon: UsersRound,
-    title: tr("Pillion Mode"),
+    title: tr("Pillion mode"),
     body: tr("Passengers join the convoy on their own phone for voice chat, Wave and emoji reactions and rescue alerts, while the rider’s phone does the tracking."),
   },
   {
@@ -90,7 +90,7 @@ const FEATURES: { icon: React.ElementType; title: string; body: string }[] = [
   },
   {
     icon: Map,
-    title: tr("Blacktop Map"),
+    title: tr("Blacktop map"),
     body: tr("Place search, multi-stop routes, a direct or twisty route choice, round-trip loop routes in Twisty, Scenic or Relaxed styles, rain radar with drier-route suggestions, speed camera warnings and offline map packs for when signal drops."),
   },
   {
@@ -110,7 +110,7 @@ const FEATURES: { icon: React.ElementType; title: string; body: string }[] = [
   },
   {
     icon: BookOpen,
-    title: tr("Logbook and Vehicle Passport"),
+    title: tr("Logbook and vehicle passport"),
     body: tr("Every vehicle gets a logbook of its ride and service history with a passport number. Selling it? Hand the logbook over phone to phone and the new keeper gets the full history."),
   },
   {
@@ -127,7 +127,7 @@ const FEATURES: { icon: React.ElementType; title: string; body: string }[] = [
   },
   {
     icon: Ghost,
-    title: tr("Ghost Cards"),
+    title: tr("Ghost cards"),
     body: tr("Opt in to Track Day leaderboards and beat someone’s lap on a circuit to take their dog tag: a Spectre, a ghost edition of their card for your vault that can’t be traded."),
   },
   {

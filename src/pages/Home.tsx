@@ -243,7 +243,7 @@ export default function Home() {
   // Home adapts to the rider's setup: solo-only riders never see convoy tiles,
   // group-only riders never see solo, and the vehicle picks icons + wording.
   const SoloIcon = exp.VehicleIcon;
-  const convoyTile = { key: 'convoy', icon: Users, label: exp.rideMode === 'group' ? tr("Start Convoy") : tr("Convoy"), sub: tr("Group {0}", [exp.terms.ride]), onClick: () => navigate('/create-convoy') };
+  const convoyTile = { key: 'convoy', icon: Users, label: exp.rideMode === 'group' ? tr("Start convoy") : tr("Convoy"), sub: tr("Group {0}", [exp.terms.ride]), onClick: () => navigate('/create-convoy') };
   const soloTile = {
     key: 'solo',
     icon: SoloIcon,
@@ -369,15 +369,15 @@ export default function Home() {
   );
 
   const secondaryTile = exp.showGroup
-    ? { icon: UserPlus, label: tr("Join Convoy"), sub: tr("Enter a convoy code"), onClick: () => navigate(joinRole === 'pillion' ? '/join-convoy?role=pillion' : '/join-convoy') }
-    : { icon: Route, label: tr("Plan a Route"), sub: exp.motorised ? tr("Weather, cameras and loops") : tr("Weather and loop routes"), onClick: () => (quickStart ? navigate('/solo-lobby') : openBlacktopMap()) };
+    ? { icon: UserPlus, label: tr("Join convoy"), sub: tr("Enter a convoy code"), onClick: () => navigate(joinRole === 'pillion' ? '/join-convoy?role=pillion' : '/join-convoy') }
+    : { icon: Route, label: tr("Plan a route"), sub: exp.motorised ? tr("Weather, cameras and loops") : tr("Weather and loop routes"), onClick: () => (quickStart ? navigate('/solo-lobby') : openBlacktopMap()) };
 
   // Speed only makes the cut for riders who said they care about it.
   const quickStats = [
     { label: exp.terms.Rides, value: formatCompactCount(stats.totalRides), unit: null },
     { label: tr("Distance"), value: formatCompactDistance(stats.totalDistance, settings.distanceUnit), unit: getDistanceLabel(settings.distanceUnit) },
     ...(settings.speedFocusEnabled
-      ? [{ label: tr("Top Speed"), value: peaksHidden ? PEAK_HIDDEN : formatSpeed(stats.personalTopSpeed, settings.speedUnit), unit: peaksHidden ? null : getSpeedLabel(settings.speedUnit) }]
+      ? [{ label: tr("Top speed"), value: peaksHidden ? PEAK_HIDDEN : formatSpeed(stats.personalTopSpeed, settings.speedUnit), unit: peaksHidden ? null : getSpeedLabel(settings.speedUnit) }]
       : []),
     { label: tr("Time"), value: formatCompactDuration(stats.totalDuration), unit: null },
   ];
@@ -491,7 +491,7 @@ export default function Home() {
 
       // Portrait: a tile's content keeps clear of the notch. Where it would run under it, the content moves away
       // from the side the notch bites (down for the tile below the globe, up for the ones above it), then steps
-      // down in size until it fits (small phones: at 320 px "Join Convoy" ran under the globe).
+      // down in size until it fits (small phones: at 320 px "Join convoy" ran under the globe).
       const portrait = !window.matchMedia('(orientation: landscape)').matches;
       const reach = pr + 3; // clear of the notch's outline
       const EDGE = 4; // content keeps this far inside its tile too
@@ -694,7 +694,7 @@ export default function Home() {
           !guiding && !mapOpen && !arrangingStickers && !isRacerRunning()
         }
         motorised={exp.motorised}
-        startLabel={exp.showSolo ? tr("Start {0}", [exp.terms.Ride]) : tr("Start Convoy")}
+        startLabel={exp.showSolo ? tr("Start {0}", [exp.terms.Ride]) : tr("Start convoy")}
         onStart={() => {
           if (!exp.showSolo) {
             navigate('/create-convoy');

@@ -55,7 +55,7 @@ export function StationManager({ onClose }: Props) {
 
   const save = async () => {
     if (!tracks.length) { toast.error(tr("Pick at least one audio file")); return; }
-    const station = await createStation({ name: name || tr("New Station"), color, icon, tracks });
+    const station = await createStation({ name: name || tr("New station"), color, icon, tracks });
     resetDraft();
     setCreating(false);
     toast.success(tr("{0} is on air", [station.name]));
@@ -263,7 +263,7 @@ export function StationManager({ onClose }: Props) {
             onClick={() => setCreating(true)}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border border-dashed border-accent/60 text-accent text-sm font-semibold"
           >
-            <Plus className="w-4 h-4" />{" "}{tr("Add Station")}
+            <Plus className="w-4 h-4" />{" "}{tr("Add station")}
           </button>
         )}
       </div>

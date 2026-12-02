@@ -74,8 +74,8 @@ const LAND = feature(
 ) as unknown as GeoPermissibleObjects;
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 const WORLD_MARKS: { I: Icon; name: () => string; at: [number, number] }[] = [
-  { I: Users, name: () => tr("Crew Convoys"), at: [-0.1, 51.5] },
-  { I: Trophy, name: () => tr("Crew Leaderboards"), at: [-74, 40.7] },
+  { I: Users, name: () => tr("Crew convoys"), at: [-0.1, 51.5] },
+  { I: Trophy, name: () => tr("Crew leaderboards"), at: [-74, 40.7] },
   { I: Flag, name: () => tr("Challenges"), at: [139.7, 35.7] },
   { I: Gamepad2, name: () => tr("Arcade"), at: [151.2, -33.9] },
   { I: ShoppingBag, name: () => tr("Speedshop"), at: [-118.2, 34] },

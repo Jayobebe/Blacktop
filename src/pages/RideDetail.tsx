@@ -268,7 +268,7 @@ export default function RideDetail() {
             <div className="flex items-center justify-between px-3 py-2 bg-card/80">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Video className="w-4 h-4" />
-                <span className="text-xs uppercase tracking-wide">{tr("Ride Recording")}</span>
+                <span className="text-xs uppercase tracking-wide">{tr("Ride recording")}</span>
               </div>
               {ride.recording.savedAt && (
                 <span className="flex items-center gap-1 text-xs text-accent">
@@ -306,7 +306,7 @@ export default function RideDetail() {
                         onClick={handleSaveRecording}
                       >
                         <Download className="w-5 h-5" />
-                        {tr("Save Recording")}
+                        {tr("Save recording")}
                       </Button>
                       <div className="text-center">
                         <p className="text-white/80 text-sm font-medium">
@@ -391,7 +391,7 @@ export default function RideDetail() {
                 <Share2 className="w-5 h-5 text-accent" />
               </div>
               <div className="text-left">
-                <h3 className="font-semibold text-sm">{recapBusy ? tr("Building recap…") : tr("Share Recap Card")}</h3>
+                <h3 className="font-semibold text-sm">{recapBusy ? tr("Building recap…") : tr("Share recap card")}</h3>
                 <p className="text-xs text-muted-foreground">{tr("Route, stats & corner grade as one image")}</p>
               </div>
             </div>
@@ -411,7 +411,7 @@ export default function RideDetail() {
                   <Box className="w-5 h-5 text-accent" />
                 </div>
                 <div className="text-left">
-                  <h3 className="font-semibold text-sm">{tr("3D {0} Overview", [terms.Ride])}</h3>
+                  <h3 className="font-semibold text-sm">{tr("3D {0} overview", [terms.Ride])}</h3>
                   <p className="text-xs text-muted-foreground">{tr("Flyover of your route, downloadable as MP4")}</p>
                 </div>
               </div>
@@ -501,7 +501,7 @@ export default function RideDetail() {
                 </div>
                 <div className="text-left">
                   <h3 className="font-semibold text-sm">
-                    {overlayProgress !== null ? tr("Converting... {0}%", [overlayProgress]) : tr("Download Overlay Video")}
+                    {overlayProgress !== null ? tr("Converting... {0}%", [overlayProgress]) : tr("Download overlay video")}
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {overlayProgress !== null
@@ -550,7 +550,7 @@ export default function RideDetail() {
               size="sm"
               className="flex-1 h-10 bg-destructive hover:bg-destructive/90 text-destructive-foreground touch-target"
             >
-              {tr("Confirm Delete")}
+              {tr("Confirm delete")}
             </Button>
             <Button
               onClick={() => setShowDeleteConfirm(false)}

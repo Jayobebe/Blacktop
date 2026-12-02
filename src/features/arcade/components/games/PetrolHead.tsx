@@ -6,6 +6,7 @@ import { speedFigure, speedUnitText } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { HeaderButton } from '@/components/PageHeader';
+import { useShortLandscape } from '@/hooks/useShortLandscape';
 import { saveModeBest, saveScore, useArcadeScores, useModeBests } from '../../hooks/useArcadeScores';
 import { payArcadeGame } from '@/features/switchback/light';
 
@@ -869,6 +870,8 @@ export function PetrolHead({ accentColor, showSpeed }: PetrolHeadProps) {
 
   const inRun = phase === 'playing' || phase === 'paused' || phase === 'crashing' || phase === 'coasting';
   const safeBottom = 'bottom-[max(0.75rem,var(--safe-bottom))]';
+  // On a phone on its side the road is a narrow column: the menus get the width beside it.
+  const short = useShortLandscape();
 
   return (
     <div
@@ -942,10 +945,14 @@ export function PetrolHead({ accentColor, showSpeed }: PetrolHeadProps) {
           </div>
         </div>
 
+      </div>
+
+      {/* Menus: the road's width standing up, wider than the road on a phone on its side. */}
+      <div className="absolute inset-y-0 left-1/2 -translate-x-1/2" style={{ width: short ? 'min(680px, calc(100% - 1.5rem))' : boxW || '100%' }}>
         {/* Start */}
         {phase === 'idle' && (
-          <div className={cn('absolute inset-x-3 frost rounded-3xl p-4 flex flex-col gap-3 animate-slide-up', safeBottom)}>
-            <div className="flex flex-col gap-2.5">
+          <div className={cn('absolute inset-x-3 frost rounded-3xl p-4 flex flex-col gap-3 animate-slide-up short:grid short:grid-cols-2 short:gap-x-5 short:items-center', safeBottom)}>
+            <div className="flex flex-col gap-2.5 short:row-span-2">
               {[
                 { icon: MoveHorizontal, text: tr("Swipe or tap either side to change lanes.") },
                 { icon: Wind, text: tr("Cut past traffic late for near misses. Chain them and a shield charges.") },
@@ -986,8 +993,8 @@ export function PetrolHead({ accentColor, showSpeed }: PetrolHeadProps) {
 
         {/* Result */}
         {phase === 'over' && result && (
-          <div className={cn('absolute inset-x-3 frost rounded-3xl p-4 flex flex-col gap-3 animate-slide-up', safeBottom)}>
-            <div className="text-center">
+          <div className={cn('absolute inset-x-3 frost rounded-3xl p-4 flex flex-col gap-3 animate-slide-up short:grid short:grid-cols-2 short:gap-x-5 short:items-center', safeBottom)}>
+            <div className="text-center short:row-span-2">
               <p className={cn('text-xs font-medium uppercase tracking-[0.16em]', result.reason === 'crash' ? 'text-destructive' : 'text-warning')}>
                 {result.reason === 'crash' ? tr("Crashed") : tr("Out of fuel")}
               </p>

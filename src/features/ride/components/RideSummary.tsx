@@ -280,10 +280,10 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
                   <ReceiptRow label={tr("Best Lap")} value={formatLapTime(track.bestLapMs)} />
                   {track.theoreticalMs != null && <ReceiptRow label={tr("Theoretical")} value={formatLapTime(track.theoreticalMs)} />}
                   <ReceiptRow label={tr("Laps")} value={String(track.laps)} />
-                  {!!track.pitStops && <ReceiptRow label={tr("Pit Stops")} value={String(track.pitStops)} />}
+                  {!!track.pitStops && <ReceiptRow label={tr("Pit stops")} value={String(track.pitStops)} />}
                   {track.fastestPitMs != null && <ReceiptRow label={tr("Fastest Pit")} value={formatLapTime(track.fastestPitMs)} />}
                   {track.rank != null && <ReceiptRow label={tr("Board")} value={`P${track.rank}`} />}
-                  {track.dogTags != null && <ReceiptRow label={tr("Dog Tags")} value={String(track.dogTags)} />}
+                  {track.dogTags != null && <ReceiptRow label={tr("Dog tags")} value={String(track.dogTags)} />}
                 </>
               )}
               {showSpeed && (
@@ -294,7 +294,7 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
               )}
               {showLean && (
                 <ReceiptRow
-                  label={tr("Max Lean")}
+                  label={tr("Max lean")}
                   value={
                     peaksHidden ? PEAK_HIDDEN : typeof rideStats.maxLean === 'number' && rideStats.maxLean > 0
                       ? `${Math.round(rideStats.maxLean)}°`

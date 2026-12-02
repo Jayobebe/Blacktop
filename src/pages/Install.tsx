@@ -64,12 +64,12 @@ export default function Install() {
           <div className="w-20 h-20 bg-accent/20 rounded-full flex items-center justify-center mx-auto mb-6">
             <Check className="w-10 h-10 text-accent" />
           </div>
-          <h1 className="text-2xl font-bold mb-2">{tr("Already Installed")}</h1>
+          <h1 className="text-2xl font-bold mb-2">{tr("Already installed")}</h1>
           <p className="text-muted-foreground mb-8">
             {tr("Blacktop is running as an installed app.")}
           </p>
           <Button onClick={() => navigate('/')} className="w-full max-w-xs">
-            {tr("Open App")}
+            {tr("Open app")}
           </Button>
         </div>
       </div>
@@ -118,7 +118,7 @@ export default function Install() {
                 <Smartphone className="w-5 h-5 text-accent" />
               </div>
               <div>
-                <p className="font-medium">{tr("Works Offline")}</p>
+                <p className="font-medium">{tr("Works offline")}</p>
                 <p className="text-sm text-muted-foreground">{tr("Access your ride history anytime")}</p>
               </div>
             </div>
@@ -127,7 +127,7 @@ export default function Install() {
                 <Download className="w-5 h-5 text-accent" />
               </div>
               <div>
-                <p className="font-medium">{tr("Quick Launch")}</p>
+                <p className="font-medium">{tr("Quick launch")}</p>
                 <p className="text-sm text-muted-foreground">{tr("Open directly from your home screen")}</p>
               </div>
             </div>
@@ -143,13 +143,13 @@ export default function Install() {
               </div>
               <p className="text-lg font-medium mb-4">{tr("Successfully Installed!")}</p>
               <Button onClick={() => navigate('/')} className="w-full">
-                {tr("Open App")}
+                {tr("Open app")}
               </Button>
             </div>
           ) : deferredPrompt ? (
             <Button onClick={handleInstall} className="w-full h-14 text-lg">
               <Download className="w-5 h-5 mr-2" />
-              {tr("Install App")}
+              {tr("Install app")}
             </Button>
           ) : isIOS ? (
             <Card className="bg-secondary/50">
@@ -198,7 +198,7 @@ export default function Install() {
             onClick={() => navigate('/')}
             className="w-full"
           >
-            {tr("Continue in Browser")}
+            {tr("Continue in browser")}
           </Button>
         </div>
       </div>

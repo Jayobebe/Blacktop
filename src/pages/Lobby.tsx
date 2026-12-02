@@ -742,7 +742,7 @@ export default function Lobby() {
           {showAddWaypoint ? (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Add Stop")}</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Add stop")}</p>
                 <button
                   onClick={() => setShowAddWaypoint(false)}
                   className="text-muted-foreground hover:text-foreground"
@@ -787,7 +787,7 @@ export default function Lobby() {
                       title={atCap ? tr("Maximum 5 stops reached") : tr("Add a stop")}
                     >
                       <Plus className="w-3 h-3" />
-                      {atCap ? tr("Max stops") : tr("Add Stop")}
+                      {atCap ? tr("Max stops") : tr("Add stop")}
                     </button>
                   );
                 })()}

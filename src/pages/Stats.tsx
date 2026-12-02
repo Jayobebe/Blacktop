@@ -38,13 +38,13 @@ export default function Stats() {
     },
     {
       icon: Clock,
-      label: tr("Time on the Road"),
+      label: tr("Time on the road"),
       value: formatDuration(stats.totalDuration),
       unit: '',
     },
     settings.speedFocusEnabled && {
       icon: TrendingUp,
-      label: tr("Top Speed"),
+      label: tr("Top speed"),
       value: peaksHidden ? PEAK_HIDDEN : formatSpeed(stats.personalTopSpeed, settings.speedUnit).toString(),
       unit: peaksHidden ? '' : getSpeedLabel(settings.speedUnit),
     },
@@ -63,13 +63,13 @@ export default function Stats() {
     },
     canLean && settings.leanAngleEnabled && {
       icon: Bike,
-      label: tr("Max Lean"),
+      label: tr("Max lean"),
       value: peaksHidden ? PEAK_HIDDEN : stats.personalMaxLean > 0 ? Math.round(stats.personalMaxLean).toString() : '—',
       unit: !peaksHidden && stats.personalMaxLean > 0 ? '°' : '',
     },
     settings.gForceEnabled && {
       icon: Zap,
-      label: tr("Max G-Force"),
+      label: tr("Max G-force"),
       value: peaksHidden ? PEAK_HIDDEN : stats.personalMaxGForce > 0 ? stats.personalMaxGForce.toFixed(1) : '—',
       unit: !peaksHidden && stats.personalMaxGForce > 0 ? 'G' : '',
     },

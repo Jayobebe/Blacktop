@@ -51,7 +51,7 @@ export function ExperiencePreview({ profile }: { profile: ExperienceProfile }) {
           {/* Tiles — mirrors Home's layout for the chosen ride mode */}
           <div className="relative flex-1 min-h-[150px] flex flex-col gap-1">
             <div className="flex gap-1 flex-1">
-              {exp.showGroup && <MiniTile icon={Users} label={profile.rideMode === 'group' ? tr("Start Convoy") : tr("Convoy")} accent />}
+              {exp.showGroup && <MiniTile icon={Users} label={profile.rideMode === 'group' ? tr("Start convoy") : tr("Convoy")} accent />}
               {exp.showSolo && <MiniTile icon={VehicleIcon} label={profile.rideMode === 'solo' ? tr("Start {0}", [terms.Ride]) : tr("Solo")} accent />}
             </div>
             {exp.showGroup ? <MiniTile icon={UserPlus} label={tr("Join")} /> : <MiniTile icon={Route} label={tr("Plan route")} />}

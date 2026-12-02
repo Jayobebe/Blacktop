@@ -153,7 +153,9 @@ html.thermal .map-switch-haze { display: none; }
 }
 html.thermal .map-search-slide { transition: none; }
 
-/* The plain maps' own credit line (Plan a route): dark like the rest, not a white bubble over the map. */
-.maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(10, 10, 10, 0.75); color: rgba(255, 255, 255, 0.6); }
-.maplibregl-ctrl-attrib.maplibregl-compact a { color: rgba(255, 255, 255, 0.75); }
-.maplibregl-ctrl-attrib-button { filter: invert(1); }
+/* The plain maps' own credit (Plan a route, the track editor): a small dark (i) that opens to a dark line,
+   never MapLibre's white bubble over the map (prefixed with the map so it outranks MapLibre's own sheet). */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { background-color: rgba(10, 10, 10, 0.78); color: rgba(255, 255, 255, 0.65); border: 1px solid rgba(255, 255, 255, 0.08); }
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact a { color: rgba(255, 255, 255, 0.8); }
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { background-color: transparent; filter: invert(1); opacity: 0.7; }
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; }

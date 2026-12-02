@@ -125,8 +125,8 @@ export function useActions(): ConsoleAction[] {
   };
   if (exp.showSolo) out.push({ id: 'ride.start', group: 'ride', label: tr("Start {0}", [exp.terms.Ride]), Icon: Play, run: startSolo });
   if (exp.showGroup) {
-    out.push({ id: 'ride.convoy', group: 'ride', label: tr("Start Convoy"), Icon: Users, run: () => navigate('/create-convoy') });
-    out.push({ id: 'ride.join', group: 'ride', label: tr("Join Convoy"), Icon: UserPlus, run: () => navigate('/join-convoy') });
+    out.push({ id: 'ride.convoy', group: 'ride', label: tr("Start convoy"), Icon: Users, run: () => navigate('/create-convoy') });
+    out.push({ id: 'ride.join', group: 'ride', label: tr("Join convoy"), Icon: UserPlus, run: () => navigate('/join-convoy') });
     out.push({ id: 'ride.passenger', group: 'ride', label: tr("Join as a passenger"), Icon: UserRound, run: () => navigate('/join-convoy?role=pillion') });
   }
   const saved = getSavedPOIs();
@@ -261,7 +261,7 @@ export function useActions(): ConsoleAction[] {
       needs: gate(['speedFocusEnabled'], tr("Live speed readout")),
       id: 'toggle.logPeakTelemetry',
       group: 'safety',
-      label: tr("Log Peak Speed & Gs"),
+      label: tr("Log peak speed & Gs"),
       caption: onOff(shown),
       on: shown,
       Icon: Gauge,
@@ -289,23 +289,23 @@ export function useActions(): ConsoleAction[] {
   toggle('roadClosuresEnabled', tr("Road closures"), OctagonX);
   if (hasServerCap('roadRatings')) toggle('roadRatingsEnabled', tr("Road ratings"), Spline);
   toggle('trafficCamerasEnabled', tr("Speed cameras"), Camera, exp.motorised);
-  toggle('navVoiceEnabled', tr("Spoken Directions"), Volume2);
+  toggle('navVoiceEnabled', tr("Spoken directions"), Volume2);
   const styles = ['standard', 'cockpit', 'rally'] as const;
   const styleName = { standard: tr("Standard"), cockpit: tr("Cockpit"), rally: tr("Rally") };
   out.push({
     id: 'voice.style',
     group: 'settings',
-    label: tr("Voice Style"),
+    label: tr("Voice style"),
     caption: styleName[settings.navVoiceStyle] ?? tr("Standard"),
     Icon: Radio,
     run: () => updateSetting('navVoiceStyle', styles[(styles.indexOf(settings.navVoiceStyle) + 1) % styles.length]),
   });
-  toggle('hazardVoiceEnabled', tr("Spoken Hazard Warnings"), TriangleAlert);
+  toggle('hazardVoiceEnabled', tr("Spoken hazard warnings"), TriangleAlert);
   toggle('navAvoidMotorways', tr("Avoid motorways"), Ban);
   toggle('navAvoidTolls', tr("Avoid toll roads"), Coins);
   toggle('navAvoidFerries', tr("Avoid ferries"), Ship);
   toggle('navAvoidUnpaved', tr("Avoid unpaved roads"), Mountain);
-  toggle('thermalMode', tr("Thermal / High-Speed Mode"), Thermometer);
+  toggle('thermalMode', tr("Thermal / high-speed mode"), Thermometer);
   toggle('rideOverlayEnabled', tr("Overlay video"), Video);
   toggle('rideUpdatesEnabled', tr("Spoken ride updates"), Megaphone);
   toggle('setOffPromptEnabled', tr("Ask when I set off"), Bike);
@@ -337,7 +337,7 @@ export function useActions(): ConsoleAction[] {
   go('history', tr("History"), History, '/history');
   go('stats', tr("Stats"), BarChart3, '/stats');
   go('world', tr("Blacktop World"), Globe2, '/world', worldGate);
-  go('crewconvoys', tr("Crew Convoys"), Users, '/crew/convoys', worldGate);
+  go('crewconvoys', tr("Crew convoys"), Users, '/crew/convoys', worldGate);
   go('switchback', tr("SwitchBack"), Swords, '/arcade/switchback', gate(['blacktopWorldEnabled', 'collectiblesEnabled'], tr("Blacktop World") + ' + ' + tr("Collecting")));
   go('arcade', tr("Arcade"), Gamepad2, '/arcade', worldGate);
   go('settings', tr("Settings"), SettingsIcon, '/settings');

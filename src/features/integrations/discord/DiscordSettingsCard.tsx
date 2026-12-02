@@ -40,7 +40,7 @@ export function DiscordSettingsCard() {
     <section className="bg-card/50 rounded-2xl p-4 landscape:p-3 border border-border/30 animate-slide-up">
       <div className="flex items-center gap-2 mb-3">
         <MessageSquare className="w-4 h-4 text-muted-foreground" />
-        <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Discord Integration")}</p>
+        <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Discord integration")}</p>
       </div>
 
       <p className="text-xs text-muted-foreground mb-3">

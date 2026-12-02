@@ -248,9 +248,9 @@ export default function TripDetail() {
             <Row label={tr("Legs")} value={tr("{0} of {1}", [done ? total : trip.legsDone, total])} />
             <Row label={tr("Days")} value={String(days)} />
             <Row label={tr("Time")} value={formatDuration(duration)} />
-            {settings.speedFocusEnabled && duration > 0 && <Row label={tr("Avg Speed")} value={speed(distance / (duration / 3600))} />}
-            {settings.speedFocusEnabled && <Row label={tr("Top Speed")} value={peak(top)} />}
-            {showLean && <Row label={tr("Max Lean")} value={leanText(lean)} />}
+            {settings.speedFocusEnabled && duration > 0 && <Row label={tr("Avg speed")} value={speed(distance / (duration / 3600))} />}
+            {settings.speedFocusEnabled && <Row label={tr("Top speed")} value={peak(top)} />}
+            {showLean && <Row label={tr("Max lean")} value={leanText(lean)} />}
           </div>
           <Rule double />
           <Row strong label={tr("Total")} value={dist(distance)} />

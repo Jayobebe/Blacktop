@@ -255,7 +255,7 @@ export function CollectedCardsFolder({ spectreBack }: { spectreBack?: SpectreBac
       {/* Header — scan button always visible here, no scrolling required */}
       <div className="flex items-center gap-2 px-4 pt-4 pb-2">
         <Folder className="w-4 h-4 text-accent" />
-        <h2 className="text-sm font-semibold tracking-tight">{tr("Card Collection")}</h2>
+        <h2 className="text-sm font-semibold tracking-tight">{tr("Card collection")}</h2>
         {stickers.length > 0 && (
           <button
             type="button"
@@ -357,7 +357,7 @@ export function CollectedCardsFolder({ spectreBack }: { spectreBack?: SpectreBac
               <ArrowLeft className="w-5 h-5" />
             </button>
             <h2 className="text-base font-semibold">
-              {rescanKey ? tr("Rescan Card") : tr("Scan Card QR")}
+              {rescanKey ? tr("Rescan card") : tr("Scan card QR")}
             </h2>
           </div>
 

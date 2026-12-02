@@ -116,7 +116,7 @@ export function tagTitle(tag: DogTag): string {
 /** The line under a tag's title: what it does more with. */
 export function tagKindLine(tag: DogTag): string {
   if (tag.power === 'wild' && tag.combo) return tag.vehicle === 'car' ? tr("The combo works with a car") : tr("The combo works with a bike");
-  if (tag.power === 'wild') return combosLive() ? tr("Lean only with a bike Redline") : tr("Never Lean");
+  if (tag.power === 'wild') return combosLive() ? tr("Lean only with a bike Redline") : tr("Never lean");
   if (!tag.vehicle) return tr("The same with any card");
   if (tag.vehicle === 'any') return tr("Earned on track: stronger with any card");
   return tag.vehicle === 'car' ? tr("Stronger with a car") : tr("Stronger with a bike");

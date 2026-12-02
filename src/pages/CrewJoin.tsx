@@ -67,7 +67,7 @@ export default function CrewJoin() {
 
   return (
     <div className="min-h-dvh safe-top safe-bottom px-4 pt-4 pb-8">
-      <PageHeader title={tr("Join Crew")} backTo="/world" backLabel={tr("Back to Blacktop World")} />
+      <PageHeader title={tr("Join crew")} backTo="/world" backLabel={tr("Back to Blacktop World")} />
 
       {scanning ? (
         <div className="space-y-4">

@@ -14,7 +14,7 @@ import { tr } from '@/lib/i18n';
 import { PageTips } from '@/features/guide';
 import { PixelLoader } from '@/components/PixelLoader';
 
-// Client-side floor on re-clicking "Generate Convoy Code", on top of the
+// Client-side floor on re-clicking "Generate convoy code", on top of the
 // persistent already-a-leader guard in createConvoy() itself: a quick retry
 // after a network failure shouldn't have to wait out the full success cooldown.
 const CREATE_COOLDOWN_AFTER_SUCCESS_MS = 10000;
@@ -107,7 +107,7 @@ export default function CreateConvoy() {
   return (
     <div className="h-dvh max-h-dvh overflow-hidden flex flex-col p-4 landscape:p-3 safe-top safe-bottom">
       {/* Header */}
-      <PageHeader title={tr("Start Convoy")} backTo="/" />
+      <PageHeader title={tr("Start convoy")} backTo="/" />
       <PageTips
         page="create-convoy"
         when={!!convoyCode}
@@ -122,7 +122,7 @@ export default function CreateConvoy() {
               <div className="w-20 h-20 landscape:w-16 landscape:h-16 rounded-full bg-accent/10 flex items-center justify-center mb-4 landscape:mb-2">
                 <Users className="w-10 h-10 landscape:w-8 landscape:h-8 text-accent" />
               </div>
-              <h2 className="text-lg landscape:text-base font-display font-semibold mb-1">{tr("Create Your Convoy")}</h2>
+              <h2 className="text-lg landscape:text-base font-display font-semibold mb-1">{tr("Create your convoy")}</h2>
               <p className="text-muted-foreground text-center landscape:text-left text-sm landscape:text-xs max-w-xs">
                 {tr("Start a new convoy and share the code with your crew")}
               </p>
@@ -140,7 +140,7 @@ export default function CreateConvoy() {
                     {tr("Creating...")}
                   </>
                 ) : (
-                  tr("Generate Convoy Code")
+                  tr("Generate convoy code")
                 )}
               </Button>
             </div>
@@ -162,7 +162,7 @@ export default function CreateConvoy() {
               </div>
               
               <p className="text-muted-foreground text-sm uppercase tracking-wide mb-2 landscape:mb-1">
-                {tr("Your Convoy Code")}
+                {tr("Your convoy code")}
               </p>
               <button
                 data-tip="create-code"
@@ -204,7 +204,7 @@ export default function CreateConvoy() {
                 onClick={handleContinue}
                 className="w-full h-12 landscape:h-10 text-base landscape:text-sm font-semibold touch-target"
               >
-                {tr("Continue to Lobby")}
+                {tr("Continue to lobby")}
               </Button>
             </div>
           </>

@@ -20,12 +20,12 @@ export function StatsPanel({ stats, baseOdometerKm }: Props) {
       unit: getDistanceLabel(settings.distanceUnit),
     },
     {
-      label: tr("Top Speed"),
+      label: tr("Top speed"),
       value: peaksHidden ? PEAK_HIDDEN : formatSpeed(stats.topSpeedMph, settings.speedUnit),
       unit: peaksHidden ? null : getSpeedLabel(settings.speedUnit),
     },
     {
-      label: tr("Max Lean"),
+      label: tr("Max lean"),
       value: peaksHidden ? PEAK_HIDDEN : Math.round(Math.max(stats.maxLeanLeft, stats.maxLeanRight)),
       unit: peaksHidden ? null : '°',
     },

@@ -1226,7 +1226,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         className="flex items-center justify-between pb-3 relative z-10"
         style={{ paddingTop: 'calc(var(--safe-top) + 0.75rem)', paddingLeft: '1rem', paddingRight: '1rem' }}
       >
-        <h2 className="text-sm font-semibold">{tr("3D Ride Overview")}</h2>
+        <h2 className="text-sm font-semibold">{tr("3D ride overview")}</h2>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label={tr("Close 3D overview")}>
           <X className="w-5 h-5" />
         </Button>

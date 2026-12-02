@@ -8,7 +8,7 @@ interface SetOffPromptProps {
   /** Home is on screen with nothing else going on (no ride, convoy, guidance or map). */
   active: boolean;
   motorised: boolean;
-  /** The main button: "Start ride", or "Start Convoy" for a group-only rider. */
+  /** The main button: "Start ride", or "Start convoy" for a group-only rider. */
   startLabel: string;
   onStart: () => void;
   onOpenMap: () => void;

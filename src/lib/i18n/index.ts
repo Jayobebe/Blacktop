@@ -1,5 +1,5 @@
 /**
- * Translations. English source text is the key: `tr("Join Convoy")` looks
+ * Translations. English source text is the key: `tr("Join convoy")` looks
  * the text up in the active language's dictionary (src/lib/i18n/locales/<code>.json)
  * and falls back to the English when there's no entry. `{0}`, `{1}` are
  * filled from `params` (`tr("{0} rides", [n])`).

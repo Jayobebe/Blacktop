@@ -70,7 +70,7 @@ export function IconTile({ icon: Icon, active, size = 'md' }: { icon: ElementTyp
       className={cn(
         'shrink-0 rounded-2xl flex items-center justify-center transition-colors duration-300',
         size === 'lg' ? 'w-12 h-12' : 'w-11 h-11',
-        active ? 'bg-accent text-accent-foreground' : 'bg-white/[0.07] text-foreground/75'
+        active ? 'bg-accent text-accent-foreground' : 'bg-white/[0.07] text-accent'
       )}
     >
       <Icon className={size === 'lg' ? 'w-6 h-6' : 'w-[22px] h-[22px]'} strokeWidth={1.75} />
@@ -83,7 +83,7 @@ export function RadioDot({ active }: { active: boolean }) {
     <div
       className={cn(
         'w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-300',
-        active ? 'border-accent bg-accent' : 'border-white/20'
+        active ? 'border-accent bg-accent' : 'border-white/35'
       )}
     >
       {active && <Check className="w-3.5 h-3.5 text-accent-foreground setup-pop" strokeWidth={3} />}

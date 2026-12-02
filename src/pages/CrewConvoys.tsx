@@ -85,7 +85,7 @@ export default function CrewConvoys() {
   return (
     <div className="min-h-dvh safe-top safe-bottom px-4 pt-4 pb-8">
       <PageHeader
-        title={tr("Crew Convoys")}
+        title={tr("Crew convoys")}
         backTo="/world"
         backLabel={tr("Back to Blacktop World")}
         right={
@@ -197,7 +197,7 @@ export default function CrewConvoys() {
                 disabled={joining || locked}
                 className="py-3 rounded-xl border border-accent text-accent text-sm font-semibold uppercase tracking-widest hover:bg-accent/10 transition-colors disabled:opacity-50"
               >
-                {joining ? tr("Joining...") : tr("Join Convoy")}
+                {joining ? tr("Joining...") : tr("Join convoy")}
               </button>
               <button
                 type="button"

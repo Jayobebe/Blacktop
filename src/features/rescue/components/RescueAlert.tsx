@@ -60,7 +60,7 @@ export function RescueAlert({ requests, isLeader, onAddWaypoint, onRespond, onDi
                     className="flex-1 h-12 bg-background text-foreground hover:bg-background/90 font-semibold"
                   >
                     <UserPlus className="w-5 h-5 mr-2" />
-                    {tr("Add Waypoint")}
+                    {tr("Add waypoint")}
                   </Button>
                 ) : (
                   <Button

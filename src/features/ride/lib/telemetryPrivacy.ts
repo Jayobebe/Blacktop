@@ -1,7 +1,7 @@
 import { useSettings } from '@/features/settings';
 
 /**
- * Public Road Privacy (Settings → Ride Metrics → "Log Peak Speed & Gs" off):
+ * Public Road Privacy (Settings → Ride Metrics → "Log peak speed & Gs" off):
  * peaks (top speed, max lean, peak G) are still recorded with every ride, but
  * read "--" everywhere on screen, older rides included, and don't leave the
  * phone (shared cards, crew boards) while it's on. Turning it back off takes

@@ -125,7 +125,7 @@ export default function JoinConvoy() {
   return (
     <div className="h-dvh max-h-dvh overflow-hidden flex flex-col p-4 landscape:p-3 safe-top safe-bottom">
       {/* Header */}
-      <PageHeader title={tr("Join Convoy")} backTo="/" />
+      <PageHeader title={tr("Join convoy")} backTo="/" />
 
       {/* First-time tips */}
       <PageTips
@@ -147,7 +147,7 @@ export default function JoinConvoy() {
       {showScanner && (
         <div className="fixed inset-0 z-50 safe-frame bg-background flex flex-col">
           <div className="p-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">{tr("Scan Convoy QR Code")}</h2>
+            <h2 className="text-lg font-semibold">{tr("Scan convoy QR code")}</h2>
             <button
               onClick={stopScanner}
               className="p-2 rounded-lg bg-secondary hover:bg-muted transition-colors"
@@ -173,7 +173,7 @@ export default function JoinConvoy() {
           <div className="w-20 h-20 landscape:w-16 landscape:h-16 rounded-full bg-secondary flex items-center justify-center mb-4 landscape:mb-2">
             <UserPlus className="w-10 h-10 landscape:w-8 landscape:h-8 text-muted-foreground" />
           </div>
-          <h2 className="text-lg landscape:text-base font-display font-semibold mb-1">{tr("Enter Convoy Code")}</h2>
+          <h2 className="text-lg landscape:text-base font-display font-semibold mb-1">{tr("Enter convoy code")}</h2>
           <p className="text-muted-foreground text-center landscape:text-left text-sm landscape:text-xs max-w-xs">
             {tr("Ask your convoy leader for the 6-character code or scan the QR")}
           </p>
@@ -206,7 +206,7 @@ export default function JoinConvoy() {
               disabled={code.length !== 6 || isJoining || locked}
               className="flex-1 h-12 landscape:h-10 text-base landscape:text-sm font-semibold touch-target"
             >
-              {isJoining ? tr("Joining...") : tr("Join Convoy")}
+              {isJoining ? tr("Joining...") : tr("Join convoy")}
             </Button>
             
             <Button

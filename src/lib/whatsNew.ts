@@ -43,6 +43,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-02',
+      version: '1.41',
+      lines: [
+        { icon: 'shape', text: tr("A tidier look all through: one style of button, tab and chip, and titles that wrap instead of cutting off on small phones.") },
+        { icon: 'gauge', text: tr("Numbers read the same everywhere, with your own separators: 1,788 mi, never 1788.") },
+        { icon: 'arcade', text: tr("Hit Heavy and Petrol Head fit a phone on its side.") },
+      ],
+    },
+    {
       id: '2026-12-01e',
       version: '1.40',
       lines: [
@@ -188,10 +197,10 @@ export function releases(): Release[] {
       id: '2026-10-27',
       version: '1.25',
       lines: [
-        { icon: 'map', text: tr("Night map: after sunset the map dims, so a bright screen doesn't spoil your night vision. Pick burn orange instead, or turn it off, in Settings."), to: '/settings?section=navigation', link: tr("Open Settings") },
-        { icon: 'map', text: tr("Map looks: draw the map in infrared, night vision, CRT or noir. The night map darkens whichever you pick."), to: '/settings?section=navigation', link: tr("Open Settings") },
+        { icon: 'map', text: tr("Night map: after sunset the map dims, so a bright screen doesn't spoil your night vision. Pick burn orange instead, or turn it off, in Settings."), to: '/settings?section=navigation', link: tr("Open settings") },
+        { icon: 'map', text: tr("Map looks: draw the map in infrared, night vision, CRT or noir. The night map darkens whichever you pick."), to: '/settings?section=navigation', link: tr("Open settings") },
         { icon: 'video', text: tr("The 3D flyover has the same looks, in the video you download too. It starts on your map's look.") },
-        { icon: 'route', text: tr("Wind warnings: strong side gusts on your route show on the map, on a place's card and as you ride up to them. The wind can go on the map as arrows too."), to: '/settings?section=navigation', link: tr("Open Settings") },
+        { icon: 'route', text: tr("Wind warnings: strong side gusts on your route show on the map, on a place's card and as you ride up to them. The wind can go on the map as arrows too."), to: '/settings?section=navigation', link: tr("Open settings") },
       ],
     },
     {
@@ -201,7 +210,7 @@ export function releases(): Release[] {
         { icon: 'map', text: tr("The map keeps you low on the screen, just above your speed, so you see more of the road ahead, in landscape too.") },
         { icon: 'speed', text: tr("At amber and red speeds the map pulls out a little. Zoom to keep your own view; recentre hands it back.") },
         { icon: 'map', text: tr("Your pin and the map glide smoothly between GPS fixes, and in 3D names and pins stay above the buildings.") },
-        { icon: 'speed', text: tr("The road's speed limit shows on your speed, and your speed turns amber over it and red at 10 % over. Your own set points are in Settings."), to: '/settings?section=safety', link: tr("Open Settings") },
+        { icon: 'speed', text: tr("The road's speed limit shows on your speed, and your speed turns amber over it and red at 10 % over. Your own set points are in Settings."), to: '/settings?section=safety', link: tr("Open settings") },
         { icon: 'fuel', text: tr("Pausing at a fuel station just asks today's price there, for everyone's map. The fuel log has left the logbook.") },
       ],
     },
@@ -209,7 +218,7 @@ export function releases(): Release[] {
       id: '2026-10-21d',
       version: '1.23',
       lines: [
-        { icon: 'rescue', text: tr("Crash detection is now Crash check, marked as a beta, with plain words on what it can and can't do."), to: '/settings?section=safety', link: tr("Open Settings") },
+        { icon: 'rescue', text: tr("Crash detection is now Crash check, marked as a beta, with plain words on what it can and can't do."), to: '/settings?section=safety', link: tr("Open settings") },
         { icon: 'route', text: tr("Save a route opens its map even with no signal.") },
       ],
     },
@@ -306,7 +315,7 @@ export function releases(): Release[] {
       version: '1.13',
       lines: [
         { icon: 'rescue', text: tr("Crash detection catches impacts at speed, and asks if you're okay before sending anything.") },
-        { icon: 'backup', text: tr("Back up your phone to a file, and make a recovery code to get your account back on a new one."), to: '/settings', link: tr("Open Settings") },
+        { icon: 'backup', text: tr("Back up your phone to a file, and make a recovery code to get your account back on a new one."), to: '/settings', link: tr("Open settings") },
         { icon: 'cards', text: tr("The vault: cards that lift out and turn over, and finishes that catch the light by tier.") },
       ],
     },

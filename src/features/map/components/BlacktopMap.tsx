@@ -3997,7 +3997,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
                     aria-label={tr("Add stop")}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    {tr("Add Stop")}
+                    {tr("Add stop")}
                   </button>
                 )}
               </div>

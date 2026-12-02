@@ -96,7 +96,7 @@ export default function History() {
     <div className="h-dvh max-h-dvh overflow-hidden flex flex-col p-4 landscape:p-3 safe-top safe-bottom">
       {/* Header */}
       <PageHeader
-        title={tr("{0} History", [terms.Ride])}
+        title={tr("{0} history", [terms.Ride])}
         subtitle={tr("{0} recorded", [`${rides.length} ${rides.length === 1 ? terms.ride : terms.rides}`])}
         backTo="/"
         right={
@@ -212,7 +212,7 @@ export default function History() {
                       />
                     ) : (
                       <div className="flex items-center gap-2">
-                        <p className="font-semibold text-sm truncate">{displayName}</p>
+                        <p className="font-semibold text-sm leading-snug line-clamp-2 [overflow-wrap:anywhere]">{displayName}</p>
                         <button
                           data-tip="history-star"
                           onClick={(e) => {

@@ -77,9 +77,9 @@ function ChallengeCard({
       </div>
       <p className="text-[11px] text-muted-foreground mb-3">{challenge.blurb(units)}</p>
 
-      <div className="flex items-baseline justify-between mb-1.5">
+      <div className="flex items-baseline justify-between gap-3 mb-1.5">
         <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{tr("You")}</span>
-        <span className="text-sm font-bold tabular-nums">{fmt(myValue)}</span>
+        <span className="shrink-0 text-sm font-bold tabular-nums">{fmt(myValue)}</span>
       </div>
       <div className="h-2 rounded-full bg-secondary overflow-hidden mb-3">
         <div className="h-full bg-accent transition-all" style={{ width: `${pct}%` }} />
@@ -201,7 +201,7 @@ export default function CrewChallenges() {
 
   return (
     <div className="min-h-dvh safe-top safe-bottom px-4 pt-4 pb-8">
-      <PageHeader title={tr("Crew Challenge")} backTo="/world" backLabel={tr("Back to Blacktop World")} />
+      <PageHeader title={tr("Crew challenge")} backTo="/world" backLabel={tr("Back to Blacktop World")} />
 
       {/* Monthly crew goal */}
       <div className="rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/15 to-accent/5 p-4 mb-4">
@@ -220,11 +220,11 @@ export default function CrewChallenges() {
         </div>
 
         <div className="mt-4">
-          <div className="flex items-baseline justify-between mb-1.5">
-            <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+          <div className="flex items-baseline justify-between gap-3 mb-1.5">
+            <span className="min-w-0 truncate text-[10px] uppercase tracking-widest text-muted-foreground">
               {crew.name} · {monthTotals?.members ?? 0}{" "}{tr("riding")}
             </span>
-            <span className="text-sm font-bold tabular-nums">
+            <span className="shrink-0 text-sm font-bold tabular-nums">
               {goalFmt(monthValue)} / {goal.metric === 'distance' ? targetDistance(goal.target, units) : goalFmt(goal.target)}
             </span>
           </div>

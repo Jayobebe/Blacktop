@@ -1,3 +1,4 @@
+import { PixelLoader } from '@/components/PixelLoader';
 import { CHECK_WARN_DAYS, checkDateText, checkDates, checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { partName, partWear, useLedger, vehicleLedger } from '@/features/garage/lib/ledger';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -276,7 +277,7 @@ function WeatherCard({ weather, spot, active }: { weather: WeatherRead | null; s
     );
   }
   if (!weather) {
-    return <Card icon={CloudSun} label={tr("Riding weather")} active={active} faces={[<div key="l" className="h-[60px] rounded-xl skeleton-shimmer bg-muted/40" />]} />;
+    return <Card icon={CloudSun} label={tr("Riding weather")} active={active} faces={[<div key="l" className="h-[60px] flex items-center gap-3 text-sm text-muted-foreground"><PixelLoader className="w-5 h-5 text-accent" />{tr("Getting the forecast for where you are…")}</div>]} />;
   }
   const Icon = weatherIcon(weather.now);
   const most = Math.max(1, ...weather.ahead.map((h) => h.mm));

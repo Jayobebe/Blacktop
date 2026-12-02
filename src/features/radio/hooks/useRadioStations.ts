@@ -64,7 +64,7 @@ export async function createStation(input: {
 }): Promise<RadioStation> {
   const station: RadioStation = {
     id: `stn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-    name: input.name.trim() || tr("Untitled Station"),
+    name: input.name.trim() || tr("Untitled station"),
     color: input.color,
     icon: input.icon,
     tracks: input.tracks,

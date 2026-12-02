@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, Sun } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CloudSun, Download, Grid3x3, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { haptics } from '@/lib/haptics';
@@ -74,6 +74,10 @@ function filterName(f: CalFilter): string {
  * everything on it. A swipe moves a month (a week in the week view); holding a
  * day adds to it. Its own page, so Home's cards can't be swiped under it.
  */
+
+/** The calendar's filter chips: one chip style (the art bible), the dots or icon saying what each covers. */
+const filterChip = (on: boolean) =>
+  cn('tall-hit h-9 px-3 rounded-[10px] text-[12px] font-semibold border inline-flex items-center gap-1.5 transition-colors duration-300', on ? 'bg-accent/10 border-accent/50 text-foreground' : 'border-border/60 text-muted-foreground');
 export default function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const today = dayKey(Date.now());
@@ -228,8 +232,7 @@ export default function CalendarPage() {
               type="button"
               aria-pressed={on}
               onClick={() => setPrefs({ filters: on ? prefs.filters.filter((x) => x !== f) : [...prefs.filters, f] })}
-              className={cn('h-8 px-3 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1.5 transition-colors duration-300', on ? 'text-foreground' : 'border-border/60 text-muted-foreground')}
-              style={on ? { borderColor: FILTER_COLORS[f][0], backgroundColor: `color-mix(in srgb, ${FILTER_COLORS[f][0]} 16%, transparent)` } : undefined}
+              className={filterChip(on)}
             >
               {/* The same dots the days carry. */}
               <span aria-hidden className="inline-flex gap-[2px]">
@@ -241,10 +244,12 @@ export default function CalendarPage() {
             </button>
           );
         })}
-        <button type="button" aria-pressed={prefs.weather} onClick={() => setPrefs({ weather: !prefs.weather })} className={cn('h-8 px-3 rounded-lg text-[11px] font-semibold border', prefs.weather ? 'bg-accent/15 border-accent/60' : 'border-border/60 text-muted-foreground')}>
+        <button type="button" aria-pressed={prefs.weather} onClick={() => setPrefs({ weather: !prefs.weather })} className={filterChip(prefs.weather)}>
+          <CloudSun aria-hidden className="w-3.5 h-3.5 text-accent" />
           {tr("Weather")}
         </button>
-        <button type="button" aria-pressed={prefs.heat} onClick={() => setPrefs({ heat: !prefs.heat })} className={cn('h-8 px-3 rounded-lg text-[11px] font-semibold border', prefs.heat ? 'bg-accent/15 border-accent/60' : 'border-border/60 text-muted-foreground')}>
+        <button type="button" aria-pressed={prefs.heat} onClick={() => setPrefs({ heat: !prefs.heat })} className={filterChip(prefs.heat)}>
+          <Grid3x3 aria-hidden className="w-3.5 h-3.5 text-accent" />
           {tr("Heat map")}
         </button>
       </div>

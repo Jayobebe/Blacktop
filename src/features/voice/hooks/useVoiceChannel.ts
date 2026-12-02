@@ -359,7 +359,7 @@ export function useVoiceChannel(convoyId?: string, options: { /** The convoy's l
   const applyOutputDeviceRef = useRef<(() => void) | null>(null); // Late-bound speaker routing helper
   const swapInputDeviceRef = useRef<(() => void) | null>(null); // Late-bound mic hot-swap helper
   // Per-rider recording consent. A peer is only mixed into someone else's ride
-  // recording if that peer has the "Voice Channel Recording" toggle enabled.
+  // recording if that peer has the "Voice channel recording" toggle enabled.
   const peerConsentRef = useRef<Map<string, boolean>>(new Map());
 
   // Read our own consent flag straight from persisted settings so the voice

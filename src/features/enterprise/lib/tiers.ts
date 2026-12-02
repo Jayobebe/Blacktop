@@ -55,7 +55,7 @@ export function enquiryMailto(tier: EnterpriseTier | null): string {
   const name = tier ? tierInfo(tier).name : '';
   const subject = name ? tr("Blacktop Enterprise Inquiry: {0}", [name]) : tr("Blacktop Enterprise Inquiry");
   const body = [
-    `${tr("Company Name")}:`,
+    `${tr("Company name")}:`,
     `${tr("Fleet Size / Students / Riders")}:`,
     `${tr("Primary Package")}: ${name}`,
     `${tr("Location")}:`,

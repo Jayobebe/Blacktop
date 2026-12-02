@@ -112,7 +112,7 @@ export function RadioOverlay() {
               onClick={() => setShowManager(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-accent text-accent text-sm font-semibold"
             >
-              <Plus className="w-4 h-4" />{" "}{tr("Add Station")}
+              <Plus className="w-4 h-4" />{" "}{tr("Add station")}
             </button>
           </div>
         </div>

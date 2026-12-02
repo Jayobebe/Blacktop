@@ -1,9 +1,10 @@
+import { PageHeader } from '@/components/PageHeader';
 import { DemoLockNote, useDemoLocked } from '@/components/DemoLock';
 import { shareOrigin } from '@/lib/platform';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowLeft, Check, Crown, Heart, LogOut, Map as MapIcon, Trophy, Users } from 'lucide-react';
+import { Check, Crown, Heart, LogOut, Map as MapIcon, Trophy, Users } from 'lucide-react';
 import { ACCENT_COLORS, useSettings } from '@/features/settings';
 import { useProfile } from '@/features/profile';
 import { useGridlockLobby } from '@/features/arcade/hooks/useGridlockLobby';
@@ -337,16 +338,10 @@ export default function ArcadeGridlock() {
 }
 
 function Header({ title, onBack }: { title: string; onBack: () => void }) {
+  // The one page header (the art bible), with the page's own padding round it.
   return (
-    <header className="relative flex items-center justify-center px-4 pt-4 pb-3 flex-shrink-0">
-      <button
-        onClick={onBack}
-        className="absolute left-4 top-3.5 p-2.5 rounded-xl bg-card/50 border border-border/30 hover:bg-secondary transition-colors touch-target"
-        aria-label={tr("Back")}
-      >
-        <ArrowLeft className="w-5 h-5" />
-      </button>
-      <h1 className="text-lg font-bold tracking-tight text-white">{title}</h1>
-    </header>
+    <div className="px-4 pt-4 flex-shrink-0">
+      <PageHeader title={title} onBack={onBack} className="mb-3" />
+    </div>
   );
 }

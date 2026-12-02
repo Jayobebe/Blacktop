@@ -96,19 +96,19 @@ function GpsIndicator({ gpsStatus }: { gpsStatus: GpsStatus }) {
     if (accuracy !== null && accuracy <= 10) {
       SignalIcon = SignalHigh;
       signalColor = 'text-emerald-400';
-      title = tr("GPS: Excellent (±{0})", [metresText(accuracy)]);
+      title = tr("GPS: excellent (±{0})", [metresText(accuracy)]);
     } else if (accuracy !== null && accuracy <= 30) {
       SignalIcon = SignalMedium;
       signalColor = 'text-accent';
-      title = tr("GPS: Good (±{0})", [metresText(accuracy)]);
+      title = tr("GPS: good (±{0})", [metresText(accuracy)]);
     } else if (accuracy !== null && accuracy <= 100) {
       SignalIcon = SignalLow;
       signalColor = 'text-yellow-400';
-      title = tr("GPS: Fair (±{0})", [metresText(accuracy)]);
+      title = tr("GPS: fair (±{0})", [metresText(accuracy)]);
     } else {
       SignalIcon = SignalLow;
       signalColor = 'text-orange-400';
-      title = accuracy ? tr("GPS: Weak (±{0})", [metresText(accuracy)]) : tr("GPS: Active");
+      title = accuracy ? tr("GPS: weak (±{0})", [metresText(accuracy)]) : tr("GPS: active");
     }
   } else if (isStale) {
     signalColor = 'text-destructive/70';

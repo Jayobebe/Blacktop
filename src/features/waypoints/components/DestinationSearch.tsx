@@ -730,7 +730,7 @@ export function DestinationSearch({
             className="w-full mt-3 h-10 text-sm font-medium"
           >
             <Plus className="w-4 h-4 mr-2" />
-            {tr("Add Stop")}
+            {tr("Add stop")}
           </Button>
         )}
       </div>

@@ -4,6 +4,7 @@ import { useGForce } from '@/hooks/useGForce';
 import { haptics } from '@/lib/haptics';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { SlidingPill } from '@/components/SlidingPill';
 import { Button } from '@/components/ui/button';
 import { saveModeBest, saveScore, useArcadeScores, useModeBests } from '../../hooks/useArcadeScores';
 import { payArcadeGame } from '@/features/switchback/light';
@@ -159,7 +160,7 @@ function Gauge({ e, center, caption, sub }: { e: Engine; center: React.ReactNode
   const pk2 = polar(peakAngle, R + 9);
 
   return (
-    <div className="relative w-full max-w-[340px] mx-auto">
+    <div className="relative w-full max-w-[340px] short:max-w-[min(340px,calc((100dvh-10rem)*1.27))] mx-auto">
       <svg viewBox="0 0 300 236" className="w-full h-auto overflow-visible" aria-hidden>
         <defs>
           <filter id="hh-glow" x="-50%" y="-50%" width="200%" height="200%">
@@ -468,22 +469,25 @@ export function HitHeavy() {
   const modeInfo = MODES.find(m => m.id === mode)!;
 
   return (
-    <div className="flex-1 flex flex-col gap-4 pb-4 min-h-0">
+    <div className="flex-1 flex flex-col gap-4 pb-4 min-h-0 short:grid short:grid-cols-2 short:gap-x-4 short:gap-y-3 short:content-start">
       {/* Mode picker */}
       <PageTips
         page="hit-heavy"
         when={!sensorOn}
         tips={[{ target: '[data-tip="hh-modes"]', text: tr("Three ways to play. Classic is the one your crew board ranks: your hardest single punch.") }]}
       />
-      <div data-tip="hh-modes" className={cn('grid grid-cols-3 gap-1 p-1 rounded-2xl bg-card/50 border border-white/[0.06]', sensorOn && 'opacity-50 pointer-events-none')}>
+      <div data-tip="hh-modes" role="tablist" className={cn('relative grid grid-cols-3 gap-1 p-1 rounded-2xl bg-card/50 border border-white/[0.06]', sensorOn && 'opacity-50 pointer-events-none')}>
+        <SlidingPill className="rounded-xl" />
         {MODES.map(m => (
           <button
             key={m.id}
             type="button"
+            role="tab"
+            aria-selected={mode === m.id}
             onClick={() => pickMode(m.id)}
             className={cn(
-              'pressable flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-medium transition-colors',
-              mode === m.id ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
+              'pressable relative z-[1] flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-medium transition-colors',
+              mode === m.id ? 'text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <m.icon className="w-3.5 h-3.5" />
@@ -493,7 +497,7 @@ export function HitHeavy() {
       </div>
 
       {/* Machine */}
-      <div className="rounded-3xl bg-card/50 border border-white/[0.06] px-4 pt-4 pb-3 flex flex-col gap-3">
+      <div className="rounded-3xl bg-card/50 border border-white/[0.06] px-4 pt-4 pb-3 flex flex-col gap-3 short:col-start-1 short:row-start-1 short:row-span-6 short:pt-3">
         <Gauge e={e} center={center} caption={caption} sub={sub} />
 
         {/* Time left */}

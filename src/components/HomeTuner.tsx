@@ -567,7 +567,7 @@ function TunerStrip({ channels, active, onHold, className }: { channels: Channel
       )}
     >
       {/* The words fade out at either edge. */}
-      <div className="absolute inset-0 [mask-image:linear-gradient(90deg,transparent,black_14%,black_86%,transparent)]">
+      <div className="absolute inset-0 [mask-image:linear-gradient(90deg,transparent_8%,black_22%,black_78%,transparent_92%)]">
         <div ref={track} className="absolute inset-y-0 left-0 flex will-change-transform">
           {loop.map((c, i) => {
             const Icon = c.icon ?? ICON[c.id];

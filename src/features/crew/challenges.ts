@@ -17,7 +17,9 @@ export type CrewUnits = { distance: DistanceUnit; speed: SpeedUnit };
 
 const KM_PER_MILE = 1.60934;
 const distLabel = (u: CrewUnits) => (u.distance === 'km' ? 'km' : 'mi');
-const speedLabel = (u: CrewUnits) => (u.speed === 'kph' ? 'kph' : 'mph');
+const speedLabel = (u: CrewUnits) => (u.speed === 'kph' ? 'km/h' : 'mph');
+/** One decimal under 100, whole with separators above: "42.5", "4,121". */
+const distanceFigure = (v: number) => (v < 100 ? v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(v).toLocaleString());
 const inDistance = (miles: number, u: CrewUnits) => (u.distance === 'km' ? miles * KM_PER_MILE : miles);
 
 /** A target distance in the rider's units, kept a round figure ("350 mi", "560 km", "3,200 km"). */
@@ -32,7 +34,7 @@ export function challengeScore(metric: ChallengeMetric | 'month_distance', v: nu
   switch (metric) {
     case 'distance':
     case 'longest_ride':
-      return `${inDistance(v, u).toFixed(1)} ${distLabel(u)}`;
+      return `${distanceFigure(inDistance(v, u))} ${distLabel(u)}`;
     case 'month_distance':
       return `${Math.round(inDistance(v, u)).toLocaleString()} ${distLabel(u)}`;
     case 'top_speed':

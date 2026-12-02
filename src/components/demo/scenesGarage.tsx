@@ -203,7 +203,7 @@ export function AfterRideScene() {
   const landed = win(t, 5.9, 6.6, 0.25);
   const rows: [string, string][] = [
     [tr("Max Spd"), `${u.speed(104)} ${u.speedLabel}`],
-    [tr("Max Lean"), '44°'],
+    [tr("Max lean"), '44°'],
     [tr("Distance"), `${u.miles1(45.2)} ${u.distLabel.toUpperCase()}`],
     [tr("Duration"), '1:23:45'],
     [tr("Avg Spd"), `${u.speed(32)} ${u.speedLabel}`],

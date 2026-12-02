@@ -1,4 +1,5 @@
 import type { SpeedUnit, DistanceUnit } from '@/features/settings';
+import { tr } from '@/lib/i18n';
 
 const MPH_TO_KPH = 1.60934;
 const MILES_TO_KM = 1.60934;
@@ -23,7 +24,7 @@ export function formatDistance(miles: number, unit: DistanceUnit = 'miles'): str
   if (value < 10) {
     return value.toFixed(1);
   }
-  return Math.round(value).toString();
+  return Math.round(value).toLocaleString();
 }
 
 export function formatSpeed(mph: number, unit: SpeedUnit = 'mph'): number {
@@ -59,7 +60,7 @@ export function formatCompactDuration(seconds: number): string {
 }
 
 export function getSpeedLabel(unit: SpeedUnit = 'mph'): string {
-  return unit === 'kph' ? 'KPH' : 'MPH';
+  return unit === 'kph' ? tr("km/h") : tr("mph");
 }
 
 export function getDistanceLabel(unit: DistanceUnit = 'miles'): string {
