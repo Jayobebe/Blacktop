@@ -10,6 +10,9 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { tr } from '@/lib/i18n';
 import { isDemoModeActive, onDemoModeChange, DEMO_BIKE_ID } from '@/lib/demoMode';
+import { getBinder, subscribeBinder, YOU } from '@/features/binder/lib/binderStore';
+import { docName } from '@/features/binder/lib/kinds';
+import { homeCountry } from '@/lib/riderCountry';
 import type { Country, VehicleRecord } from '../../../../supabase/functions/vehicle-check/providers';
 
 export type { Country, VehicleRecord };
@@ -61,6 +64,14 @@ function demoChecks() {
   return demo;
 }
 if (typeof window !== 'undefined') onDemoModeChange(() => listeners.forEach((l) => l()));
+// The Binder's dates are folded into `checkDates`: a new snapshot when it changes, so everything reading the dates redraws.
+if (typeof window !== 'undefined') {
+  subscribeBinder(() => {
+    checks = { ...checks };
+    if (demo) demo = { ...demo };
+    listeners.forEach((l) => l());
+  });
+}
 
 const snapshot = () => (isDemoModeActive() ? demoChecks() : checks);
 export const useOfficialChecks = () =>
@@ -126,7 +137,9 @@ export function inspectionName(country: Country): string {
 export interface CheckDate {
   bikeId: string;
   bikeName: string;
-  kind: 'tax' | 'mot';
+  /** A Binder document's date is `doc` (its id in `docId`; `bikeId` is `you` for the rider's own). */
+  kind: 'tax' | 'mot' | 'doc';
+  docId?: string;
   name: string;
   day: string;
   /** Days left (negative: past). */
@@ -151,11 +164,21 @@ export function checkDates(bikes: Array<{ id: string; name: string }>, all: Reco
     add('mot', inspectionName(c.country), c.vehicle.inspection?.expires);
     add('tax', tr("Vehicle tax"), c.vehicle.tax?.due);
   }
+  // The Binder's documents with a date: the vehicles' and the rider's own.
+  const owners = new Map<string, string>([...bikes.map((b) => [b.id, b.name] as const), [YOU, tr("You")]]);
+  const country = homeCountry();
+  for (const d of getBinder().docs) {
+    if (!d.expires || !owners.has(d.owner)) continue;
+    // A record looked up in the register says the same date: say it once.
+    if (out.some((o) => o.bikeId === d.owner && o.day === d.expires && ((o.kind === 'mot' && d.kind === 'inspection') || (o.kind === 'tax' && d.kind === 'tax')))) continue;
+    const left = daysUntil(d.expires);
+    if (left >= STALE_DAYS) out.push({ bikeId: d.owner, bikeName: owners.get(d.owner)!, kind: 'doc', docId: d.id, name: docName(d, country), day: d.expires, left });
+  }
   return out.sort((a, b) => a.day.localeCompare(b.day));
 }
 
-/** Where a record's date is looked after. */
-export const checksUrl = (bikeId: string) => `/garage?tab=checks&bike=${bikeId}`;
+/** Where a record's date is looked after: the vehicle's Binder (its register check is clipped in at the front), or the rider's own. */
+export const checksUrl = (bikeId: string) => (bikeId === YOU ? '/binder' : `/garage?tab=binder&bike=${bikeId}`);
 
 /** "MOT runs out in 12 days", as it's said everywhere. */
 export function checkDateText(d: CheckDate): string {

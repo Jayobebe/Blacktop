@@ -457,7 +457,7 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
     // Its official record: tax or inspection running out (any vehicle of theirs, so one not being ridden isn't missed).
     for (const d of checkDates(bikes, checks).filter((x) => x.left <= CHECK_WARN_DAYS).slice(0, 2)) {
       faces.push(
-        <div key={`check-${d.bikeId}-${d.kind}`}>
+        <div key={`check-${d.bikeId}-${d.docId ?? d.kind}`}>
           {head}
           <button
             type="button"
@@ -990,7 +990,7 @@ function UpNextCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   // Tax and inspections on the vehicles' records (one the rider put on as a reminder is there already).
   for (const d of checkDates(bikes, checks)) {
     if (d.day < today || d.day > until || items.some((i) => i.kind === 'reminder' && i.type === d.kind && i.day === d.day && i.notes === d.bikeName)) continue;
-    next.push({ key: `record-${d.bikeId}-${d.kind}`, day: d.day, at: itemTime({ day: d.day }), title: tr("{0} runs out", [d.name]), sub: d.bikeName });
+    next.push({ key: `record-${d.bikeId}-${d.docId ?? d.kind}`, day: d.day, at: itemTime({ day: d.day }), title: tr("{0} runs out", [d.name]), sub: d.bikeName });
   }
   next.sort((a, b) => a.at - b.at);
   const faces = next.slice(0, 4).map((n) => {

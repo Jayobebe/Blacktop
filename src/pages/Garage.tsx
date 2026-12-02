@@ -42,7 +42,8 @@ import { useExperience } from '@/features/experience';
 import { HeaderButton } from '@/components/PageHeader';
 
 
-import { tr, lowerName } from '@/lib/i18n';
+import { tr, lowerName, getLanguage } from '@/lib/i18n';
+import { Binder, deleteDocPhotos, removeOwner } from '@/features/binder';
 import { kmText } from '@/lib/units';
 
 export default function Garage() {
@@ -65,7 +66,8 @@ export default function Garage() {
   // Opened from a service reminder (Blacktop Console): straight to that vehicle's Maintenance tab.
   const [params] = useSearchParams();
   const wantTab = params.get('tab');
-  const openTab = wantTab === 'maint' || wantTab === 'checks' ? wantTab : 'stats';
+  // `checks` is the Binder's old name (links in older reminders); the register check is clipped in at the Binder's front.
+  const openTab = wantTab === 'maint' ? 'maint' : wantTab === 'binder' || wantTab === 'checks' ? 'binder' : 'stats';
   const [tab, setTab] = useState(openTab);
   const wantBike = params.get('bike');
   useEffect(() => {
@@ -191,7 +193,7 @@ export default function Garage() {
         scroll
         when={!!activeBike && !addOpen}
         tips={[
-          { target: '[data-tip="garage-tabs"]', text: tr("Two tabs: this vehicle's stats, and its maintenance, which warns you when a service is due.") },
+          { target: '[data-tip="garage-tabs"]', text: tr("Three tabs: this vehicle's stats, its maintenance (it warns you when a service is due) and its Binder of documents.") },
           { target: '[data-tip="garage-logbook"]', text: tr("The logbook holds every ride and service for this vehicle. Selling it? The hand-over at the back passes the history to the new owner.") },
         ]}
       />
@@ -199,7 +201,14 @@ export default function Garage() {
         page="garage-checks"
         scroll
         when={showChecks && !addOpen}
-        tips={[{ target: '[data-tip="garage-tabs"]', text: tr("Checks looks your vehicle up in the official register: tax, inspections and recalls, with a tap to put the dates on your calendar.") }]}
+        tips={[{ target: '[data-tip="garage-tabs"]', text: tr("The Binder looks your vehicle up in the official register: tax, inspections and recalls, with a tap to put the dates on your calendar.") }]}
+      />
+      <PageTips
+        page="garage-binder"
+        when={tab === 'binder' && !!activeBike && !addOpen}
+        tips={[
+          { target: '[data-tip="binder"]', text: tr("Keep photos of this vehicle's documents here, locked with your alarm pattern. Their dates go on your calendar with reminders.") },
+        ]}
       />
       <LogbookReceiver
         trigger={(open) => {
@@ -351,18 +360,16 @@ export default function Garage() {
         </div>
       ) : (
         <div className="mt-4 flex-1 min-h-0">
-          <Tabs value={tab === 'checks' && !showChecks ? 'stats' : tab} onValueChange={setTab} className="w-full">
-            <TabsList data-tip="garage-tabs" className={cn('grid w-full', showChecks ? 'grid-cols-3' : 'grid-cols-2')}>
+          <Tabs value={tab} onValueChange={setTab} className="w-full">
+            <TabsList data-tip="garage-tabs" className="grid w-full grid-cols-3">
               <TabsTrigger value="stats">{tr("Stats")}</TabsTrigger>
               {/* Glows while a service is overdue or due soon and the tab isn't open: the way to it from Home's glow. */}
               <TabsTrigger value="maint" className={cn(tab !== 'maint' && dueItems(activeBike.maintenance, stats.odometerKm).length > 0 && 'news-glow')}>
                 {tr("Maintenance")}
               </TabsTrigger>
-              {showChecks && (
-                <TabsTrigger value="checks" className={cn(tab !== 'checks' && dueChecks.length > 0 && 'news-glow')}>
-                  {tr("Checks")}
-                </TabsTrigger>
-              )}
+              <TabsTrigger value="binder" className={cn(tab !== 'binder' && dueChecks.length > 0 && 'news-glow')}>
+                {tr("Binder")}
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="stats" className="mt-3">
               <StatsPanel stats={stats} baseOdometerKm={activeBike.baseOdometerKm} />
@@ -370,11 +377,13 @@ export default function Garage() {
             <TabsContent value="maint" className="mt-3">
               <MaintenanceList bike={activeBike} odometerKm={stats.odometerKm} />
             </TabsContent>
-            {showChecks && (
-              <TabsContent value="checks" className="mt-3">
-                <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />
-              </TabsContent>
-            )}
+            <TabsContent value="binder" className="mt-3 space-y-4">
+              {/* The register's answer, clipped in at the Binder's front where there's a register. */}
+              {showChecks && <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />}
+              <div data-tip="binder">
+                <Binder bike={activeBike} lang={getLanguage()} />
+              </div>
+            </TabsContent>
           </Tabs>
 
           <div className="mt-4 pt-3 border-t border-border/30 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -426,6 +435,7 @@ export default function Garage() {
                   <AlertDialogAction
                     onClick={() => {
                       forgetCheck(activeBike.id);
+                      void deleteDocPhotos(removeOwner(activeBike.id));
                       deleteBike(activeBike.id);
                       toast.success(tr("Vehicle removed"));
                     }}

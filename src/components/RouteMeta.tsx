@@ -97,6 +97,7 @@ function metaFor(path: string): Meta {
     [/^\/wrapped\//, 'Wrapped'],
     [/^\/calendar$/, 'Blacktop Calendar'],
     [/^\/storage$/, 'Storage'],
+    [/^\/binder$/, 'Binder'],
     [/^\/whats-new$/, "What's new"],
   ];
   const hit = names.find(([re]) => re.test(p));

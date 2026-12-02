@@ -39,6 +39,7 @@ export default function PrivacyPolicy() {
             <li>{tr("Your emergency contact's name and number, if you add one (used only to open a text from your own phone after a crash)")}</li>
             <li>{tr("Your vehicles' ledger: what you spent, the parts fitted, receipt photos you add")}</li>
             <li>{tr("Your Medical ID, if you fill one in (shown on your own crash screens; sent to riders in your convoy with a rescue call only if you switch that on, over the live link, never stored on our servers; in a backup only if you include it)")}</li>
+            <li>{tr("Your Binder: photos of your documents and their details, locked with your alarm pattern and kept on this phone only (never sent to our servers; the details in a backup only if you include them, the photos never)")}</li>
             <li>{tr("Your saved places, recent destinations and where the map was last centred")}</li>
             <li>{tr("Offline map areas you download")}</li>
             <li>{tr("Your unlock pattern for the anti-theft alarm and Public Road Privacy, kept only as a one-way hash (the pattern itself is never stored or sent)")}</li>

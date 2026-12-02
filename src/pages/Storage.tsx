@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Film, Image as ImageIcon, Map as MapIcon, Layers, Radio, Mic, Archive, Trash2, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Film, Image as ImageIcon, Map as MapIcon, Layers, Radio, Mic, Archive, FolderLock, Trash2, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { useDemoMode } from '@/lib/demoMode';
 import { deletePhotos, listPhotos } from '@/features/ride/lib/ridePhotoStore';
+import { docPhotosSize } from '@/features/binder/lib/binderPhotos';
 import { listRideOverlays, deleteRideOverlayBlob } from '@/lib/overlayStore';
 import { bytesText, localStorageBytes, requestPersist, storageEstimate, storagePersisted } from '@/lib/storageEstimate';
 import { usePilotVoice, removePilotVoice } from '@/lib/pilotVoice';
@@ -23,10 +24,11 @@ import { PageTips } from '@/features/guide';
 import { PixelLoader } from '@/components/PixelLoader';
 
 const DAY = 86_400_000;
-type Cat = 'videos' | 'photos' | 'packs' | 'cache' | 'radio' | 'voice' | 'data';
+type Cat = 'videos' | 'photos' | 'binder' | 'packs' | 'cache' | 'radio' | 'voice' | 'data';
 const COLOR: Record<Cat, string> = {
   videos: 'hsl(330 80% 65%)',
   photos: 'hsl(355 75% 68%)',
+  binder: 'hsl(28 70% 62%)',
   packs: 'hsl(212 80% 66%)',
   cache: 'hsl(190 55% 52%)',
   radio: 'hsl(38 92% 55%)',
@@ -61,13 +63,15 @@ export default function StoragePage() {
   const [est, setEst] = useState<{ usage: number; quota: number } | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [data, setData] = useState(0);
+  const [binder, setBinder] = useState(0);
   const [loading, setLoading] = useState(true);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [working, setWorking] = useState(false);
 
   const load = useCallback(async () => {
-    const [ph, v, t, e, k, sc] = await Promise.all([listPhotos(), listRideOverlays(), tileCacheSizes(), storageEstimate(), storagePersisted(), speedCellBytes()]);
+    const [ph, v, t, e, k, sc, bd] = await Promise.all([listPhotos(), listRideOverlays(), tileCacheSizes(), storageEstimate(), storagePersisted(), speedCellBytes(), docPhotosSize()]);
     setPhotos(ph);
+    setBinder(bd);
     setVideos(v.sort((a, b) => b.createdAt - a.createdAt));
     // The speed-limit map's cells count as map cache: kept from riding, fetched again as needed.
     setTiles({ ...t, cache: t.cache + sc });
@@ -85,6 +89,7 @@ export default function StoragePage() {
   const sizes: Record<Cat, number> = {
     videos: videos.reduce((n, v) => n + v.size, 0),
     photos: photos.reduce((n, p) => n + p.size, 0),
+    binder,
     packs: Math.max(tiles.pinned, packs.reduce((n, p) => n + (p.bytes || 0), 0)),
     cache: tiles.cache,
     radio: stations.reduce((n, s) => n + radioBytes(s), 0),
@@ -302,6 +307,13 @@ export default function StoragePage() {
               {tr("Remove the pilot voice")}
             </Button>
           )}
+        </Row>
+
+        {/* The Binder's photos: the rider's documents. Cleared from the Binder itself, a sleeve at a time, never from here. */}
+        <Row cat="binder" Icon={FolderLock} title={tr("Binder")} size={sizes.binder} text={tr("Your photos of your documents. Take a sleeve out of the Binder to delete its photos.")}>
+          <div className="mt-2">
+            <Button variant="outline" size="sm" onClick={() => navigate('/binder')} className="h-11 rounded-xl text-xs w-full">{tr("Open the Binder")}</Button>
+          </div>
         </Row>
 
         <Row cat="data" Icon={Archive} title={tr("Rides and everything else")} size={sizes.data} text={tr("Rides, garage, logbook, cards, calendar and settings: what a backup carries. Small, and not cleared from here.")}>

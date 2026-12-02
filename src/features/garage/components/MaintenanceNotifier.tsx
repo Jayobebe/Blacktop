@@ -114,12 +114,12 @@ export function MaintenanceNotifier() {
   useEffect(() => {
     const due = checkDates(bikes, checks).filter((d) => d.left <= CHECK_WARN_DAYS);
     const stage = (left: number) => (left < 0 ? 'over' : left <= 7 ? 'week' : 'month');
-    setGarageDue('checks', due.map((d) => `${d.bikeId}:${d.kind}:${d.day}:${stage(d.left)}`));
+    setGarageDue('checks', due.map((d) => `${d.bikeId}:${d.docId ?? d.kind}:${d.day}:${stage(d.left)}`));
     if (demo) return;
     const told = readNotified() as Record<string, string>;
     let changed = false;
     for (const d of due) {
-      const key = `check:${d.bikeId}:${d.kind}:${d.day}:${stage(d.left)}`;
+      const key = `check:${d.bikeId}:${d.docId ?? d.kind}:${d.day}:${stage(d.left)}`;
       if (told[key]) continue;
       told[key] = 'warn';
       changed = true;

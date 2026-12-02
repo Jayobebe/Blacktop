@@ -43,6 +43,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-02b',
+      version: '1.42',
+      lines: [
+        { icon: 'garage', text: tr("The Binder: photos of your documents in sleeves, locked with your alarm pattern, their dates on your calendar.") },
+        { icon: 'globe', text: tr("Going abroad? The Binder lists what to carry and what each of 64 countries asks of visitors, from official pages.") },
+        { icon: 'rescue', text: tr("Call your breakdown cover from the safety sheet, without opening the Binder.") },
+      ],
+    },
+    {
       id: '2026-12-02',
       version: '1.41',
       lines: [

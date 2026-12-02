@@ -27,6 +27,7 @@ test.describe('signed in', () => {
     ['/world', /world/i],
     ['/whats-new', /what's new/i],
     ['/storage', /storage/i],
+    ['/binder', /binder/i],
     ['/arcade', /arcade/i],
     ['/track', /track/i],
     ['/solo-lobby', /.+/],

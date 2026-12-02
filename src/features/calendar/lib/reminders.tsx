@@ -49,7 +49,7 @@ function remindersFor(items: CalendarItem[], longRoutes: Set<string>, checks: Ch
     const own = items.some((i) => i.kind === 'reminder' && i.notify && i.type === d.kind && i.day === d.day && i.notes === d.bikeName);
     for (const n of own ? [30, 7] : [30, 7, 1]) {
       const body = n === 1 ? tr("{0} runs out tomorrow", [d.name]) : tr("{0} runs out in {1} days", [d.name, n]);
-      add(`check:${d.bikeId}:${d.kind}:${d.day}:${n}`, at(addDays(d.day, -n), '09:00'), d.bikeName, body, checksUrl(d.bikeId));
+      add(`check:${d.bikeId}:${d.docId ?? d.kind}:${d.day}:${n}`, at(addDays(d.day, -n), '09:00'), d.bikeName, body, checksUrl(d.bikeId));
     }
   }
   return out.sort((a, b) => a.due_at.localeCompare(b.due_at)).slice(0, 200);

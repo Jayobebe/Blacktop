@@ -124,6 +124,7 @@ const PlanRoute = lazyPage(() => import("./pages/PlanRoute"));
 const TripDetail = lazyPage(() => import("./pages/TripDetail"));
 const CalendarPage = lazyPage(() => import("./pages/Calendar"));
 const StoragePage = lazyPage(() => import("./pages/Storage"));
+const BinderPage = lazyPage(() => import("./pages/BinderPage"));
 const WhatsNewPage = lazyPage(() => import("./pages/WhatsNew"));
 const PrivacyPolicy = lazyPage(() => loadLocaleExtra().then(() => import("./pages/PrivacyPolicy")));
 const Terms = lazyPage(() => loadLocaleExtra().then(() => import("./pages/Terms")));
@@ -356,6 +357,7 @@ function AppRoutes() {
       <Route path="/trip/:id" element={<TripDetail />} />
       <Route path="/calendar" element={<CalendarPage />} />
       <Route path="/storage" element={<StoragePage />} />
+      <Route path="/binder" element={<BinderPage />} />
       <Route path="/whats-new" element={<WhatsNewPage />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<Terms />} />

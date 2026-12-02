@@ -1,5 +1,6 @@
 import { discordWorksIn, useHereCountry } from '@/lib/riderCountry';
 import { HoldRescueButton } from './HoldRescueButton';
+import { BreakdownCallButton } from '@/features/binder/components/BreakdownCallButton';
 import { RescueDrillButton } from './RescueDrill';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -272,6 +273,9 @@ function SafetyPanel({
       </div>}
 
       <RescueDrillButton onOpen={onClose} />
+
+      {/* Stranded rather than hurt: the breakdown cover from the Binder, one tap (no pattern needed to ring it). */}
+      <BreakdownCallButton />
 
       {/* A rescue call without starting a ride: burn orange with the R, as rescue is everywhere. */}
       <HoldRescueButton

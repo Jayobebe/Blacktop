@@ -18,12 +18,14 @@ import {
 } from '@/features/settings';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { BreakdownCallButton, setBinderInBackup, useBinder } from '@/features/binder';
 import { Input } from '@/components/ui/input';
 import { BTLogo } from '@/components/BTLogo';
 import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Spline, Lock,
   Maximize,
   HardDrive, ChevronRight,
   Ban,
+  FolderLock,
 } from 'lucide-react';
 import { askNimiqFullscreen, canNimiqFullscreen, useNimiqFullscreen } from '@/lib/nimiqFullscreen';
 import { clearAlarmPattern, hasAlarmPattern, requestPattern } from '@/features/alarm';
@@ -76,6 +78,7 @@ const IS_IOS =
 export default function Settings() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const binder = useBinder();
   const whatsNew = useWhatsNew();
   const { profile, updateName, resetIdentity } = useProfile();
   const { preferredNavApp, updateNavApp } = useNavigation();
@@ -795,6 +798,27 @@ export default function Settings() {
             {/* What someone helping after a crash should know, on the crash screens. */}
             <div className="pt-4 border-t border-border/30" data-tip="settings-medical">
               <MedicalIdSettings />
+            </div>
+
+            {/* The rider's own documents (licence, breakdown cover, ID), in the Binder's "You" compartment. */}
+            <div className="pt-4 border-t border-border/30">
+              <button
+                type="button"
+                onClick={() => navigate('/binder')}
+                className="w-full flex items-center gap-3 rounded-xl frost-accent bg-card/60 px-3 py-3 text-left touch-target"
+              >
+                <FolderLock className="w-5 h-5 text-accent shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium">{tr("Binder")}</span>
+                  <span className="block text-[11px] text-muted-foreground">{tr("Your licence, breakdown cover and ID, locked with your alarm pattern.")}</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+              </button>
+              <BreakdownCallButton className="mt-2" />
+              <label className="mt-3 flex items-center justify-between gap-3">
+                <span className="text-[12px] text-muted-foreground leading-snug">{tr("Include the Binder's details in backups. Its photos never leave this phone.")}</span>
+                <Switch checked={!!binder.inBackup} onCheckedChange={(on) => setBinderInBackup(on)} />
+              </label>
             </div>
 
             {/* Practice run: the crash check, then what a real call depends on and reaches. */}

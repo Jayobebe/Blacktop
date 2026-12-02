@@ -34,6 +34,8 @@ const LEFT_OUT = new Set([
   'blacktop_garage_seen',
   // Medical ID: only when the rider includes it (its own `inBackup`, see `medicalInBackup`).
   'blacktop_medical_id',
+  // The Binder: details only when ticked, the same way (its photos are in IndexedDB and never travel).
+  'blacktop_binder',
   'blacktop_calendar_crew',
   'blacktop_stopwatch',
   // Blacktop Console: the forecast, what the pip last showed, where the crew board stood (all of the moment).
@@ -100,6 +102,18 @@ function medicalInBackup(value: unknown): value is string {
   }
 }
 
+/** The Binder's details travel the same way, without the ids of photos that stay behind. */
+const BINDER_KEY = 'blacktop_binder';
+function binderForBackup(value: unknown): string | null {
+  if (!medicalInBackup(value)) return null;
+  try {
+    const b = JSON.parse(value);
+    return JSON.stringify({ ...b, docs: Array.isArray(b.docs) ? b.docs.map((d: Record<string, unknown>) => ({ ...d, photos: [] })) : [] });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * SwitchBack keeps everything under one key (`switchback/lib/store.ts`): what the
  * server said (cards held, their condition), a battle in progress, and the
@@ -161,6 +175,8 @@ export function makeBackup(): Backup {
   if (picks) keys[VAULT_KEY] = picks;
   const medical = localStorage.getItem(MEDICAL_KEY);
   if (medicalInBackup(medical)) keys[MEDICAL_KEY] = medical;
+  const binder = binderForBackup(localStorage.getItem(BINDER_KEY));
+  if (binder) keys[BINDER_KEY] = binder;
   return { app: 'blacktop', kind: 'backup', v: 1, at: new Date().toISOString(), keys };
 }
 
@@ -185,6 +201,8 @@ export function parseBackup(text: string): Backup | null {
     const keys: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.keys)) if (inBackup(k) && typeof v === 'string') keys[k] = v;
     if (medicalInBackup(raw.keys[MEDICAL_KEY])) keys[MEDICAL_KEY] = raw.keys[MEDICAL_KEY] as string;
+    const binder = binderForBackup(raw.keys[BINDER_KEY]);
+    if (binder) keys[BINDER_KEY] = binder;
     // Only the choices are ever taken from a file's SwitchBack entry, whatever else it holds.
     const picks = typeof raw.keys[VAULT_KEY] === 'string' ? vaultPicks(raw.keys[VAULT_KEY]) : null;
     if (picks) keys[VAULT_KEY] = picks;

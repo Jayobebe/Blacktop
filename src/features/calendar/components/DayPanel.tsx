@@ -105,12 +105,12 @@ function EventRow({ e }: { e: CalEvent }) {
     actions.push(<Small key="maint" onClick={() => navigate(`/garage?tab=maint&bike=${bike.id}`)}><Wrench className="w-3.5 h-3.5" />{tr("Maintenance")}</Small>);
     if (item) actions.push(<ServiceDoneButton key="done" bike={bike} item={item} odometerKm={stats.odometerKm} />);
   }
-  if (e.record) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(e.record!))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Checks")}</Small>);
+  if (e.record) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(e.record!))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Binder")}</Small>);
   // A tax or inspection reminder put on from a vehicle's record goes back to it.
   if (e.kind === 'reminder' && e.item?.kind === 'reminder' && (e.item.type === 'mot' || e.item.type === 'tax')) {
     const notes = e.item.notes;
     const of = bikes.find((b) => b.name === notes);
-    if (of && checks[of.id]) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(of.id))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Checks")}</Small>);
+    if (of && checks[of.id]) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(of.id))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Binder")}</Small>);
   }
   if (e.kind === 'spectre') actions.push(<Small key="v" onClick={() => navigate('/world?vault=1')}>{tr("Vault")}</Small>);
   if (e.kind === 'serviced' || e.kind === 'logbook') actions.push(<Small key="g" onClick={() => navigate('/garage')}>{tr("Garage")}</Small>);

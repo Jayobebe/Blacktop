@@ -299,7 +299,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
     if (settings.garageEnabled) {
       for (const d of checkDates(bikes, checks)) {
         if (items.some((i) => i.kind === 'reminder' && i.type === d.kind && i.day === d.day && i.notes === d.bikeName)) continue;
-        push({ id: `record:${d.bikeId}:${d.kind}`, day: d.day, kind: 'record', filter: 'vehicle', title: tr("{0} runs out", [d.name]), sub: d.bikeName, color: d.left < 0 ? COLORS.overdue : COLORS.reminder, icon: BadgeCheck, record: d.bikeId });
+        push({ id: `record:${d.bikeId}:${d.docId ?? d.kind}`, day: d.day, kind: 'record', filter: 'vehicle', title: tr("{0} runs out", [d.name]), sub: d.bikeName, color: d.left < 0 ? COLORS.overdue : COLORS.reminder, icon: BadgeCheck, record: d.bikeId });
       }
       for (const b of bikes) {
         const c = checks[b.id];
