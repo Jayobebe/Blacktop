@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { aggregateRides, emptyAggregate, mergeAggregates, type BurnedAggregate } from '@/features/ride/lib/tripBurner';
 import type { RideSession } from '@/types/blacktop';
 import { useDemoMode, DEMO_BIKE_ID, DEMO_LOGBOOK } from '@/lib/demoMode';
-import type { InheritedLog, LogNote, LogRide } from '../types';
+import type { InheritedLog, LogJob, LogNote, LogRide } from '../types';
 
 /**
  * Per-vehicle history inherited from previous owners, keyed by the local
@@ -56,6 +56,38 @@ export function addLogNote(bikeId: string, note: Omit<LogNote, 'id' | 'at'>) {
 }
 
 export const NOTE_MAX_CHARS = 280;
+
+/** Clips a job record from the Manuals into a vehicle's logbook (creating its record if needed). */
+export function addLogJob(bikeId: string, job: Omit<LogJob, 'id' | 'at'>): LogJob {
+  const prev: InheritedLog = store[bikeId] ?? { owners: [], rides: [], archived: emptyAggregate() };
+  const entry: LogJob = { ...job, id: crypto.randomUUID(), at: Date.now(), note: job.note?.trim().slice(0, NOTE_MAX_CHARS) || undefined };
+  setInheritedLog(bikeId, { ...prev, jobs: [...(prev.jobs ?? []), entry] });
+  return entry;
+}
+
+/** Job records that came from another phone: only the known fields, as short text and plain numbers. */
+export function cleanJobs(raw: unknown): LogJob[] {
+  if (!Array.isArray(raw)) return [];
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  return raw.slice(0, 500).flatMap((j): LogJob[] => {
+    if (!j || typeof j !== 'object') return [];
+    const o = j as Record<string, unknown>;
+    const at = num(o.at);
+    const title = text(o.title, 120);
+    if (!at || !title) return [];
+    const cost = num(o.cost);
+    return [{
+      id: text(o.id, 64) || crypto.randomUUID(),
+      at,
+      title,
+      km: Math.max(0, num(o.km) ?? 0),
+      by: text(o.by, 60),
+      ...(cost != null && cost >= 0 ? { cost, currency: text(o.currency, 3) || undefined } : {}),
+      note: text(o.note, NOTE_MAX_CHARS) || undefined,
+    }];
+  });
+}
 
 export function clearAllLogbooks() {
   write({});

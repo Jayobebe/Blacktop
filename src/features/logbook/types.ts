@@ -33,6 +33,22 @@ export interface LogNote {
   text: string;
 }
 
+/** A job done from the Manuals, typed up and clipped into the logbook. Travels with the vehicle. */
+export interface LogJob {
+  id: string;
+  at: number;
+  /** The job's name, as it read on the day. */
+  title: string;
+  /** Odometer at the time, km. */
+  km: number;
+  /** Who did it. */
+  by: string;
+  /** What it cost, when the keeper typed it in (left out of a hand-over without costs). */
+  cost?: number;
+  currency?: string;
+  note?: string;
+}
+
 export interface LogOwner {
   name: string;
   /** Epoch ms the vehicle came to them (garage add or hand-over). */
@@ -54,6 +70,8 @@ export interface InheritedLog {
   passport?: string;
   /** Remarks from every keeper; they travel with the vehicle. */
   notes?: LogNote[];
+  /** Job records from the Manuals. */
+  jobs?: LogJob[];
 }
 
 /** What travels from the old owner's phone to the new owner's. */

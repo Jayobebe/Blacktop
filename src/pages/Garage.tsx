@@ -44,6 +44,7 @@ import { HeaderButton } from '@/components/PageHeader';
 
 import { tr, lowerName, getLanguage } from '@/lib/i18n';
 import { Binder, deleteDocPhotos, removeOwner } from '@/features/binder';
+import { ManualsCover, ManualsView, deleteStepPhotos, jobDue, jobForItem, jobsFor, kindOf, removeVehicleManuals, type TrackPrefill } from '@/features/manuals';
 import { kmText } from '@/lib/units';
 
 export default function Garage() {
@@ -70,6 +71,8 @@ export default function Garage() {
   const openTab = wantTab === 'maint' ? 'maint' : wantTab === 'binder' || wantTab === 'checks' ? 'binder' : 'stats';
   const [tab, setTab] = useState(openTab);
   const wantBike = params.get('bike');
+  // `manual=<job>`: the Manuals open flicking to that job (the Console's "How to do it").
+  const wantManual = params.get('manual');
   useEffect(() => {
     if (wantBike && wantBike !== activeBikeId && bikes.some((b) => b.id === wantBike)) setActiveBike(wantBike);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,6 +87,9 @@ export default function Garage() {
   // Snapshot of the vehicle whose logbook is open: it stays open (showing the
   // hand-over result) even after a hand-over removes the vehicle.
   const [logbookBike, setLogbookBike] = useState<Bike | null>(null);
+  // The Manuals over the whole screen: opened at a job (from a service) or to pick one to track.
+  const [manuals, setManuals] = useState<{ job?: string; pick?: boolean } | null>(() => (wantManual ? { job: wantManual } : null));
+  const [maintPrefill, setMaintPrefill] = useState<TrackPrefill | null>(null);
   // Opened at a logbook section (the Console's fuel line: `?logbook=ledger&bike=<id>`).
   const openLogbookAt = params.get('logbook');
   useEffect(() => {
@@ -115,6 +121,18 @@ export default function Garage() {
   }, [activeBike, stats.odometerKm]);
 
   const exp = useExperience();
+  // The Manuals' side of the active vehicle: its kind, and whether a job in it is due (a flag on the cover).
+  const activeKind = activeBike ? kindOf(activeBike, exp.vehicles) : null;
+  const manualsDue = useMemo(() => {
+    if (!activeBike || !activeKind) return null;
+    let worst: 'over' | 'warn' | null = null;
+    for (const j of jobsFor(activeKind)) {
+      const d = jobDue(j, activeBike.maintenance, stats.odometerKm);
+      if (d === 'over') return 'over';
+      if (d) worst = d;
+    }
+    return worst;
+  }, [activeBike, activeKind, stats.odometerKm]);
   // Official checks: only once the server has the registers, and for something with plates.
   const countries = useCheckCountries(exp.motorised && !!activeBike);
   const allChecks = useOfficialChecks();
@@ -170,6 +188,25 @@ export default function Garage() {
     return <LogbookView bike={live} openAt={openLogbookAt ?? undefined} onBack={() => setLogbookBike(null)} />;
   }
 
+  // So do the Manuals, on whichever vehicle is active (their main contents can switch it).
+  if (manuals && activeBike) {
+    return (
+      <ManualsView
+        bike={activeBike}
+        openJob={manuals.job}
+        onPick={
+          manuals.pick
+            ? (p) => {
+                setMaintPrefill(p);
+                setManuals(null);
+              }
+            : undefined
+        }
+        onBack={() => setManuals(null)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-dvh flex flex-col p-4 safe-top safe-bottom">
       {/* First-time tips. The logbook only exists once there's a vehicle, and sits further down. */}
@@ -193,7 +230,7 @@ export default function Garage() {
         scroll
         when={!!activeBike && !addOpen}
         tips={[
-          { target: '[data-tip="garage-tabs"]', text: tr("Three tabs: this vehicle's stats, its maintenance (it warns you when a service is due) and its Binder of documents.") },
+          { target: '[data-tip="garage-tabs"]', text: tr("Three tabs, each with its book first: Statistics and the logbook, Maintenance and the workshop manual, Inspections and the Binder of documents.") },
           { target: '[data-tip="garage-logbook"]', text: tr("The logbook holds every ride and service for this vehicle. Selling it? The hand-over at the back passes the history to the new owner.") },
         ]}
       />
@@ -209,6 +246,11 @@ export default function Garage() {
         tips={[
           { target: '[data-tip="binder"]', text: tr("Keep photos of this vehicle's documents here, locked with your alarm pattern. Their dates go on your calendar with reminders.") },
         ]}
+      />
+      <PageTips
+        page="garage-manuals"
+        when={tab === 'maint' && !!activeBike && !addOpen}
+        tips={[{ target: '[data-tip="garage-manuals"]', text: tr("The workshop manual: jobs you can do yourself, step by step, with your own figures. Finishing one files a job record in the logbook.") }]}
       />
       <LogbookReceiver
         trigger={(open) => {
@@ -362,27 +404,44 @@ export default function Garage() {
         <div className="mt-4 flex-1 min-h-0">
           <Tabs value={tab} onValueChange={setTab} className="w-full">
             <TabsList data-tip="garage-tabs" className="grid w-full grid-cols-3">
-              <TabsTrigger value="stats">{tr("Stats")}</TabsTrigger>
+              <TabsTrigger value="stats">{tr("Statistics")}</TabsTrigger>
               {/* Glows while a service is overdue or due soon and the tab isn't open: the way to it from Home's glow. */}
               <TabsTrigger value="maint" className={cn(tab !== 'maint' && dueItems(activeBike.maintenance, stats.odometerKm).length > 0 && 'news-glow')}>
                 {tr("Maintenance")}
               </TabsTrigger>
               <TabsTrigger value="binder" className={cn(tab !== 'binder' && dueChecks.length > 0 && 'news-glow')}>
-                {tr("Binder")}
+                {tr("Inspections")}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="stats" className="mt-3">
+              {/* Each tab's book comes first, its rows of figures after, so the book is never a long scroll away. */}
+              <div data-tip="garage-logbook" className="mb-6">
+                <LogbookCover vehicleName={activeBike.name} onOpen={() => setLogbookBike(activeBike)} />
+                <p className="mt-3 text-center text-[11px] text-muted-foreground">{tr("Tap the logbook to open it")}</p>
+              </div>
               <StatsPanel stats={stats} baseOdometerKm={activeBike.baseOdometerKm} />
             </TabsContent>
             <TabsContent value="maint" className="mt-3">
-              <MaintenanceList bike={activeBike} odometerKm={stats.odometerKm} />
+              <div data-tip="garage-manuals" className="mb-6">
+                <ManualsCover label={activeBike.name} issue={Math.max(1, bikes.findIndex((b) => b.id === activeBike.id) + 1)} due={manualsDue} onOpen={() => setManuals({})} />
+                <p className="mt-3 text-center text-[11px] text-muted-foreground">{tr("Tap the manual to open it")}</p>
+              </div>
+              <MaintenanceList
+                bike={activeBike}
+                odometerKm={stats.odometerKm}
+                jobFor={(item) => (activeKind ? jobForItem(item, activeKind)?.id : undefined)}
+                onOpenJob={(job) => setManuals({ job })}
+                onPickFromManual={() => setManuals({ pick: true })}
+                prefill={maintPrefill}
+                onPrefillTaken={() => setMaintPrefill(null)}
+              />
             </TabsContent>
             <TabsContent value="binder" className="mt-3 space-y-4">
-              {/* The register's answer, clipped in at the Binder's front where there's a register. */}
-              {showChecks && <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />}
               <div data-tip="binder">
                 <Binder bike={activeBike} lang={getLanguage()} />
               </div>
+              {/* The register's answer, under the book. */}
+              {showChecks && <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />}
             </TabsContent>
           </Tabs>
 
@@ -436,6 +495,7 @@ export default function Garage() {
                     onClick={() => {
                       forgetCheck(activeBike.id);
                       void deleteDocPhotos(removeOwner(activeBike.id));
+                      void deleteStepPhotos(removeVehicleManuals(activeBike.id));
                       deleteBike(activeBike.id);
                       toast.success(tr("Vehicle removed"));
                     }}
@@ -447,11 +507,6 @@ export default function Garage() {
             </AlertDialog>
           </div>
 
-          {/* Logbook: every ride, stat and service for this vehicle; hand-over lives at the back */}
-          <div data-tip="garage-logbook" className="mt-6 mb-4">
-            <LogbookCover vehicleName={activeBike.name} onOpen={() => setLogbookBike(activeBike)} />
-            <p className="mt-3 text-center text-[11px] text-muted-foreground">{tr("Tap the logbook to open it")}</p>
-          </div>
         </div>
       )}
     </div>

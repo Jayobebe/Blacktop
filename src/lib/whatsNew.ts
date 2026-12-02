@@ -43,6 +43,16 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-02c',
+      version: '1.43',
+      lines: [
+        { icon: 'garage', text: tr("The Manuals: a workshop manual for each vehicle, with jobs you can do yourself step by step, your own figures from your handbook and photos clipped to the steps."), to: '/garage?tab=maint', link: tr("Open the Manuals") },
+        { icon: 'garage', text: tr("Finish a job and its record is stamped and filed in the logbook, the service count starts again, and what it cost goes in the ledger.") },
+        { icon: 'garage', text: tr("Tap a service in Maintenance and the manual flicks to its job; add one by picking it from the manual; anything due is highlighted on its pages.") },
+        { icon: 'shape', text: tr("The Garage's tabs are Statistics, Maintenance and Inspections, each with its book first: the logbook, the Manuals and the Binder.") },
+      ],
+    },
+    {
       id: '2026-12-02b',
       version: '1.42',
       lines: [

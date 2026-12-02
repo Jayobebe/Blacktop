@@ -284,6 +284,37 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
     </Page>
   ));
 
+  // Job records from the Manuals, clipped in behind the service record, newest first, four to a page.
+  const jobs = [...(inherited?.jobs ?? [])].sort((a, b) => b.at - a.at);
+  for (let i = 0; i < Math.ceil(jobs.length / 4); i++) {
+    const slice = jobs.slice(i * 4, (i + 1) * 4);
+    pages.push((n, side) => (
+      <Page n={n} side={side}>
+        <PageTitle>{tr("Job records")}{" "}{i > 0 ? `(${i + 1})` : ''}</PageTitle>
+        <div className="space-y-2">
+          {slice.map((j, k) => (
+            <div
+              key={j.id}
+              className="relative border border-[#2b2118]/40 bg-[#fbf8f1] px-1.5 py-1 font-typewriter text-[8.5px] leading-[11px] shadow-[1px_1px_0_rgba(0,0,0,0.25)]"
+              style={{ transform: `rotate(${k % 2 ? 0.8 : -0.8}deg)` }}
+            >
+              <p className="font-bold truncate pr-9">{j.title}</p>
+              <p className="text-[#2b2118]/75">{fmtDate(j.at)} · {kmOrMi(j.km)}</p>
+              <p className="text-[#2b2118]/75 truncate">
+                {j.by}
+                {j.cost != null && j.currency ? ` · ${new Intl.NumberFormat(undefined, { style: 'currency', currency: j.currency }).format(j.cost)}` : ''}
+              </p>
+              {j.note && <p className="italic text-[#2b2118]/70 line-clamp-2">{j.note}</p>}
+              <span className="absolute right-1 top-1 rotate-[-8deg] rounded-[2px] border-2 border-[#b3261e] px-0.5 text-[7px] font-black tracking-wider text-[#b3261e] mix-blend-multiply">
+                {tr("DONE")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Page>
+    ));
+  }
+
   // The ledger: running costs, fuel, costs, parts.
   sectionStart.ledger = pages.length;
   pages.push(...ledgerBook.pages);
@@ -439,6 +470,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
         archived: mergeAggregates(prev?.archived ?? emptyAggregate(), myArchived),
         passport: prev?.passport ?? passportFor(bike.id),
         notes: prev?.notes ?? [],
+        jobs: (prev?.jobs ?? []).map((j) => (withCosts ? j : { ...j, cost: undefined, currency: undefined })),
       },
       ledger: (() => {
         const v = vehicleLedger(getLedger(), bike.id);

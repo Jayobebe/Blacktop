@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { Plus, Wrench, Check, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Wrench, Check, Trash2, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Bike, DEFAULT_MAINT_TEMPLATES, CAR_MAINT_TEMPLATES, CYCLE_MAINT_TEMPLATES, SCOOTER_MAINT_TEMPLATES } from '../types';
+import { Bike, type MaintItem, DEFAULT_MAINT_TEMPLATES, CAR_MAINT_TEMPLATES, CYCLE_MAINT_TEMPLATES, SCOOTER_MAINT_TEMPLATES } from '../types';
 import { useExperience } from '@/features/experience';
 import { dueItems, serviceStatus } from '../lib/serviceReminders';
 import { useGarage } from '../hooks/useGarage';
@@ -13,15 +13,30 @@ import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { demoBlocked } from '@/lib/demoGuard';
 
+/** A service picked from the Manuals, waiting in the add form. */
+export interface MaintPrefill {
+  name: string;
+  intervalKm: number;
+  months?: number;
+  job: string;
+}
+
 interface Props {
   bike: Bike;
   odometerKm: number;
+  /** The Manuals job a tracked service opens, if it has one. */
+  jobFor?: (item: MaintItem) => string | undefined;
+  onOpenJob?: (jobId: string) => void;
+  /** Opens the Manuals to pick a job to track. */
+  onPickFromManual?: () => void;
+  prefill?: MaintPrefill | null;
+  onPrefillTaken?: () => void;
 }
 
 const KM_TO_MI = 0.621371;
 const MI_TO_KM = 1.60934;
 
-export function MaintenanceList({ bike, odometerKm }: Props) {
+export function MaintenanceList({ bike, odometerKm, jobFor, onOpenJob, onPickFromManual, prefill, onPrefillTaken }: Props) {
   const { addMaintItem, updateMaintItem, deleteMaintItem } = useGarage();
   const { settings } = useSettings();
   const { vehicles } = useExperience();
@@ -50,10 +65,25 @@ export function MaintenanceList({ bike, odometerKm }: Props) {
   // interval stored in the user's display unit while editing
   const [interval, setInterval] = useState<number>(Math.round(toDisplay(5000)));
   const [months, setMonths] = useState<number>(0);
+  const [pickedJob, setPickedJob] = useState<string | undefined>(undefined);
+
+  // Back from the Manuals with a job picked: the form opens filled in with it.
+  useEffect(() => {
+    if (!prefill) return;
+    setName(prefill.name);
+    setInterval(Math.round(toDisplay(prefill.intervalKm)));
+    setMonths(prefill.months ?? 0);
+    setPickedJob(prefill.job);
+    setOpen(true);
+    onPrefillTaken?.();
+    // toDisplay only changes with the units.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
 
   const presetClick = (tplName: string, km: number) => {
     setName(tplName);
     setInterval(Math.round(toDisplay(km)));
+    setPickedJob(undefined);
   };
 
   const submit = () => {
@@ -65,7 +95,9 @@ export function MaintenanceList({ bike, odometerKm }: Props) {
       lastServiceKm: odometerKm,
       intervalMonths: months > 0 ? months : undefined,
       lastServiceAt: Date.now(),
+      job: pickedJob,
     });
+    setPickedJob(undefined);
     setName('');
     setInterval(Math.round(toDisplay(5000)));
     setMonths(0);
@@ -97,7 +129,13 @@ export function MaintenanceList({ bike, odometerKm }: Props) {
       )}
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">{tr("Maintenance")}</h3>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+          open={open}
+          onOpenChange={(o) => {
+            setOpen(o);
+            if (!o) setPickedJob(undefined);
+          }}
+        >
           <DialogTrigger asChild>
             <Button size="sm" variant="outline" className="gap-1 h-8 text-xs">
               <Plus className="w-3.5 h-3.5" />{" "}{tr("Add")}
@@ -108,6 +146,27 @@ export function MaintenanceList({ bike, odometerKm }: Props) {
               <DialogTitle>{tr("Add maintenance item")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-3">
+              {/* Two ways to add one: pick a job from the workshop manual (linked to it), or write your own. */}
+              {onPickFromManual && (
+                <Button
+                  variant="outline"
+                  className="w-full h-12 rounded-2xl gap-2"
+                  onClick={() => {
+                    setOpen(false);
+                    onPickFromManual();
+                  }}
+                >
+                  <BookOpen className="w-4 h-4" />
+                  {tr("Pick from the manual")}
+                </Button>
+              )}
+              {pickedJob && (
+                <p className="flex items-center gap-1.5 text-xs text-accent">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  {tr("Linked to its page in the manual")}
+                </p>
+              )}
+              {onPickFromManual && !pickedJob && <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{tr("Or your own")}</p>}
               <div className="flex flex-wrap gap-1.5">
                 {templates.map((t) => (
                   <button
@@ -151,6 +210,9 @@ export function MaintenanceList({ bike, odometerKm }: Props) {
               <p className="text-xs text-muted-foreground">
                 {tr("Starts counting from your current odometer (")}{fmt(odometerKm)} {unitLabel}).
               </p>
+              <p className="text-xs text-muted-foreground">
+                {tr("The figures are a starting point: use the ones in your handbook, as every vehicle has its own.")}
+              </p>
               <Button onClick={submit} disabled={!name.trim() || !interval} className="w-full">
                 {tr("Add item")}
               </Button>
@@ -168,11 +230,22 @@ export function MaintenanceList({ bike, odometerKm }: Props) {
         <ul className="space-y-2">
           {bike.maintenance.map((item) => {
             const { dueInKm, dueInDays, pct, tone, reason } = serviceStatus(item, odometerKm);
+            const job = onOpenJob ? jobFor?.(item) : undefined;
             return (
               <li key={item.id} className={cn('bg-card/60 border border-border/30 rounded-2xl p-3', tone !== 'ok' && 'news-glow')}>
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">{item.name}</p>
+                  <div
+                    className={cn('min-w-0 flex-1', job && 'cursor-pointer pressable')}
+                    role={job ? 'button' : undefined}
+                    tabIndex={job ? 0 : undefined}
+                    aria-label={job ? tr("Open {0} in the manual", [item.name]) : undefined}
+                    onClick={job ? () => onOpenJob!(job) : undefined}
+                    onKeyDown={job ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenJob!(job)) : undefined}
+                  >
+                    <p className="font-semibold truncate flex items-center gap-1.5">
+                      <span className="truncate">{item.name}</span>
+                      {job && <BookOpen className="w-3.5 h-3.5 shrink-0 text-accent-2" aria-hidden />}
+                    </p>
                     <p className={cn(
                       'text-xs',
                       tone === 'ok' && 'text-muted-foreground',

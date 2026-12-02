@@ -290,6 +290,10 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
       for (const n of book?.notes ?? []) {
         push({ id: `note:${n.id}`, day: dayKey(n.at), at: n.at, kind: 'logbook', filter: 'vehicle', title: n.text.length > 60 ? `${n.text.slice(0, 59)}…` : n.text, sub: tr("Logbook · {0}", [n.author]), color: COLORS.done, icon: BookOpen });
       }
+      // Jobs done from the Manuals, clipped into the logbook.
+      for (const j of book?.jobs ?? []) {
+        push({ id: `job:${j.id}`, day: dayKey(j.at), at: j.at, kind: 'logbook', filter: 'vehicle', title: tr("{0} done", [j.title]), sub: tr("Logbook · {0}", [j.by]), color: COLORS.done, icon: BookOpen });
+      }
       for (const o of book?.owners ?? []) {
         if (o.from) push({ id: `owner:${o.name}:${o.from}`, day: dayKey(o.from), at: o.from, kind: 'logbook', filter: 'vehicle', title: tr("{0} took on {1}", [o.name, activeBike.name]), sub: tr("Logbook"), color: COLORS.done, icon: BookOpen });
       }

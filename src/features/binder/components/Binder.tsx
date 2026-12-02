@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, Globe2, Lock, Plus, UserRound } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { haptics } from '@/lib/haptics';
@@ -12,8 +11,10 @@ import { kindInfo, docName, vehicleKinds, youKinds, type KindInfo } from '../lib
 import { lockBinder, touchBinder, unlockBinder, useBinderOpen } from '../lib/unlock';
 import { DocSheet } from './DocSheet';
 import { AbroadSheet } from './AbroadSheet';
+import { BinderCover } from './BinderCover';
 
-const VINYL = '#1b2230';
+/** The cover's blue vinyl (BinderCover), a touch darker inside so the sleeves read. */
+const VINYL = 'linear-gradient(160deg, #23417f 0%, #1a3266 55%, #12254d 100%)';
 const daysLeft = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
   const now = new Date();
@@ -56,48 +57,37 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
   const due = [...mine, ...you].filter((d) => d.expires && daysLeft(d.expires) <= 30).length;
 
   if (!open) {
+    const all = [...mine, ...you];
+    const tabs = [...new Set(all.map((d) => kindInfo(d.kind, country).color))];
     return (
-      <div className="relative rounded-2xl overflow-hidden shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]" style={{ background: VINYL }}>
-        {/* The spine, with its rivets. */}
-        <div className="absolute inset-y-0 left-0 w-7 bg-black/35 border-r border-white/[0.06]" aria-hidden>
-          {[18, 50, 82].map((top) => (
-            <span key={top} className="absolute left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-gradient-to-br from-zinc-200 to-zinc-500" style={{ top: `${top}%` }} />
-          ))}
-        </div>
-        <div className="pl-10 pr-4 py-5 flex flex-col items-center gap-4 text-center">
-          {/* The label holder on the cover. */}
-          <div className="rounded-md p-[3px] bg-gradient-to-b from-zinc-300 to-zinc-500 shadow-md">
-            <div className="rounded-[4px] bg-[#f6eed9] px-5 py-2.5 min-w-[11rem] text-[#2b2118]">
-              <p className="text-[10px] font-black uppercase tracking-[0.3em]">{tr("Binder")}</p>
-              <p className="text-[15px] font-bold leading-tight mt-0.5 line-clamp-2">{bike?.name ?? tr("You")}</p>
-            </div>
-          </div>
-          <p className="text-[13px] text-white/70">
-            {mine.length + you.length === 0
-              ? tr("Your documents, each in its own sleeve, locked with your pattern.")
-              : due > 0
-                ? tr("{0} documents · {1} running out soon", [mine.length + you.length, due])
-                : mine.length + you.length === 1
-                  ? tr("1 document")
-                  : tr("{0} documents", [mine.length + you.length])}
-          </p>
-          <Button
-            className="gap-2 h-12 px-6"
-            onClick={() => {
-              haptics.light();
-              void unlockBinder();
-            }}
-          >
-            <Lock className="w-4 h-4" />
-            {tr("Open with your pattern")}
-          </Button>
-        </div>
+      <div className="flex flex-col items-center">
+        <BinderCover
+          label={bike?.name ?? tr("You")}
+          tabs={tabs}
+          onOpen={() => {
+            haptics.light();
+            void unlockBinder();
+          }}
+        />
+        <p className="mt-3 text-center text-[11px] text-muted-foreground">
+          {all.length === 0
+            ? tr("Your documents, each in its own sleeve, locked with your pattern.")
+            : due > 0
+              ? tr("{0} documents · {1} running out soon", [all.length, due])
+              : all.length === 1
+                ? tr("1 document")
+                : tr("{0} documents", [all.length])}
+        </p>
+        <p className="mt-0.5 text-center text-[11px] text-muted-foreground inline-flex items-center gap-1">
+          <Lock className="w-3 h-3" />
+          {tr("Tap the binder and draw your pattern to open it")}
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="relative rounded-2xl overflow-hidden" style={{ background: VINYL }} onPointerDownCapture={touchBinder}>
+    <div className="relative rounded-xl overflow-hidden border-[3px] border-black/85 shadow-[4px_5px_0_rgba(0,0,0,0.55)]" style={{ background: VINYL }} onPointerDownCapture={touchBinder}>
       {/* The rings. */}
       <div className="absolute inset-y-0 left-0 w-7 bg-black/30 border-r border-white/[0.06]" aria-hidden>
         {[12, 50, 88].map((top) => (

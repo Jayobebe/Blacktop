@@ -2123,3 +2123,45 @@ html.map-over .page-safe-x *::before,
 html.map-over .page-safe-x *::after {
   animation-play-state: paused !important;
 }
+
+/* Typewriter: paper that was typed (job records, the sale pack, viewing notes). Art bible §3. */
+.font-typewriter {
+  font-family: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+}
+
+/* A rubber stamp pressing on (art bible §9: 160 ms, scale 1.15 to 1, a slight shake). */
+@keyframes paper-stamp {
+  0% { transform: scale(1.15) rotate(var(--stamp-tilt, -6deg)); opacity: 0; }
+  60% { transform: scale(0.98) rotate(calc(var(--stamp-tilt, -6deg) + 1deg)); opacity: 1; }
+  100% { transform: scale(1) rotate(var(--stamp-tilt, -6deg)); opacity: 1; }
+}
+.paper-stamp-in { animation: paper-stamp 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* A page turning over its spine (art bible §9: 380 ms). */
+@keyframes paper-turn {
+  from { transform: perspective(1400px) rotateY(-28deg); transform-origin: left center; opacity: 0.4; }
+  to { transform: perspective(1400px) rotateY(0); transform-origin: left center; opacity: 1; }
+}
+.paper-turn-in { animation: paper-turn 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Torn out along the perforation and flown to its place (art bible §9: 700 ms). */
+@keyframes paper-tear-out {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  25% { transform: translate(0, -6px) rotate(-1.5deg); opacity: 1; }
+  100% { transform: translate(40vw, -60vh) rotate(14deg) scale(0.4); opacity: 0; }
+}
+.paper-tear-out { animation: paper-tear-out 700ms cubic-bezier(0.64, 0, 0.78, 0) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-stamp-in, .paper-turn-in, .paper-tear-out { animation-duration: 1ms; }
+}
+html.thermal .paper-stamp-in, html.thermal .paper-turn-in, html.thermal .paper-tear-out { animation-duration: 1ms; }
+
+/* The Manuals flicking through to a job: a quick, shallow turn a page. */
+@keyframes paper-flick {
+  from { transform: perspective(900px) rotateY(-28deg) translateX(10%); transform-origin: left center; opacity: 0.5; }
+  to { transform: none; opacity: 1; }
+}
+.paper-flick-in { animation: paper-flick 110ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .paper-flick-in { animation-duration: 1ms; } }
+html.thermal .paper-flick-in { animation: none; }

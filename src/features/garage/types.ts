@@ -1,4 +1,5 @@
 import { tr } from '@/lib/i18n';
+import type { VehicleType } from '@/features/experience/lib/vehicles';
 export interface BikePhotos {
   /** Pixelated front-right quarter view, used as the diorama hero. */
   hero: string; // data URL
@@ -48,6 +49,8 @@ export interface MaintItem {
   /** Epoch ms of the last service; set whenever "Serviced" is tapped. */
   lastServiceAt?: number;
   notes?: string;
+  /** The Manuals job it was picked from (tapping it opens that job). */
+  job?: string;
 }
 
 export interface Bike {
@@ -59,6 +62,8 @@ export interface Bike {
   placement?: BikePlacement;
   baseOdometerKm: number; // odometer when bike was added
   maintenance: MaintItem[];
+  /** What kind of vehicle it is (the Manuals' jobs and figures follow it); asked once where the rider has more than one kind. */
+  kind?: VehicleType;
 }
 
 export interface GarageState {

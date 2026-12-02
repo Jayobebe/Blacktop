@@ -1,4 +1,4 @@
-import { sceneCue, type SceneCueKind } from '@/lib/radioFx';
+import { paperCue, sceneCue, type PaperSoundKind, type SceneCueKind } from '@/lib/radioFx';
 
 /** Settings → Your Blacktop → App sounds (read straight from storage, so module code can ask). */
 export function appSoundsOn(): boolean {
@@ -18,4 +18,10 @@ export function appSoundsOn(): boolean {
 export function eventSound(kind: SceneCueKind) {
   if (typeof document === 'undefined' || document.visibilityState !== 'visible' || !appSoundsOn()) return;
   sceneCue(kind);
+}
+
+/** A paper sound (page, stamp, tear, typewriter, paperclip), on the App sounds switch. */
+export function paperSound(kind: PaperSoundKind) {
+  if (typeof document === 'undefined' || document.visibilityState !== 'visible' || !appSoundsOn()) return;
+  paperCue(kind);
 }

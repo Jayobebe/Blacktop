@@ -636,3 +636,75 @@ export function uiCue(kind: UiCueKind, level = 0.5) {
   }
   release(length * 1000 + 100);
 }
+
+// ---- Paper ----------------------------------------------------------------------
+
+export type PaperSoundKind = 'page' | 'stamp' | 'tear' | 'type' | 'clip';
+
+/** Filtered noise straight to the speaker (paper isn't a radio). */
+function rustle(c: AudioContext, at: number, dur: number, gain: number, type: BiquadFilterType, freq: number, q = 0.8) {
+  const t = c.currentTime + at;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuffer(c, dur + 0.02);
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.02, dur * 0.3));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
+
+/**
+ * Paper sounds like paper (the art bible): a page turning, a rubber stamp, a
+ * tear along a perforation, typewriter keys, a paperclip. Quiet, dry, never
+ * through the radio chain. Callers check the App sounds switch (`paperSound`
+ * in `lib/appSound.ts`).
+ */
+export function paperCue(kind: PaperSoundKind) {
+  const c = acquire();
+  if (!c) return;
+  let length = 0.3;
+  switch (kind) {
+    case 'page':
+      rustle(c, 0, 0.28, 0.18, 'highpass', 2500);
+      rustle(c, 0.05, 0.2, 0.1, 'bandpass', 5200, 1.2);
+      break;
+    case 'stamp': {
+      const t = c.currentTime;
+      const osc = c.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, t);
+      osc.frequency.exponentialRampToValueAtTime(70, t + 0.08);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      osc.connect(g).connect(c.destination);
+      osc.start(t);
+      osc.stop(t + 0.14);
+      rustle(c, 0, 0.06, 0.2, 'bandpass', 1800, 1.5);
+      length = 0.2;
+      break;
+    }
+    case 'tear':
+      for (let i = 0; i < 9; i++) rustle(c, i * 0.045, 0.06, 0.14 + Math.random() * 0.08, 'bandpass', 2600 + Math.random() * 2400, 2);
+      length = 0.5;
+      break;
+    case 'type':
+      rustle(c, 0, 0.03, 0.22, 'bandpass', 3200 + Math.random() * 800, 3);
+      rustle(c, 0.012, 0.04, 0.12, 'lowpass', 600);
+      length = 0.06;
+      break;
+    case 'clip':
+      rustle(c, 0, 0.02, 0.25, 'bandpass', 6000, 4);
+      rustle(c, 0.05, 0.03, 0.18, 'bandpass', 4500, 4);
+      length = 0.1;
+      break;
+  }
+  release(length * 1000 + 100);
+}

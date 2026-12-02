@@ -45,11 +45,13 @@ chose one. Roles:
 | Trip mint | `#e2f6ea` | dark green | Trip leg, trip receipt |
 | Track pink | `#ffe3f0` | `#7a1247` | Track Day receipt |
 | Passenger yellow | `#fdf3c4` | dark brown | Passenger ride |
-| Workshop manila | `#e9dfc4` | `#2a2117` | Manuals, Binder, Viewing notes, Sale pack, job records |
+| Magazine white | `#f4f1ea` | `#1a1614`, decals blue `#2a56b8` and yellow `#ffd43b` | Manuals (cover and pages) |
+| Workshop manila | `#e9dfc4` | `#2a2117` | Viewing notes, Sale pack, job records (typewritten, Courier Prime) |
+| Blue vinyl | the binder's own | white | Binder (cover; sleeves are tinted plastic) |
 | Logbook cream | the logbook's own | its own | Logbook |
 
 Stamps are red `#b3261e` (done, sold, overdue) or blue `#1d3a8a` (dates, signatures). Highlighter is yellow
-`#f7e27a`, only over a figure the rider must notice (their own value inside a step).
+`#f7e27a`, only over a figure the rider must notice (their own value inside a step) or a job coming due; pink `#f4b4ab` for a job overdue.
 
 ## 3. Type
 

@@ -4,7 +4,7 @@ import { partName, partWear, useLedger, vehicleLedger } from '@/features/garage/
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useConsoleNavigate } from '../lib/consoleNavigate';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck,
+import { BookOpen, BadgeCheck,
   Sun, Moon, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Wind, Snowflake, Sunset, Sunrise,
   Route as RouteIcon, Play, Wrench, Check, CircleParking, Footprints, Repeat2, TrendingUp, TrendingDown, Flame, Award, Users,
   Eye, Trophy, TriangleAlert, Waypoints, Map as MapIcon, Sparkles, Swords, Lightbulb, Radar, Target, Siren, CalendarDays, Coins, type LucideIcon,
@@ -22,6 +22,7 @@ import { demoBlocked } from '@/lib/demoGuard';
 import { useParkedSpot, parkedLevelText, walkBackUrl } from '@/lib/parkedSpot';
 import { useSettings } from '@/features/settings';
 import { useExperience } from '@/features/experience';
+import { jobForItem, kindOf } from '@/features/manuals/lib/link';
 import { SafetyStatusCard } from '@/features/rescue';
 import { useRideHistory, useActiveRide, setSoloRoute, usePeaksHidden, PEAK_HIDDEN } from '@/features/ride';
 import { useTrips, legCount, tripFinished, chooseTrip, chooseRouteTrip, type Trip } from '@/features/ride/lib/trips';
@@ -384,6 +385,7 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const { settings } = useSettings();
   const navigate = useConsoleNavigate();
   const { bikes, activeBike, setActiveBike } = useGarage();
+  const { vehicles } = useExperience();
   const stats = useBikeStats(activeBike);
   const checks = useOfficialChecks();
   const ledger = useLedger();
@@ -449,6 +451,24 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
             >
               {line}
             </button>
+            {/* Its job in the workshop manual, where it has one: the Garage opens flicking to it. */}
+            {(() => {
+              const kind = kindOf(activeBike, vehicles);
+              const job = kind ? jobForItem(due.item, kind) : undefined;
+              return job ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tick();
+                    navigate(`/garage?tab=maint&bike=${activeBike.id}&manual=${job.id}`);
+                  }}
+                  aria-label={tr("How to do it")}
+                  className="h-9 w-9 shrink-0 rounded-xl flex items-center justify-center bg-secondary/60 glove-hit"
+                >
+                  <BookOpen className="w-4 h-4 text-accent-2" />
+                </button>
+              ) : null;
+            })()}
             <ServiceDoneButton bike={activeBike} item={due.item} odometerKm={stats.odometerKm} />
           </div>
         </div>,
