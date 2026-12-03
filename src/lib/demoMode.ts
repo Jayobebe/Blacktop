@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { findClimbs, summarise } from './climbs';
 import type { RideSession, RideStats } from '@/types/blacktop';
 import type { ArcadeScores } from '@/features/arcade/types';
 import type { Bike } from '@/features/garage/types';
@@ -157,6 +158,7 @@ function buildDemoRides(): RideSession[] {
       maxGForce,
       gpsPoints: [],
       earnedBadges: isConvoyRide ? ridesBadges[i] : undefined,
+      elevation: demoElevation(i, distance),
       ...demoGTrace(i, Math.round(20 + 25 * Math.abs(Math.sin(i * 1.1))), Math.round(20 + 25 * Math.abs(Math.cos(i * 1.1)))),
     });
   }
@@ -177,6 +179,20 @@ function buildDemoRides(): RideSession[] {
     maxSpeed: Math.round(Math.max(...session.laps.map((l) => l.maxSpeed)) * 2.23694),
   };
   return rides;
+}
+
+/** Made-up heights for a demo ride's receipt (ride/lib/rideHeights does it from the tiles for real rides). */
+function demoElevation(i: number, miles: number): RideSession['elevation'] {
+  const n = 200;
+  const base = 40 + ((i * 37) % 160);
+  const hill = 80 + ((i * 53) % 260);
+  const ele = Array.from({ length: n }, (_, k) => {
+    const t = k / (n - 1);
+    return Math.round(base + hill * Math.max(0, Math.sin(Math.PI * (t * (1.3 + (i % 3) * 0.4) + i * 0.7))) + 25 * Math.sin(t * 19 + i) + 12 * Math.sin(t * 47 + i * 2));
+  });
+  const p = { step: Math.round(((miles * 1609.344) / (n - 1)) * 10) / 10, ele };
+  const s = summarise(p)!;
+  return { ...p, ...s, climbs: findClimbs(p, false).filter((c) => c.kind === 'climb').length };
 }
 
 export const DEMO_RIDES: RideSession[] = buildDemoRides();

@@ -1753,6 +1753,13 @@ export default function Settings() {
         scroll
         tips={[{ target: '[data-tip="settings-wind"]', text: tr("Wind warnings check the gusts along your route at the time you'll get there. Wind on the map draws them as arrows.") }]}
       />
+      {/* Climbs. */}
+      <PageTips
+        page="settings-climbs"
+        when={!languageOpen}
+        scroll
+        tips={[{ target: '[data-tip="settings-climbs"]', text: tr("Climbs reads the ground's heights along your route and warns you before a steep descent, and before a climb if you pedal.") }]}
+      />
       {/* The map look's day / night preview. */}
       <PageTips
         page="settings-night-map"

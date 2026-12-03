@@ -345,12 +345,9 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
           <div className="relative grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-1 min-h-28 py-3">
             {/* The ride's heights where it has them (no figures: the line is the hills it rode), else the G trace. */}
             {elevation && !trackDay ? (
-              <ClimbProfile
-                ink
-                profile={elevation}
-                color="var(--ink)"
-                className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none h-[120px]"
-              />
+              <div data-tip="ride-heights" className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none">
+                <ClimbProfile ink profile={elevation} color="var(--ink)" className="h-[120px]" />
+              </div>
             ) : showG && gForceSamples && gForceSamples.length > 1 && (
               <GForceGraph
                 samples={gForceSamples}

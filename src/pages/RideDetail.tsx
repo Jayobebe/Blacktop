@@ -144,6 +144,14 @@ export default function RideDetail() {
         when={!showFlyover}
         tips={[{ target: '[data-tip="ride-receipt"]', text: tr("This is the receipt, kept with every entry. Save it as a picture any time with its Save button.") }]}
       />
+      {ride.elevation && (
+        <PageTips
+          page="ride-heights"
+          scroll
+          when={!showFlyover}
+          tips={[{ target: '[data-tip="ride-heights"]', text: tr("The line behind the photo is the ground you rode over. Max elevation is the highest point of the ride.") }]}
+        />
+      )}
       {settings.flyoverEnabled && (ride.gpsPoints?.length ?? 0) > 1 && (
         <PageTips
           page="ride-photos"

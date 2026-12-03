@@ -440,6 +440,11 @@ function Planner() {
     <div className="h-dvh short:h-auto short:min-h-dvh flex flex-col p-4 safe-top safe-bottom md:p-5 gap-3">
       <PageHeader title={editing ? editing.name : tr("Plan a route")} subtitle={days.length > 1 ? tr("{0} days", [days.length]) : undefined} />
       <PageTips
+        page="plan-route-climbs"
+        when={!!heights && !searching && !candidate && !planOpen}
+        tips={[{ target: '[data-tip="route-climbs"]', text: tr("The colours show how steep the road gets, green to deep red, with its climbs and steep descents listed under it.") }]}
+      />
+      <PageTips
         page="plan-nights"
         when={!searching && !candidate && !planOpen && legs.filter(Boolean).length > 1}
         tips={[

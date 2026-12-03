@@ -43,6 +43,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03d',
+      version: '1.47',
+      lines: [
+        { icon: 'route', text: tr("Plan a route shows how hilly it is: a height profile coloured by how steep it gets, its climbs and steep descents, and one for each day of a tour."), to: '/routes/new', link: tr("Plan a route") },
+        { icon: 'map', text: tr("While guiding, Blacktop warns you before a steep descent, and before a climb if you pedal. It's under Climbs in Settings, Navigation.") },
+        { icon: 'ride', text: tr("Ride receipts draw the hills you rode behind the photo and print your Max elevation.") },
+      ],
+    },
+    {
       id: '2026-12-03c',
       version: '1.46',
       lines: [
