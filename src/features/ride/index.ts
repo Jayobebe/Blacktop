@@ -8,7 +8,7 @@ export { useCrashDetection } from './hooks/useCrashDetection';
 export { RideSummary } from './components/RideSummary';
 export { RidePhotos } from './components/RidePhotos';
 export { CornerReportCard } from './components/CornerReportCard';
-export { analyseCorners } from './lib/cornerScoring';
+export { analyseCorners, gradeFor } from './lib/cornerScoring';
 export type { Corner, CornerReport } from './lib/cornerScoring';
 export { renderRecapCard, shareRecapCard } from './lib/recapCard';
 export {

@@ -216,7 +216,7 @@ function scoreCorner(c: {
   return Math.round(Math.min(100, Math.max(0, raw * 100)));
 }
 
-function gradeFor(avg: number): string {
+export function gradeFor(avg: number): string {
   if (avg >= 90) return 'S';
   if (avg >= 80) return 'A';
   if (avg >= 70) return 'B';

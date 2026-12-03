@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
-import { Lock, X, Share2, Route as RouteIcon, Timer, Trophy, MapPin, Gauge, CalendarDays, Award, Users, Sparkles, Image as ImageIcon } from 'lucide-react';
+import { Lock, X, Share2, Trophy, CalendarDays, Award, Users, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { useRideHistory, usePeaksHidden, PEAK_HIDDEN } from '@/features/ride';
 import { firstRideAt, markWrappedSeen, wrappedRange, wrapUp, WRAPPED_PERIODS, type WrappedData, type WrappedPeriod } from '@/features/ride/lib/wrapped';
 import { usePhotoUrls } from '@/features/ride/lib/ridePhotoStore';
@@ -11,7 +11,8 @@ import { BADGE_ICON } from '@/features/ride/lib/badgeIcons';
 import { useSettings } from '@/features/settings';
 import { useExperience, badgeVisible } from '@/features/experience';
 import { BADGE_INFO, type BadgeType } from '@/types/convoy';
-import { milesText, speedText } from '@/lib/units';
+import { milesText, speedFigure, speedText, speedUnitText } from '@/lib/units';
+import { Arrive, Dial, Odometer, ReceiptPile, RoadSign, niceMax } from '@/features/stats';
 import { shareFileNative } from '@/lib/nativeShare';
 import { useDemoMode } from '@/lib/demoMode';
 import { isThermal } from '@/lib/thermal';
@@ -208,6 +209,17 @@ function Big({ icon: Icon, label, value, sub }: { icon: typeof Trophy; label: st
   );
 }
 
+/** A slide built round one of Stats' instruments: label, the object, a line under it. */
+function Shown({ label, sub, children }: { label: string; sub?: ReactNode; children: (t: number) => ReactNode }) {
+  return (
+    <>
+      <p className="text-xs uppercase tracking-[0.25em] text-white/60">{label}</p>
+      <Arrive className="flex justify-center py-2">{children}</Arrive>
+      {sub && <p className="text-base text-white/80">{sub}</p>}
+    </>
+  );
+}
+
 function buildSlides(d: WrappedData, o: Opts): ReactNode[] {
   if (d.count === 0) {
     return [
@@ -226,17 +238,28 @@ function buildSlides(d: WrappedData, o: Opts): ReactNode[] {
       <p className="text-lg text-white/80">
         {d.count === 1 ? (o.car ? tr("1 drive") : tr("1 ride")) : o.car ? tr("{0} drives", [d.count]) : tr("{0} rides", [d.count])}
       </p>
+      <Arrive className="pt-2 [&>span]:max-w-[12rem]">{(t) => <ReceiptPile count={d.count} label={o.car ? tr("Drives") : tr("Rides")} t={t} />}</Arrive>
     </div>,
   );
-  s.push(<Big key="dist" icon={RouteIcon} label={tr("Distance")} value={milesText(d.distance, o.unit)} sub={comparison(d)} />);
   s.push(
-    <Big
-      key="time"
-      icon={Timer}
-      label={o.car ? tr("Behind the wheel") : tr("In the saddle")}
-      value={fmtHours(d.duration)}
-      sub={d.daysRidden === 1 ? tr("On 1 day") : tr("Across {0} days", [d.daysRidden])}
-    />,
+    <div key="dist" className="space-y-3">
+      <Shown label={tr("Distance")} sub={comparison(d)}>
+        {(t) => <Odometer big value={o.unit === 'km' ? d.distance * 1.609344 : d.distance} unit={o.unit === 'km' ? 'km' : 'mi'} t={t} />}
+      </Shown>
+    </div>,
+  );
+  const hours = d.duration / 3600;
+  const hoursMax = niceMax(Math.max(1, hours * 1.1));
+  s.push(
+    <div key="time" className="space-y-3">
+      <Shown label={o.car ? tr("Behind the wheel") : tr("In the saddle")} sub={<>{fmtHours(d.duration)} · {d.daysRidden === 1 ? tr("On 1 day") : tr("Across {0} days", [d.daysRidden])}</>}>
+        {(t) => (
+          <span className="block w-full">
+            <Dial className="max-w-[15rem]" fraction={hours / hoursMax} figure={(hours * Math.min(1, t)).toFixed(hours < 10 ? 1 : 0)} unit={tr("hours")} labels={[0, 1, 2, 3, 4].map((i) => String(+((hoursMax * i) / 4).toFixed(1)))} red={null} t={t} />
+          </span>
+        )}
+      </Shown>
+    </div>,
   );
   if (d.longest) {
     s.push(
@@ -255,10 +278,9 @@ function buildSlides(d: WrappedData, o: Opts): ReactNode[] {
   if (d.towns.length) {
     s.push(
       <div key="towns" className="space-y-3">
-        <MapPin className="w-10 h-10 text-accent-2" aria-hidden />
-        <p className="text-xs uppercase tracking-[0.25em] text-white/60">{tr("Where you rode")}</p>
-        <p className="text-3xl font-black leading-tight">{d.towns.slice(0, 6).join(' · ')}</p>
-        {d.towns.length > 6 && <p className="text-white/70">{tr("and {0} more", [d.towns.length - 6])}</p>}
+        <Shown label={tr("Where you rode")} sub={d.towns.length > 5 ? tr("and {0} more", [d.towns.length - 5]) : undefined}>
+          {(t) => <RoadSign rows={d.towns.slice(0, 5).map((town) => ({ label: town, text: '' }))} t={t} />}
+        </Shown>
       </div>,
     );
   }
@@ -274,12 +296,25 @@ function buildSlides(d: WrappedData, o: Opts): ReactNode[] {
   if (o.speed) {
     const top = o.peaksHidden || d.topSpeed == null ? PEAK_HIDDEN : speedText(d.topSpeed);
     const lean = o.lean ? (o.peaksHidden || d.maxLean == null ? PEAK_HIDDEN : `${Math.round(d.maxLean)}°`) : null;
+    const peak = o.peaksHidden || d.topSpeed == null ? null : d.topSpeed;
+    const dialMax = Math.max(40, Math.ceil(((peak ?? d.averageSpeed) * 1.2) / 20) * 20);
     s.push(
       <div key="speed" className="space-y-3">
-        <Gauge className="w-10 h-10 text-accent-2" aria-hidden />
-        <p className="text-xs uppercase tracking-[0.25em] text-white/60">{tr("Average speed")}</p>
-        <p className="text-5xl short:text-4xl font-black tracking-tight leading-none">{speedText(d.averageSpeed)}</p>
-        <p className="text-base text-white/80">{lean ? tr("Top speed {0} · max lean {1}", [top, lean]) : tr("Top speed {0}", [top])}</p>
+        <Shown label={tr("Average speed")} sub={lean ? tr("Top speed {0} · max lean {1}", [top, lean]) : tr("Top speed {0}", [top])}>
+          {(t) => (
+            <span className="block w-full">
+              <Dial
+                className="max-w-[15rem]"
+                fraction={d.averageSpeed / dialMax}
+                mark={peak == null ? null : peak / dialMax}
+                figure={String(Math.round(speedFigure(d.averageSpeed) * Math.min(1, t)))}
+                unit={speedUnitText()}
+                labels={[0, 1, 2, 3, 4].map((i) => String(Math.round(speedFigure((dialMax * i) / 4))))}
+                t={t}
+              />
+            </span>
+          )}
+        </Shown>
       </div>,
     );
   }

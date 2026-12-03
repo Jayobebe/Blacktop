@@ -43,6 +43,14 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03e',
+      version: '1.48',
+      lines: [
+        { icon: 'gauge', text: tr("Stats is a wall of instruments: an odometer, gauges, a receipt spike, a wall calendar, a chalkboard, a mountain poster and more. Tap one to turn it over for a fact and where it came from."), to: '/stats', link: tr("Statistics") },
+        { icon: 'calendar', text: tr("Wrapped plays them too: the odometer rolls up your distance and the gauges sweep to your hours and speed.") },
+      ],
+    },
+    {
       id: '2026-12-03d',
       version: '1.47',
       lines: [
