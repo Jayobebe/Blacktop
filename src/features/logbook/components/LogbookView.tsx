@@ -13,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { HeaderButton } from '@/components/PageHeader';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -509,21 +508,12 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
   const windowFrac = handover ? Math.max(0, 1 - (now - handover.startedAt) / SCAN_WINDOW_MS) : 0;
 
   return (
-    <div className="min-h-dvh flex flex-col p-4 safe-top safe-bottom animate-fade-in">
+    <div className="flex flex-col flex-1 min-h-0 pt-1">
       <style>{`
         @keyframes bt-page-fwd { from { transform: perspective(900px) rotateY(-80deg); opacity: .4 } to { transform: none; opacity: 1 } }
         @keyframes bt-page-back { from { transform: perspective(900px) rotateY(80deg); opacity: .4 } to { transform: none; opacity: 1 } }
       `}</style>
 
-      <header className="flex items-center gap-3 mb-4">
-        <HeaderButton onClick={onBack} aria-label={tr("Back to garage")}>
-          <ChevronLeft className="w-5 h-5 -ml-0.5" strokeWidth={2.25} />
-        </HeaderButton>
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-[-0.025em] leading-tight truncate">{tr("Logbook")}</h1>
-          <p className="text-[13px] text-muted-foreground truncate">{bike.name}{" "}{tr("· Garage")}</p>
-        </div>
-      </header>
 
       <PageTips
         page="logbook-ledger"
@@ -542,7 +532,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
         ]}
       />
       {/* Bookmarks: a sticky note for each section, standing up from the top edge; the one you're in sits raised. */}
-      <div data-tip="logbook-marks" className="w-full max-w-md mx-auto flex gap-0.5 px-1.5 -mb-1.5 relative z-10" role="tablist" aria-label={tr("Sections")}>
+      <div data-tip="logbook-marks" className="w-full flex gap-0.5 px-1.5 pt-1.5 -mb-1.5 relative z-10 shrink-0" role="tablist" aria-label={tr("Sections")}>
         {BOOKMARKS.map((b, i) => {
           const at = sectionStart[b.key];
           if (at === undefined) return null;
@@ -566,7 +556,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
           );
         })}
       </div>
-      <div data-tip="logbook-book" className="w-full max-w-md mx-auto h-[46dvh] min-h-[300px] max-h-[440px] rounded-xl border-[3px] border-black/85 bg-gradient-to-br from-[#7a4020] to-[#4a230e] p-2 shadow-[4px_6px_0_rgba(0,0,0,0.55)]">
+      <div data-tip="logbook-book" className="w-full flex-1 min-h-0 rounded-xl border-[3px] border-black/85 bg-gradient-to-br from-[#7a4020] to-[#4a230e] p-1.5 shadow-[0_3px_0_rgba(0,0,0,0.45)]">
         <div className="relative grid grid-cols-2 h-full gap-0">
           <div
             key={`l-${spread}`}
@@ -586,39 +576,36 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
         </div>
       </div>
 
-      {/* Page controls */}
-      <div className="mt-4 flex items-center justify-center gap-6">
+      {/* Page controls, on the board under the pages. */}
+      <div className="mt-2 shrink-0 flex items-center justify-center gap-4">
         <button
           onClick={() => go(spread - 1)}
           disabled={spread === 0}
-          className="w-12 h-12 rounded-2xl border border-border bg-card flex items-center justify-center disabled:opacity-30 active:scale-95"
+          className="w-12 h-12 rounded-2xl border-2 border-black/60 bg-black/25 text-[#f0cf83] flex items-center justify-center disabled:opacity-30 active:scale-95"
           aria-label={tr("Previous page")}
         >
           <ChevronLeft className="w-6 h-6" />
         </button>
-        <span className="text-xs font-mono text-muted-foreground tabular-nums w-14 text-center">
+        <span className="text-xs font-mono text-[#f0cf83]/80 tabular-nums w-14 text-center">
           {spread + 1} / {spreads}
         </span>
         <button
           onClick={() => go(spread + 1)}
           disabled={spread === spreads - 1}
-          className="w-12 h-12 rounded-2xl border border-border bg-card flex items-center justify-center disabled:opacity-30 active:scale-95"
+          className="w-12 h-12 rounded-2xl border-2 border-black/60 bg-black/25 text-[#f0cf83] flex items-center justify-center disabled:opacity-30 active:scale-95"
           aria-label={tr("Next page")}
         >
           <ChevronRight className="w-6 h-6" />
         </button>
-      </div>
-      <div className="mt-3 flex justify-center">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="gap-1.5 text-xs"
+        <button
           data-tip="logbook-end"
           onClick={() => go(Math.floor(handoverPageIndex / 2))}
           disabled={spread === spreads - 1}
+          className="w-12 h-12 rounded-2xl border-2 border-black/60 bg-black/25 text-[#f0cf83] flex items-center justify-center disabled:opacity-30 active:scale-95"
+          aria-label={tr("Skip to end")}
         >
-          <ChevronsRight className="w-4 h-4" />{" "}{tr("Skip to end")}
-        </Button>
+          <ChevronsRight className="w-6 h-6" />
+        </button>
       </div>
 
       {ledgerBook.dialogs}

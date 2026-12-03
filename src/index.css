@@ -2158,6 +2158,12 @@ html.map-over .page-safe-x *::after {
 html.thermal .paper-stamp-in, html.thermal .paper-turn-in, html.thermal .paper-tear-out { animation-duration: 1ms; }
 
 /* The Manuals flicking through to a job: a quick, shallow turn a page. */
+/* A viewing's price tag swinging gently on its string (Garage diorama). */
+@keyframes tag-sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(3deg); }
+}
+
 @keyframes paper-flick {
   from { transform: perspective(900px) rotateY(-28deg) translateX(10%); transform-origin: left center; opacity: 0.5; }
   to { transform: none; opacity: 1; }
@@ -2165,3 +2171,47 @@ html.thermal .paper-stamp-in, html.thermal .paper-turn-in, html.thermal .paper-t
 .paper-flick-in { animation: paper-flick 110ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .paper-flick-in { animation-duration: 1ms; } }
 html.thermal .paper-flick-in { animation: none; }
+
+/* ── The Garage's books (components/BookShell) ─────────────────────────────
+   Shut: a cover standing on its own soft shadow, lifting and tilting towards a
+   pointer (the cover's own details move with `group-hover`). Open: it opens in
+   place, swinging up from where the cover stood. */
+.book-float {
+  position: relative;
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+.book-float::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -10px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.55), transparent 70%);
+  transition: transform 0.38s ease, opacity 0.38s ease;
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .book-float:hover {
+    transform: translateY(-8px) rotate(-2.5deg);
+  }
+  .book-float:hover::after {
+    transform: scale(0.82);
+    opacity: 0.6;
+  }
+}
+.book-float:has(:focus-visible) {
+  transform: translateY(-6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .book-open {
+    animation: book-open 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+    transform-origin: 50% 0;
+  }
+}
+@keyframes book-open {
+  0% { opacity: 0; transform: perspective(1400px) rotateX(-14deg) scale(0.45, 0.4); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}

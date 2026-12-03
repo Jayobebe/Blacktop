@@ -4,8 +4,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { markGarageSeen, useGarageNews } from '@/features/garage/lib/garageNews';
 import { dueItems } from '@/features/garage/lib/serviceReminders';
 import { cn } from '@/lib/utils';
-import { Plus, ChevronLeft, ChevronRight, Trash2, Check, Move, X, BookDown } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, Trash2, Check, Move, X, BookDown, ClipboardList, KeyRound } from 'lucide-react';
 import { LogbookCover, LogbookView, LogbookReceiver } from '@/features/logbook';
+import { BookShell, BOOK_MATERIALS } from '@/components/BookShell';
 import { DEFAULT_BIKE_PLACEMENT, BikePlacement } from '@/features/garage/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,6 +47,9 @@ import { tr, lowerName, getLanguage } from '@/lib/i18n';
 import { Binder, deleteDocPhotos, removeOwner } from '@/features/binder';
 import { ManualsCover, ManualsView, deleteStepPhotos, jobDue, jobForItem, jobsFor, kindOf, removeVehicleManuals, type TrackPrefill } from '@/features/manuals';
 import { kmText } from '@/lib/units';
+import { ViewingCover, ViewingNotes, addViewing, removeViewing, useViewings, MAX_VIEWINGS, type Viewing } from '@/features/viewing';
+import { VEHICLES, VEHICLE_ORDER, type VehicleType } from '@/features/experience/lib/vehicles';
+import { ledgerCurrency, moneyText, useLedger } from '@/features/garage/lib/ledger';
 
 export default function Garage() {
   const navigate = useNavigate();
@@ -79,6 +83,16 @@ export default function Garage() {
   }, [wantBike]);
 
   const [addOpen, setAddOpen] = useState(false);
+  // The Add dialog's second way in: a vehicle the rider is going to look at.
+  const [addViewingMode, setAddViewingMode] = useState(false);
+  const [viewKind, setViewKind] = useState<VehicleType | null>(null);
+  // Viewings sit after the Garage's own vehicles in its carousel, never the active vehicle.
+  const viewings = useViewings();
+  const [viewingId, setViewingId] = useState<string | null>(() => params.get('viewing'));
+  const viewing: Viewing | null = viewings.find((v) => v.id === viewingId) ?? null;
+  const [viewingOpen, setViewingOpen] = useState(false);
+  const [boughtOpen, setBoughtOpen] = useState(false);
+  const currency = ledgerCurrency(useLedger());
   const [editOpen, setEditOpen] = useState(false);
   const [name, setName] = useState('');
   const [photos, setPhotos] = useState<BikePhotos | null>(null);
@@ -152,10 +166,50 @@ export default function Garage() {
   const nickLines = useMemo(() => buildNickLines(activeBike, stats, nickCtx), [activeBike, stats, nickKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const idx = activeBikeId ? bikes.findIndex((b) => b.id === activeBikeId) : -1;
+  // One carousel: the rider's vehicles, then the ones they're going to look at.
+  const slots = [...bikes.map((b) => ({ bike: b.id })), ...viewings.map((v) => ({ viewing: v.id }))] as Array<{ bike?: string; viewing?: string }>;
+  const slot = viewing ? bikes.length + viewings.indexOf(viewing) : Math.max(0, idx);
   const cycle = (dir: 1 | -1) => {
-    if (bikes.length < 2) return;
-    const next = (idx + dir + bikes.length) % bikes.length;
-    setActiveBike(bikes[next].id);
+    if (slots.length < 2) return;
+    const next = slots[(slot + dir + slots.length) % slots.length];
+    if (next.viewing) setViewingId(next.viewing);
+    else {
+      setViewingId(null);
+      setActiveBike(next.bike!);
+    }
+  };
+  const resetAddViewing = () => {
+    setAddViewingMode(false);
+    setViewKind(null);
+  };
+  const startViewing = () => {
+    const kind = viewKind ?? exp.vehicles[0] ?? 'motorcycle';
+    const v = addViewing(name, kind);
+    if (!v) {
+      toast.error(tr("Up to {0} viewings at once. Remove one first.", [MAX_VIEWINGS]));
+      return;
+    }
+    setAddOpen(false);
+    resetAddForm();
+    resetAddViewing();
+    setViewingId(v.id);
+    setViewingOpen(true);
+  };
+  /** Bought it, starting its own Blacktop history: a Garage vehicle from the viewing, and the viewing goes. */
+  const startFresh = (v: Viewing) => {
+    setBoughtOpen(false);
+    if (v.photos?.hero) {
+      const id = addBike({ name: v.name, photos: v.photos, baseOdometerKm: 0 });
+      updateBike(id, { kind: v.kind, placement: v.placement });
+      setActiveBike(id);
+      toast.success(tr("Vehicle added to the garage"));
+    } else {
+      setName(v.name);
+      setPhotos({} as BikePhotos);
+      setAddOpen(true);
+    }
+    removeViewing(v.id);
+    setViewingId(null);
   };
 
   const resetAddForm = () => {
@@ -182,30 +236,11 @@ export default function Garage() {
     resetAddForm();
   };
 
-  // The logbook takes over the whole screen while it's open.
-  if (logbookBike) {
-    const live = bikes.find((b) => b.id === logbookBike.id) ?? logbookBike;
-    return <LogbookView bike={live} openAt={openLogbookAt ?? undefined} onBack={() => setLogbookBike(null)} />;
-  }
-
-  // So do the Manuals, on whichever vehicle is active (their main contents can switch it).
-  if (manuals && activeBike) {
-    return (
-      <ManualsView
-        bike={activeBike}
-        openJob={manuals.job}
-        onPick={
-          manuals.pick
-            ? (p) => {
-                setMaintPrefill(p);
-                setManuals(null);
-              }
-            : undefined
-        }
-        onBack={() => setManuals(null)}
-      />
-    );
-  }
+  // Each book opens in place in its tab (BookShell). The logbook belongs to the vehicle it was opened on.
+  const logbookOpenOn = logbookBike && activeBike && logbookBike.id === activeBike.id ? activeBike : null;
+  const closeLogbook = () => setLogbookBike(null);
+  const closeManuals = () => setManuals(null);
+  const closeViewing = () => setViewingOpen(false);
 
   return (
     <div className="min-h-dvh flex flex-col p-4 safe-top safe-bottom">
@@ -228,10 +263,17 @@ export default function Garage() {
       <PageTips
         page="garage-vehicle"
         scroll
-        when={!!activeBike && !addOpen}
+        when={!!activeBike && !viewing && !addOpen}
         tips={[
           { target: '[data-tip="garage-tabs"]', text: tr("Three tabs, each with its book first: Statistics and the logbook, Maintenance and the workshop manual, Inspections and the Binder of documents.") },
           { target: '[data-tip="garage-logbook"]', text: tr("The logbook holds every ride and service for this vehicle. Selling it? The hand-over at the back passes the history to the new owner.") },
+        ]}
+      />
+      <PageTips
+        page="garage-viewing"
+        when={!!viewing && !viewingOpen && !addOpen}
+        tips={[
+          { target: '[data-tip="viewing-cover"]', text: tr("Your viewing notes for this one. Take them with you: the record, a walk-round and the questions to ask, on a clipboard.") },
         ]}
       />
       <PageTips
@@ -263,7 +305,7 @@ export default function Garage() {
           <ChevronLeft className="w-5 h-5 -ml-0.5" strokeWidth={2.25} />
         </HeaderButton>
         <h1 className="flex-1 text-[22px] font-semibold tracking-[-0.025em] leading-tight">{tr("Garage")}</h1>
-        <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) resetAddForm(); }}>
+        <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) { resetAddForm(); resetAddViewing(); } }}>
           <DialogTrigger asChild>
             <HeaderButton active data-tip="garage-add" aria-label={tr("Add vehicle")}>
               <Plus className="w-5 h-5" />
@@ -271,9 +313,39 @@ export default function Garage() {
           </DialogTrigger>
           <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{tr("Add a vehicle")}</DialogTitle>
+              <DialogTitle>{addViewingMode ? tr("Going to look at one") : tr("Add a vehicle")}</DialogTitle>
             </DialogHeader>
-            {!photos ? (
+            {addViewingMode ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">{tr("Viewing notes go with you to the seller: its official record, a walk-round, the paperwork and what it would cost to run.")}</p>
+                <div>
+                  <label className="text-xs text-muted-foreground">{tr("What is it?")}</label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Make and model")} maxLength={60} />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {VEHICLE_ORDER.map((k) => {
+                    const on = (viewKind ?? exp.vehicles[0] ?? 'motorcycle') === k;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setViewKind(k)}
+                        className={cn('h-10 rounded-xl border px-3 text-[13px] font-medium', on ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground')}
+                      >
+                        {VEHICLES[k].label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button onClick={startViewing} disabled={!name.trim()} className="w-full">
+                  {tr("Start viewing notes")}
+                </Button>
+                <Button variant="ghost" className="w-full" onClick={resetAddViewing}>
+                  {tr("Back")}
+                </Button>
+              </div>
+            ) : !photos ? (
               <div className="space-y-3">
                 <div>
                   <label className="text-xs text-muted-foreground">{tr("Vehicle name *")}</label>
@@ -298,6 +370,10 @@ export default function Garage() {
                 >
                   <BookDown className="w-4 h-4" />{" "}{tr("Scan new logbook")}
                 </Button>
+                {/* Not theirs yet: a clipboard for the viewing. */}
+                <Button variant="outline" className="w-full gap-2" onClick={() => setAddViewingMode(true)}>
+                  <ClipboardList className="w-4 h-4" />{" "}{tr("I'm going to look at one")}
+                </Button>
               </div>
             ) : (
               <BikePhotoCapture
@@ -314,27 +390,31 @@ export default function Garage() {
       </header>
 
 
-      {bikes.length > 0 && activeBike && (
+      {slots.length > 0 && (activeBike || viewing) && (
         <div className="flex items-center justify-between mb-3 px-1">
           <button
             onClick={() => cycle(-1)}
-            disabled={bikes.length < 2}
+            disabled={slots.length < 2}
             className="h-8 w-8 rounded-lg flex items-center justify-center disabled:opacity-30 hover:bg-secondary"
             aria-label={tr("Previous vehicle")}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <div className="text-center min-w-0">
-            <p className="font-semibold tracking-tight truncate">{activeBike.name}</p>
-            {bikes.length > 1 && (
-              <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                {idx + 1} / {bikes.length}
-              </p>
+            <p className="font-semibold tracking-tight truncate">{viewing ? viewing.name : activeBike?.name}</p>
+            {viewing ? (
+              <p className="text-[10px] uppercase tracking-widest text-accent-2 mt-0.5">{tr("Viewing")}</p>
+            ) : (
+              slots.length > 1 && (
+                <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                  {slot + 1} / {slots.length}
+                </p>
+              )
             )}
           </div>
           <button
             onClick={() => cycle(1)}
-            disabled={bikes.length < 2}
+            disabled={slots.length < 2}
             className="h-8 w-8 rounded-lg flex items-center justify-center disabled:opacity-30 hover:bg-secondary"
             aria-label={tr("Next vehicle")}
           >
@@ -372,14 +452,15 @@ export default function Garage() {
       )}
 
       <GarageDiorama
-        bike={activeBike}
-        tip={placing ? null : tip}
-        nickLines={nickLines}
+        bike={viewing ? ({ id: viewing.id, name: viewing.name, photos: viewing.photos ?? { hero: '' }, placement: viewing.placement } as Bike) : activeBike}
+        tag={viewing ? (viewing.price != null ? moneyText(viewing.price, currency, 0) : '?') : undefined}
+        tip={placing ? null : viewing ? tr("Have a proper look before you hand over any money.") : tip}
+        nickLines={viewing ? undefined : nickLines}
         editing={placing}
         onPlacementChange={setDraftPlacement}
       />
 
-      {activeBike && !placing && (
+      {activeBike && !viewing && !placing && (
         <div className="mt-2 flex justify-center">
           <Button
             size="sm"
@@ -392,7 +473,76 @@ export default function Garage() {
         </div>
       )}
 
-      {!activeBike ? (
+      {viewing ? (
+        <div className="mt-6 flex-1">
+          <div data-tip="viewing-cover">
+            <BookShell
+              open={viewingOpen}
+              title={tr("Viewing notes")}
+              subtitle={viewing.name}
+              material={BOOK_MATERIALS.clipboard}
+              onClose={closeViewing}
+              cover={<ViewingCover name={viewing.name} price={viewing.price != null ? moneyText(viewing.price, currency, 0) : undefined} onOpen={() => setViewingOpen(true)} />}
+              caption={tr("Tap the clipboard to open it")}
+            >
+              <ViewingNotes viewing={viewing} onBack={closeViewing} />
+            </BookShell>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <Button variant="outline" className="gap-2" onClick={() => setBoughtOpen(true)}>
+              <KeyRound className="w-4 h-4" />{" "}{tr("Bought it")}
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="gap-2 text-destructive">
+                  <Trash2 className="w-4 h-4" />{" "}{tr("Remove viewing")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{tr("Remove the viewing notes for {0}?", [viewing.name])}</AlertDialogTitle>
+                  <AlertDialogDescription>{tr("Its notes, photos and calendar entry go. Cannot be undone.")}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{tr("Cancel")}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      removeViewing(viewing.id);
+                      setViewingId(null);
+                      toast.success(tr("Viewing removed"));
+                    }}
+                  >
+                    {tr("Remove")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+          <Dialog open={boughtOpen} onOpenChange={setBoughtOpen}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>{tr("Bought it?")}</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-muted-foreground">{tr("If the seller keeps a Blacktop logbook, scan their hand-over to bring its history across. Otherwise start its history in your garage.")}</p>
+              <div className="space-y-2">
+                <Button
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={() => {
+                    setBoughtOpen(false);
+                    openReceiverRef.current?.();
+                  }}
+                >
+                  <BookDown className="w-4 h-4" />{" "}{tr("Scan their logbook")}
+                </Button>
+                <Button className="w-full gap-2" onClick={() => startFresh(viewing)}>
+                  <Plus className="w-4 h-4" />{" "}{tr("Start it in my garage")}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      ) : !activeBike ? (
         <div className="flex-1 flex items-center justify-center text-center p-6">
           <div>
             <Button onClick={() => setAddOpen(true)} className="gap-1">
@@ -416,15 +566,50 @@ export default function Garage() {
             <TabsContent value="stats" className="mt-3">
               {/* Each tab's book comes first, its rows of figures after, so the book is never a long scroll away. */}
               <div data-tip="garage-logbook" className="mb-6">
-                <LogbookCover vehicleName={activeBike.name} onOpen={() => setLogbookBike(activeBike)} />
-                <p className="mt-3 text-center text-[11px] text-muted-foreground">{tr("Tap the logbook to open it")}</p>
+                <BookShell
+                  open={!!logbookOpenOn}
+                  title={tr("Logbook")}
+                  subtitle={activeBike.name}
+                  material={BOOK_MATERIALS.logbook}
+                  onClose={closeLogbook}
+                  fill
+                  cover={<LogbookCover vehicleName={activeBike.name} onOpen={() => setLogbookBike(activeBike)} />}
+                  caption={tr("Tap the logbook to open it")}
+                >
+                  {logbookOpenOn && <LogbookView bike={logbookOpenOn} openAt={openLogbookAt ?? undefined} onBack={closeLogbook} />}
+                </BookShell>
               </div>
               <StatsPanel stats={stats} baseOdometerKm={activeBike.baseOdometerKm} />
             </TabsContent>
             <TabsContent value="maint" className="mt-3">
               <div data-tip="garage-manuals" className="mb-6">
-                <ManualsCover label={activeBike.name} issue={Math.max(1, bikes.findIndex((b) => b.id === activeBike.id) + 1)} due={manualsDue} onOpen={() => setManuals({})} />
-                <p className="mt-3 text-center text-[11px] text-muted-foreground">{tr("Tap the manual to open it")}</p>
+                <BookShell
+                  open={!!manuals}
+                  title={tr("Manuals")}
+                  subtitle={activeBike.name}
+                  material={BOOK_MATERIALS.manuals}
+                  onClose={closeManuals}
+                  revealKey={manuals ? `${manuals.job ?? ''}${manuals.pick ? 'pick' : ''}` : undefined}
+                  cover={<ManualsCover label={activeBike.name} issue={Math.max(1, bikes.findIndex((b) => b.id === activeBike.id) + 1)} due={manualsDue} onOpen={() => setManuals({})} />}
+                  caption={tr("Tap the manual to open it")}
+                >
+                  {manuals && (
+                    <ManualsView
+                      key={manuals.job ?? (manuals.pick ? 'pick' : 'open')}
+                      bike={activeBike}
+                      openJob={manuals.job}
+                      onPick={
+                        manuals.pick
+                          ? (p) => {
+                              setMaintPrefill(p);
+                              setManuals(null);
+                            }
+                          : undefined
+                      }
+                      onBack={closeManuals}
+                    />
+                  )}
+                </BookShell>
               </div>
               <MaintenanceList
                 bike={activeBike}

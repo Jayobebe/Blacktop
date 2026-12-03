@@ -11,7 +11,7 @@ import { demoBlocked } from '@/lib/demoGuard';
 import { haptics } from '@/lib/haptics';
 import { putDoc, removeDoc, newDocId, type BinderDoc, type DocKind } from '../lib/binderStore';
 import { addDocPhoto, deleteDocPhotos, useDocPhotoUrls } from '../lib/binderPhotos';
-import { touchBinder } from '../lib/unlock';
+import { holdBinderForPicker, releaseBinderPicker, touchBinder } from '../lib/unlock';
 import type { KindInfo } from '../lib/kinds';
 
 const MAX_PHOTOS = 4;
@@ -134,7 +134,10 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
               {draft.photos.length < MAX_PHOTOS && (
                 <button
                   type="button"
-                  onClick={() => fileRef.current?.click()}
+                  onClick={() => {
+                    holdBinderForPicker();
+                    fileRef.current?.click();
+                  }}
                   className="shrink-0 w-24 h-[68px] rounded-md border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground"
                 >
                   <Camera className="w-4 h-4 text-accent" />
@@ -148,6 +151,7 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
                 multiple
                 className="hidden"
                 onChange={(e) => {
+                  releaseBinderPicker();
                   void addPhotos(e.target.files);
                   e.target.value = '';
                 }}

@@ -43,6 +43,17 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03',
+      version: '1.44',
+      lines: [
+        { icon: 'garage', text: tr("Viewing notes: going to look at a vehicle? Add it to the Garage as a viewing and take a clipboard with you."), to: '/garage', link: tr("Open the Garage") },
+        { icon: 'garage', text: tr("Its official record with the mileage at every test, a walk-round with photos, the paperwork to ask for and what it would cost you to run."), },
+        { icon: 'calendar', text: tr("The viewing's day and place go on your calendar with a reminder, and the map takes you there.") },
+        { icon: 'garage', text: tr("Bought it? Scan the seller's logbook or start it in your garage. Up to three viewings side by side.") },
+        { icon: 'garage', text: tr("The Garage's books have new covers and open right where they are, all the same size. A photo added to the Binder now stays put.") },
+      ],
+    },
+    {
       id: '2026-12-02c',
       version: '1.43',
       lines: [

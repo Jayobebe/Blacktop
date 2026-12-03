@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Film, Image as ImageIcon, Map as MapIcon, Layers, Radio, Mic, Archive, FolderLock, Wrench, Trash2, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Film, Image as ImageIcon, Map as MapIcon, Layers, Radio, Mic, Archive, FolderLock, Wrench, ClipboardList, Trash2, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -12,6 +12,7 @@ import { useDemoMode } from '@/lib/demoMode';
 import { deletePhotos, listPhotos } from '@/features/ride/lib/ridePhotoStore';
 import { docPhotosSize } from '@/features/binder/lib/binderPhotos';
 import { stepPhotosSize } from '@/features/manuals';
+import { viewingPhotosSize } from '@/features/viewing';
 import { listRideOverlays, deleteRideOverlayBlob } from '@/lib/overlayStore';
 import { bytesText, localStorageBytes, requestPersist, storageEstimate, storagePersisted } from '@/lib/storageEstimate';
 import { usePilotVoice, removePilotVoice } from '@/lib/pilotVoice';
@@ -25,12 +26,13 @@ import { PageTips } from '@/features/guide';
 import { PixelLoader } from '@/components/PixelLoader';
 
 const DAY = 86_400_000;
-type Cat = 'videos' | 'photos' | 'binder' | 'manuals' | 'packs' | 'cache' | 'radio' | 'voice' | 'data';
+type Cat = 'videos' | 'photos' | 'binder' | 'manuals' | 'viewings' | 'packs' | 'cache' | 'radio' | 'voice' | 'data';
 const COLOR: Record<Cat, string> = {
   videos: 'hsl(330 80% 65%)',
   photos: 'hsl(355 75% 68%)',
   binder: 'hsl(28 70% 62%)',
   manuals: 'hsl(50 90% 58%)',
+  viewings: 'hsl(36 55% 60%)',
   packs: 'hsl(212 80% 66%)',
   cache: 'hsl(190 55% 52%)',
   radio: 'hsl(38 92% 55%)',
@@ -67,15 +69,17 @@ export default function StoragePage() {
   const [data, setData] = useState(0);
   const [binder, setBinder] = useState(0);
   const [manuals, setManuals] = useState(0);
+  const [viewingBytes, setViewingBytes] = useState(0);
   const [loading, setLoading] = useState(true);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [working, setWorking] = useState(false);
 
   const load = useCallback(async () => {
-    const [ph, v, t, e, k, sc, bd, mp] = await Promise.all([listPhotos(), listRideOverlays(), tileCacheSizes(), storageEstimate(), storagePersisted(), speedCellBytes(), docPhotosSize(), stepPhotosSize()]);
+    const [ph, v, t, e, k, sc, bd, mp, vw] = await Promise.all([listPhotos(), listRideOverlays(), tileCacheSizes(), storageEstimate(), storagePersisted(), speedCellBytes(), docPhotosSize(), stepPhotosSize(), viewingPhotosSize()]);
     setPhotos(ph);
     setBinder(bd);
     setManuals(mp);
+    setViewingBytes(vw);
     setVideos(v.sort((a, b) => b.createdAt - a.createdAt));
     // The speed-limit map's cells count as map cache: kept from riding, fetched again as needed.
     setTiles({ ...t, cache: t.cache + sc });
@@ -95,6 +99,7 @@ export default function StoragePage() {
     photos: photos.reduce((n, p) => n + p.size, 0),
     binder,
     manuals,
+    viewings: viewingBytes,
     packs: Math.max(tiles.pinned, packs.reduce((n, p) => n + (p.bytes || 0), 0)),
     cache: tiles.cache,
     radio: stations.reduce((n, s) => n + radioBytes(s), 0),
@@ -326,6 +331,15 @@ export default function StoragePage() {
           <Row cat="manuals" Icon={Wrench} title={tr("Manuals")} size={sizes.manuals} text={tr("Your photos clipped to the Manuals' steps. Take one off its step, or remove the vehicle, to delete it.")}>
             <div className="mt-2">
               <Button variant="outline" size="sm" onClick={() => navigate('/garage?tab=maint')} className="h-11 rounded-xl text-xs w-full">{tr("Open the Garage")}</Button>
+            </div>
+          </Row>
+        )}
+
+        {/* Photos clipped to viewing notes. They go with the viewing. */}
+        {sizes.viewings > 0 && (
+          <Row cat="viewings" Icon={ClipboardList} title={tr("Viewing notes")} size={sizes.viewings} text={tr("Photos you took on viewings. Remove a viewing in the Garage to delete its photos.")}>
+            <div className="mt-2">
+              <Button variant="outline" size="sm" onClick={() => navigate('/garage')} className="h-11 rounded-xl text-xs w-full">{tr("Open the Garage")}</Button>
             </div>
           </Row>
         )}

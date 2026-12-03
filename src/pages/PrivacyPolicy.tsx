@@ -41,6 +41,7 @@ export default function PrivacyPolicy() {
             <li>{tr("Your Medical ID, if you fill one in (shown on your own crash screens; sent to riders in your convoy with a rescue call only if you switch that on, over the live link, never stored on our servers; in a backup only if you include it)")}</li>
             <li>{tr("Your Binder: photos of your documents and their details, locked with your alarm pattern and kept on this phone only (never sent to our servers; the details in a backup only if you include them, the photos never)")}</li>
             <li>{tr("Your Manuals: the figures you copy from your handbook (carried by a backup) and the photos you clip to steps (kept on this phone only, never in a backup or sent to our servers)")}</li>
+            <li>{tr("Your viewing notes for vehicles you go to look at: what you mark and note (carried by a backup) and the photos you take (kept on this phone only, never in a backup or sent to our servers). A plate you check goes to the register as with your own vehicles' checks")}</li>
             <li>{tr("Your saved places, recent destinations and where the map was last centred")}</li>
             <li>{tr("Offline map areas you download")}</li>
             <li>{tr("Your unlock pattern for the anti-theft alarm and Public Road Privacy, kept only as a one-way hash (the pattern itself is never stored or sent)")}</li>

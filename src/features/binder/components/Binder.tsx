@@ -12,9 +12,8 @@ import { lockBinder, touchBinder, unlockBinder, useBinderOpen } from '../lib/unl
 import { DocSheet } from './DocSheet';
 import { AbroadSheet } from './AbroadSheet';
 import { BinderCover } from './BinderCover';
+import { BookShell, BOOK_MATERIALS } from '@/components/BookShell';
 
-/** The cover's blue vinyl (BinderCover), a touch darker inside so the sleeves read. */
-const VINYL = 'linear-gradient(160deg, #23417f 0%, #1a3266 55%, #12254d 100%)';
 const daysLeft = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
   const now = new Date();
@@ -56,11 +55,17 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
   const yKinds = useMemo(() => youKinds(exp.motorised), [exp.motorised]);
   const due = [...mine, ...you].filter((d) => d.expires && daysLeft(d.expires) <= 30).length;
 
-  if (!open) {
-    const all = [...mine, ...you];
-    const tabs = [...new Set(all.map((d) => kindInfo(d.kind, country).color))];
-    return (
-      <div className="flex flex-col items-center">
+  const all = [...mine, ...you];
+  const tabs = [...new Set(all.map((d) => kindInfo(d.kind, country).color))];
+  return (
+    <BookShell
+      open={open}
+      title={bike ? bike.name : tr("Your documents")}
+      subtitle={tr("Binder")}
+      material={BOOK_MATERIALS.binder}
+      onClose={() => lockBinder()}
+      closeIcon={<Lock className="w-3.5 h-3.5" />}
+      cover={
         <BinderCover
           label={bike?.name ?? tr("You")}
           tabs={tabs}
@@ -69,67 +74,57 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
             void unlockBinder();
           }}
         />
-        <p className="mt-3 text-center text-[11px] text-muted-foreground">
-          {all.length === 0
-            ? tr("Your documents, each in its own sleeve, locked with your pattern.")
-            : due > 0
-              ? tr("{0} documents · {1} running out soon", [all.length, due])
-              : all.length === 1
-                ? tr("1 document")
-                : tr("{0} documents", [all.length])}
-        </p>
-        <p className="mt-0.5 text-center text-[11px] text-muted-foreground inline-flex items-center gap-1">
-          <Lock className="w-3 h-3" />
-          {tr("Tap the binder and draw your pattern to open it")}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative rounded-xl overflow-hidden border-[3px] border-black/85 shadow-[4px_5px_0_rgba(0,0,0,0.55)]" style={{ background: VINYL }} onPointerDownCapture={touchBinder}>
-      {/* The rings. */}
-      <div className="absolute inset-y-0 left-0 w-7 bg-black/30 border-r border-white/[0.06]" aria-hidden>
-        {[12, 50, 88].map((top) => (
-          <span
-            key={top}
-            className="absolute left-[9px] w-[26px] h-[14px] rounded-full border-[3px] border-zinc-300/90 shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
-            style={{ top: `calc(${top}% - 7px)` }}
-          />
-        ))}
-      </div>
-      <div className="pl-10 pr-3 py-3 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">{bike ? bike.name : tr("Your documents")}</p>
-          <button
-            type="button"
-            onClick={() => lockBinder()}
-            className="h-9 px-3 rounded-lg text-[12px] font-semibold text-white/75 inline-flex items-center gap-1.5 hover:text-white"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            {tr("Close")}
-          </button>
+      }
+      caption={
+        <>
+          <p>
+            {all.length === 0
+              ? tr("Your documents, each in its own sleeve, locked with your pattern.")
+              : due > 0
+                ? tr("{0} documents · {1} running out soon", [all.length, due])
+                : all.length === 1
+                  ? tr("1 document")
+                  : tr("{0} documents", [all.length])}
+          </p>
+          <p className="mt-0.5 inline-flex items-center gap-1">
+            <Lock className="w-3 h-3" />
+            {tr("Tap the binder and draw your pattern to open it")}
+          </p>
+        </>
+      }
+    >
+      <div className="relative min-h-full" onPointerDownCapture={touchBinder}>
+        {/* The rings. */}
+        <div className="absolute inset-y-0 left-0 w-7 rounded-l-lg bg-black/30 border-r border-white/[0.06]" aria-hidden>
+          {[12, 50, 88].map((top) => (
+            <span
+              key={top}
+              className="absolute left-[9px] w-[26px] h-[14px] rounded-full border-[3px] border-zinc-300/90 shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+              style={{ top: `calc(${top}% - 7px)` }}
+            />
+          ))}
         </div>
+        <div className="pl-10 pr-1 py-1 space-y-2.5">
+          {bike && (
+            <>
+              {mine.map((d) => (
+                <Sleeve key={d.id} doc={d} info={kindInfo(d.kind, country)} name={docName(d, country)} lang={lang} onOpen={() => setSheet({ owner: bike.id, doc: d })} />
+              ))}
+              <AddSleeve onClick={() => setSheet({ owner: bike.id, doc: null })} label={mine.length ? tr("Add a document") : tr("Add this vehicle's first document")} />
+              <Divider icon={UserRound} label={tr("You")} sub={tr("Your licence, cover and ID")} />
+            </>
+          )}
+          {you.map((d) => (
+            <Sleeve key={d.id} doc={d} info={kindInfo(d.kind, country)} name={docName(d, country)} lang={lang} onOpen={() => setSheet({ owner: YOU, doc: d })} />
+          ))}
+          <AddSleeve onClick={() => setSheet({ owner: YOU, doc: null })} label={tr("Add your licence, cover or ID")} />
 
-        {bike && (
-          <>
-            {mine.map((d) => (
-              <Sleeve key={d.id} doc={d} info={kindInfo(d.kind, country)} name={docName(d, country)} lang={lang} onOpen={() => setSheet({ owner: bike.id, doc: d })} />
-            ))}
-            <AddSleeve onClick={() => setSheet({ owner: bike.id, doc: null })} label={mine.length ? tr("Add a document") : tr("Add this vehicle's first document")} />
-            <Divider icon={UserRound} label={tr("You")} sub={tr("Your licence, cover and ID")} />
-          </>
-        )}
-        {you.map((d) => (
-          <Sleeve key={d.id} doc={d} info={kindInfo(d.kind, country)} name={docName(d, country)} lang={lang} onOpen={() => setSheet({ owner: YOU, doc: d })} />
-        ))}
-        <AddSleeve onClick={() => setSheet({ owner: YOU, doc: null })} label={tr("Add your licence, cover or ID")} />
-
-        {exp.motorised && (
-          <button type="button" onClick={() => setAbroad(true)} className="pressable w-full">
-            <Divider icon={Globe2} label={tr("Going abroad")} sub={tr("What to carry and what each country asks")} chevron />
-          </button>
-        )}
+          {exp.motorised && (
+            <button type="button" onClick={() => setAbroad(true)} className="pressable w-full">
+              <Divider icon={Globe2} label={tr("Going abroad")} sub={tr("What to carry and what each country asks")} chevron />
+            </button>
+          )}
+        </div>
       </div>
 
       <DocSheet
@@ -140,7 +135,7 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
         doc={sheet?.doc ?? null}
       />
       <AbroadSheet open={abroad} onClose={() => setAbroad(false)} owners={bike ? [bike.id, YOU] : [YOU]} lang={lang} />
-    </div>
+    </BookShell>
   );
 }
 

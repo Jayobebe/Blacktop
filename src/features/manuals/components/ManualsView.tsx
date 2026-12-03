@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Camera, ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
+import { AlertTriangle, Camera, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { HeaderButton } from '@/components/PageHeader';
+import { bookToTop } from '@/components/BookShell';
 import { PageTips } from '@/features/guide';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -54,10 +54,6 @@ export function ManualsView({ bike, openJob, onPick, onBack }: {
   // page a beat (straight there under Thermal mode and reduced motion).
   // It opens over the Garage's page, which may be scrolled down to the service tapped.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, []);
-
-  useEffect(() => {
     if (!openJob || !kind) return;
     const jobs = jobsFor(kind);
     const target = jobs.findIndex((j) => j.id === openJob);
@@ -77,7 +73,7 @@ export function ManualsView({ bike, openJob, onPick, onBack }: {
         paperSound('page');
         setAt(pg);
         setTurn((t) => t + 1);
-        window.scrollTo({ top: 0 });
+        bookToTop();
         if (i === pages.length - 1) {
           haptics.light();
           setFlicking(false);
@@ -94,21 +90,11 @@ export function ManualsView({ bike, openJob, onPick, onBack }: {
     paperSound('page');
     setAt(next);
     setTurn((t) => t + 1);
-    scroller.current?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
+    bookToTop();
   };
 
   return (
-    <div className="min-h-dvh flex flex-col p-4 safe-top safe-bottom animate-fade-in">
-      <header className="flex items-center gap-3 mb-4">
-        <HeaderButton onClick={onBack} aria-label={tr("Back to garage")}>
-          <ChevronLeft className="w-5 h-5 -ml-0.5" strokeWidth={2.25} />
-        </HeaderButton>
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-[-0.025em] leading-tight">{tr("Manuals")}</h1>
-          <p className="text-[13px] text-muted-foreground truncate">{bike.name}{" "}{tr("· Garage")}</p>
-        </div>
-      </header>
+    <div className="flex flex-col pt-1">
 
       <PageTips
         page="manuals"
@@ -119,7 +105,7 @@ export function ManualsView({ bike, openJob, onPick, onBack }: {
         ]}
       />
 
-      <div ref={scroller} className="relative mx-auto w-full max-w-lg pt-5">
+      <div ref={scroller} className="relative w-full pt-5">
         {/* The Contents tab, sticking up at the page's top right on every page. */}
         <button
           type="button"

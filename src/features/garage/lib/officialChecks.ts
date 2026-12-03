@@ -60,6 +60,19 @@ function demoChecks() {
         ],
       },
     },
+    // The demo viewing's record: a mileage that went down between tests, and advisories to look at.
+    'viewing:demo-viewing': {
+      country: 'GB', plate: 'BT19 VWG', at: Date.now() - 864e5,
+      vehicle: {
+        country: 'GB', source: 'DVLA, DVSA', make: 'TRIUMPH', model: 'STREET TRIPLE RS', colour: 'GREY', year: 2019, fuel: 'PETROL', engineCc: 765, firstRegistered: '2019-03-28',
+        tax: { status: 'Taxed', due: dayIn(60) }, inspection: { status: 'valid', expires: dayIn(95) }, insured: null, scrapped: false, exported: false, recalls: { open: false, items: [] },
+        tests: [
+          { date: dayIn(-270), passed: true, odometer: 17950, unit: 'mi', notes: [{ text: 'Front brake disc worn, pitted or scored, but not seriously weakened', kind: 'advisory' }, { text: 'Drive chain slightly slack', kind: 'advisory' }] },
+          { date: dayIn(-635), passed: true, odometer: 19210, unit: 'mi', notes: [] },
+          { date: dayIn(-1000), passed: false, odometer: 12480, unit: 'mi', notes: [{ text: 'Headlamp aim too high', kind: 'major' }] },
+        ],
+      },
+    },
   };
   return demo;
 }

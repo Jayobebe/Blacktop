@@ -51,9 +51,31 @@ export async function unlockBinder(): Promise<boolean> {
   return true;
 }
 
+/**
+ * The phone's photo picker or camera puts the app in the background, which
+ * would shut the Binder (and the sheet the photo was for) under the rider: a
+ * picker opened from inside it holds it open for up to ten minutes, until the
+ * picker answers.
+ */
+let pickingUntil = 0;
+export function holdBinderForPicker() {
+  pickingUntil = Date.now() + 10 * 60_000;
+  touchBinder();
+}
+export function releaseBinderPicker() {
+  pickingUntil = 0;
+  touchBinder();
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) lockBinder();
+    if (!document.hidden) {
+      // Back from the picker: its answer comes straight after, a cancel never does.
+      if (pickingUntil) window.setTimeout(() => (pickingUntil = 0), 3000);
+      return;
+    }
+    if (pickingUntil > Date.now()) return;
+    lockBinder();
   });
 }
 

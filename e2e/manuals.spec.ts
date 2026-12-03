@@ -36,13 +36,13 @@ test.describe('Manuals', () => {
     await expect(page.getByText("You'll need")).toBeVisible();
     if (shot) await page.screenshot({ path: `${shot}/3-job.png`, fullPage: true });
 
-    await page.getByRole('button', { name: /back to garage/i }).click();
+    await page.getByRole('button', { name: /^close$/i }).click();
 
     // A service row in Maintenance opens the manual at its job.
     await page.getByRole('button', { name: /in the manual$/i }).first().click();
     await expect(page.getByText("You'll need")).toBeVisible({ timeout: 10_000 });
     if (shot) await page.screenshot({ path: `${shot}/4-flicked.png` });
-    await page.getByRole('button', { name: /back to garage/i }).click();
+    await page.getByRole('button', { name: /^close$/i }).click();
 
     // Adding from the manual.
     await page.getByRole('button', { name: /^add$/i }).first().click();

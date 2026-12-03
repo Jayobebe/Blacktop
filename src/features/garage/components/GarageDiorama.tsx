@@ -13,6 +13,8 @@ interface Props {
   editing?: boolean;
   /** Live placement updates while editing. */
   onPlacementChange?: (p: BikePlacement) => void;
+  /** A viewing: a cardboard price tag hanging off it (not the rider's yet). */
+  tag?: string;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -24,7 +26,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * When `editing` is true, the bike PNG becomes draggable and a size slider is
  * shown. Position/size are reported back through `onPlacementChange`.
  */
-export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlacementChange }: Props) {
+export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlacementChange, tag }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const initial = bike?.placement ?? DEFAULT_BIKE_PLACEMENT;
   const [placement, setPlacement] = useState<BikePlacement>(initial);
@@ -143,11 +145,31 @@ export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlaceme
       ) : (
         <div className="absolute left-[38%] bottom-16 -translate-x-1/2 text-center text-foreground/80">
           <p className="text-sm uppercase tracking-widest opacity-80 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-            {tr("No vehicle yet")}
+            {tag ? tr("No picture yet") : tr("No vehicle yet")}
           </p>
           <p className="text-xs opacity-70 mt-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-            {tr("Add one to fill the garage")}
+            {tag ? tr("Add one in its viewing notes") : tr("Add one to fill the garage")}
           </p>
+        </div>
+      )}
+
+      {/* A viewing's price tag, on its string from the top of the vehicle (or the middle of the floor without a picture). */}
+      {tag && (
+        <div
+          className="absolute z-[1] pointer-events-none origin-top -rotate-6 motion-safe:animate-[tag-sway_3.2s_ease-in-out_infinite]"
+          style={
+            bike?.photos?.hero
+              ? { left: `calc(${placement.xPct}% + ${placement.scalePct * 0.12}%)`, bottom: `${placement.yPct + placement.scalePct * 0.62}%` }
+              : { left: '34%', bottom: '38%' }
+          }
+        >
+          <svg className="absolute -top-6 left-3 h-7 w-3" viewBox="0 0 12 28" aria-hidden>
+            <path d="M6 0 C 3 10, 9 18, 6 28" fill="none" stroke="#f4efe2" strokeWidth="1.3" />
+          </svg>
+          <div className="relative rounded-sm border-2 border-black/85 bg-[#e9c98f] py-1 pl-4 pr-2 shadow-[3px_4px_0_rgba(0,0,0,0.55)]">
+            <span className="absolute left-1.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border border-black/70 bg-[#f4efe2]" />
+            <span className="font-typewriter text-[15px] font-bold text-[#2a2117] tabular-nums">{tag}</span>
+          </div>
         </div>
       )}
 
