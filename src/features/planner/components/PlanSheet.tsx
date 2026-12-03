@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BedDouble, Coffee, ExternalLink, Phone, Receipt, Share2, Tent, Users, X } from 'lucide-react';
+import { BedDouble, Coffee, ExternalLink, Globe2, Phone, Receipt, Share2, Snowflake, Tent, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -23,6 +23,13 @@ import { RouteClimbs } from '@/components/RouteClimbs';
 import type { RouteProfile } from '@/hooks/useRouteProfile';
 import { findStays, stayName, type FoundStay, type StayKind } from '../lib/stays';
 import { settle } from '../lib/settle';
+import { dayCountries } from '../lib/dayCountries';
+import { AbroadSheet } from '@/features/binder/components/AbroadSheet';
+import { YOU } from '@/features/binder/lib/binderStore';
+import { countryName, winterTyresOn } from '@/features/binder/lib/abroad';
+import { useHomeCountry } from '@/lib/riderCountry';
+import { useGarage } from '@/features/garage';
+import { useExperience } from '@/features/experience';
 
 const lang = () => document.documentElement.lang || undefined;
 const field = 'w-full h-12 rounded-xl bg-background/60 border border-border px-3 text-[15px] outline-none focus:ring-2 focus:ring-accent/50';
@@ -42,12 +49,31 @@ interface Props {
   onNight: (viaIndex: number, night: Night) => void;
   /** Saved, with crews: post it to one. */
   onCrew?: () => void;
+  /** The route's line ([lng, lat]), to tell which countries each day crosses. */
+  line?: [number, number][] | null;
   /** What the link carries. */
   route: Pick<SavedRoute, 'name' | 'from' | 'via' | 'to' | 'start' | 'distanceMeters' | 'durationSeconds'> | null;
 }
 
 /** Plan a route's days, stays, breaks and costs (pages/PlanRoute). */
-export function PlanSheet({ open, onClose, name, days, heights, plan, onPlan, onStay, onNight, onCrew, route }: Props) {
+export function PlanSheet({ open, onClose, name, days, heights, plan, onPlan, onStay, onNight, onCrew, route, line }: Props) {
+  // Going abroad: the countries each day crosses, other than home, each opening its list.
+  const home = useHomeCountry();
+  const { activeBike } = useGarage();
+  const exp = useExperience();
+  const vehicle = exp.primary.id === 'car' ? 'car' : exp.canLean ? 'motorcycle' : null;
+  const [abroad, setAbroad] = useState<string[][]>([]);
+  const [abroadOpen, setAbroadOpen] = useState<string | null>(null);
+  const metersKey = days.map((d) => d.meters ?? 0).join(',');
+  useEffect(() => {
+    if (!open || !line || days.some((d) => d.meters == null)) return setAbroad([]);
+    let live = true;
+    void dayCountries(line, days.map((d) => d.meters ?? 0)).then((c) => live && setAbroad(c)).catch(() => live && setAbroad([]));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, line, metersKey]);
   const [stayDay, setStayDay] = useState<RouteDay | null>(null);
   // Where each day falls on the height profile: the days' road distances, scaled to the profile's own length.
   const daySpan = (n: number): [number, number] | null => {
@@ -108,6 +134,30 @@ export function PlanSheet({ open, onClose, name, days, heights, plan, onPlan, on
                     <p className="text-xs text-muted-foreground">
                       {[d.meters != null ? kmText(d.meters / 1000) : null, d.seconds != null ? travelTime(d.seconds) : null, d.stops ? (d.stops === 1 ? tr("1 stop") : tr("{0} stops", [d.stops])) : null].filter(Boolean).join(' · ')}
                     </p>
+                    {(abroad[n] ?? []).some((c) => c !== home) && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {(abroad[n] ?? []).filter((c) => c !== home).map((c) => {
+                          const winter = !!date && winterTyresOn(c, date, vehicle);
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setAbroadOpen(c)}
+                              className="min-h-10 px-3 rounded-xl border border-border/60 bg-background/50 inline-flex items-center gap-1.5 text-xs font-semibold"
+                            >
+                              <Globe2 className="w-3.5 h-3.5 text-accent-2" />
+                              {countryName(c, lang() ?? 'en')}
+                              {winter && (
+                                <span className="inline-flex items-center gap-1 text-[hsl(200_80%_65%)] font-medium">
+                                  <Snowflake className="w-3.5 h-3.5" />
+                                  {tr("Winter tyres")}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     {heights && span && days.length > 1 && (
                       <div className="mt-2">
                         <RouteClimbs data={heights} from={span[0]} to={span[1]} compact />
@@ -186,6 +236,13 @@ export function PlanSheet({ open, onClose, name, days, heights, plan, onPlan, on
           </div>
         )}
       </SheetContent>
+      <AbroadSheet
+        open={!!abroadOpen}
+        initial={abroadOpen}
+        onClose={() => setAbroadOpen(null)}
+        owners={[YOU, ...(activeBike ? [activeBike.id] : [])]}
+        lang={lang() ?? 'en'}
+      />
     </Sheet>
   );
 }

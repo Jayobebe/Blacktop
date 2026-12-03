@@ -4,7 +4,7 @@ import { checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChec
 import type { ComponentType } from 'react';
 import { useConsoleNavigate } from './consoleNavigate';
 import { BadgeCheck, Receipt, CalendarDays, Sparkles, UserRound,
-  Play, Pause, Users, UserPlus, Navigation, MapPin, Map as MapIcon, SquareParking, Siren, LifeBuoy, ShieldCheck, Gauge,
+  Play, Pause, Users, UserPlus, Navigation, MapPin, Map as MapIcon, SquareParking, Siren, LifeBuoy, Truck, ShieldCheck, Gauge,
   CloudRain, CloudSun, Wind, Spline, Camera, Volume2, Radio, TriangleAlert, Ban, OctagonX, Coins, Ship, Mountain, Thermometer, Video, Megaphone,
   Bike, Handshake, Music, Timer, Wrench, History, BarChart3, Globe2, Swords, Gamepad2, Settings as SettingsIcon,
   Route as RouteIcon, Waypoints as RoutePlus, HardDrive,
@@ -36,6 +36,7 @@ function RescueBadge({ className }: { className?: string }) {
 import { requestMotionPermission } from '@/features/experience/lib/questions';
 import { openRadioOverlay, toggleRadio, useRadioPlayer } from '@/features/radio';
 import { useParkedSpot } from '@/lib/parkedSpot';
+import { breakdownCover, useBinder } from '@/features/binder/lib/binderStore';
 
 export type ActionGroup = 'ride' | 'places' | 'vehicles' | 'safety' | 'settings' | 'radio' | 'screens';
 
@@ -104,6 +105,7 @@ export function useActions(): ConsoleAction[] {
   const checked = useOfficialChecks();
   const radio = useRadioPlayer();
   const parked = useParkedSpot();
+  const { docs: binderDocs } = useBinder();
   const savedRoutes = useSavedRoutes();
   useTrips(); // a leg done changes the "Leg 2 of 4" on a route's action
   const rescueBridge = useRescueBridge();
@@ -241,6 +243,12 @@ export function useActions(): ConsoleAction[] {
   // Held to arm, as every alarm button is: a tap only says so.
   out.push({ id: 'safety.alarm', group: 'safety', label: tr("Anti-theft alarm"), Icon: Siren, burn: true, hold: true, run: () => armAlarm(), onTap: () => toast(tr("Hold to arm the alarm")) });
   out.push({ id: 'safety.drill', group: 'safety', label: tr("Rescue drill"), Icon: LifeBuoy, run: () => openRescueDrill() });
+  // The breakdown sleeve's number, rung without the Binder's pattern (a stranded rider shouldn't need it).
+  const cover = breakdownCover(binderDocs);
+  if (cover?.phone) {
+    const tel = `tel:${cover.phone.replace(/[^\d+]/g, '')}`;
+    out.push({ id: 'safety.breakdown', group: 'safety', label: tr("Call breakdown cover"), caption: cover.title || undefined, Icon: Truck, run: () => void (window.location.href = tel) });
+  }
   out.push({
     id: 'toggle.autoRescueEnabled',
     group: 'safety',

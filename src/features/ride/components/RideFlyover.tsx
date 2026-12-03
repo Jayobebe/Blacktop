@@ -26,6 +26,8 @@ import { SensorLook, SENSOR_LOOKS, type SensorLookId } from '@/lib/sensorLook';
 import { isThermal } from '@/lib/thermal';
 import { useExperience } from '@/features/experience';
 import { photoBlob, placedPhotos } from '../lib/ridePhotoStore';
+import { gradeColour } from '@/lib/climbs';
+import { heightText } from '@/lib/units';
 import { routeRelief } from '../lib/flyoverRelief';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
@@ -679,6 +681,58 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
         }
+      }
+
+      // The ride's heights (ride/lib/rideHeights): a strip in the bottom-left corner, coloured by how steep,
+      // the part ridden lit and the rest faint, a dot where the rider is with the height there.
+      const elev = ride.elevation;
+      if (elev && elev.ele.length > 2 && elev.max - elev.min >= 20 && ride.distance > 0) {
+        const W = 300;
+        const H = 64;
+        const x0 = 28;
+        const y0 = CANVAS_H - 24 - H - 26;
+        const k = clamp(frame.distance / ride.distance, 0, 1);
+        const n = elev.ele.length;
+        const span = Math.max(1, elev.max - elev.min);
+        const px = (i: number) => x0 + 12 + ((W - 24) * i) / (n - 1);
+        const py = (m: number) => y0 + 30 + (H - 36) * (1 - (m - elev.min) / span);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.beginPath();
+        ctx.roundRect(x0, y0, W, H + 26, 10);
+        ctx.fill();
+        const at = k * (n - 1);
+        for (let i = 1; i < n; i++) {
+          const grade = ((elev.ele[i] - elev.ele[i - 1]) / Math.max(1, elev.step)) * 100;
+          ctx.globalAlpha = i - 1 < at ? 1 : 0.3;
+          ctx.fillStyle = gradeColour(grade);
+          ctx.beginPath();
+          ctx.moveTo(px(i - 1), y0 + H + 14);
+          ctx.lineTo(px(i - 1), py(elev.ele[i - 1]));
+          ctx.lineTo(px(i), py(elev.ele[i]));
+          ctx.lineTo(px(i), y0 + H + 14);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        const lo = Math.floor(at);
+        const here = elev.ele[lo] + (elev.ele[Math.min(n - 1, lo + 1)] - elev.ele[lo]) * (at - lo);
+        ctx.fillStyle = 'white';
+        ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px(at), py(here), 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.font = '13px system-ui';
+        ctx.fillText(tr("ELEVATION"), x0 + 12, y0 + 9);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 15px system-ui';
+        ctx.fillText(heightText(here), x0 + W - 12, y0 + 8);
+        ctx.textAlign = 'left';
       }
 
       // Progress bar

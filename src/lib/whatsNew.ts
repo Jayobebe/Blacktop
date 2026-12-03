@@ -43,6 +43,16 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03g',
+      version: '1.50',
+      lines: [
+        { icon: 'route', text: tr("Plan a route names the countries each day crosses: tap one for what to carry there, and dated days say when winter tyres are needed."), to: '/routes/new', link: tr("Plan a route") },
+        { icon: 'video', text: tr("The ride flyover shows your height as you go, coloured by how steep, in the video too.") },
+        { icon: 'console', text: tr("Call your breakdown cover from a Blacktop Console quick action.") },
+        { icon: 'gauge', text: tr("Wrapped and Stats count every ride History does, and badges hang three to a row with Fallback at the bottom.") },
+      ],
+    },
+    {
       id: '2026-12-03f',
       version: '1.49',
       lines: [

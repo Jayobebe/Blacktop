@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Circle, Info, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -17,7 +17,7 @@ const PICKED_KEY = 'blacktop_binder_abroad';
  * else the one picked last) and see what to carry, ticked against the Binder,
  * then what that country asks, each line naming the official page it's from.
  */
-export function AbroadSheet({ open, onClose, owners, lang }: { open: boolean; onClose: () => void; owners: string[]; lang: string }) {
+export function AbroadSheet({ open, onClose, owners, lang, initial }: { open: boolean; onClose: () => void; owners: string[]; lang: string; initial?: string | null }) {
   const home = useHomeCountry();
   const here = useHereCountry();
   const exp = useExperience();
@@ -32,6 +32,11 @@ export function AbroadSheet({ open, onClose, owners, lang }: { open: boolean; on
     }
     return here && here !== home && ABROAD_COUNTRIES.includes(here) ? here : null;
   });
+
+  // Opened for a country (a planned day crossing it): that one.
+  useEffect(() => {
+    if (open && initial && ABROAD_COUNTRIES.includes(initial)) setCountry(initial);
+  }, [open, initial]);
 
   const choose = (c: string | null) => {
     setCountry(c);

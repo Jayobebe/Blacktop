@@ -330,6 +330,23 @@ export function abroadList(country: string, home: string | null, vehicle: For | 
   return out;
 }
 
+/**
+ * Whether a country wants winter tyres on a day (`YYYY-MM-DD`), for this
+ * vehicle (null: either): the planner's dated days say so.
+ */
+export function winterTyresOn(country: string, day: string, vehicle: For | null): boolean {
+  const c = COUNTRIES[country];
+  const [, m, d] = day.split('-').map(Number);
+  if (!c || !m || !d) return false;
+  const at = m * 100 + d;
+  return c.notes.some((n) => {
+    if (n.k !== 'winter' || (n.for && vehicle && n.for !== vehicle)) return false;
+    const from = n.from[0] * 100 + n.from[1];
+    const to = n.to[0] * 100 + n.to[1];
+    return from <= to ? at >= from && at <= to : at >= from || at <= to;
+  });
+}
+
 /** The country's name in the app's language. */
 export function countryName(code: string, lang: string): string {
   try {

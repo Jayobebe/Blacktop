@@ -37,6 +37,11 @@ import { Page, PageTitle, Row, fmtDate } from './BookPage';
 import { useLedgerBook } from './LedgerPages';
 import { getLedger, vehicleLedger } from '@/features/garage/lib/ledger';
 import { Switch } from '@/components/ui/switch';
+import { removeOwner } from '@/features/binder/lib/binderStore';
+import { deleteDocPhotos } from '@/features/binder/lib/binderPhotos';
+import { removeVehicleManuals } from '@/features/manuals/lib/manualsStore';
+import { deleteStepPhotos } from '@/features/manuals/lib/manualPhotos';
+import { forgetCheck } from '@/features/garage/lib/officialChecks';
 import { PixelLoader } from '@/components/PixelLoader';
 
 const RIDES_PER_PAGE = 7;
@@ -504,6 +509,10 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
         // It's theirs now: the vehicle leaves this garage; rides stay in history.
         detachBike(bike.id);
         setInheritedLog(bike.id, null);
+        // Its papers go with it, as when it's removed: the Binder's sleeves, the manual's photos, its official check.
+        forgetCheck(bike.id);
+        void deleteDocPhotos(removeOwner(bike.id));
+        void deleteStepPhotos(removeVehicleManuals(bike.id));
         deleteBike(bike.id);
         haptics.success();
         setHandover((h) => (h ? { ...h, phase: 'done' } : h));

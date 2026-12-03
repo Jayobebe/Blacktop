@@ -620,6 +620,7 @@ function Planner() {
         name={name}
         days={days}
         heights={heights}
+        line={route ? (route.geometry.coordinates as [number, number][]) : null}
         plan={plan}
         onPlan={setPlan}
         onCrew={editing && crewPlans && settings.blacktopWorldEnabled ? () => navigate(`/calendar?add=crew&route=${editing.id}${plan.start ? `&day=${plan.start}` : ''}`) : undefined}
