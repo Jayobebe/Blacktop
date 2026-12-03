@@ -281,9 +281,9 @@ export default function PrivacyPolicy() {
           </ul>
         </section>
 
-        {/* Crypto payments aren't in the store apps (paymentsAvailable). */}
+        {/* Crypto payments are only in the Nimiq Pay mini app (paymentsAvailable). */}
         {(!__STORE_BUILD__ && paymentsAvailable()) && <section className="space-y-2">
-          <h2 className="text-base font-semibold">{tr("Payments — Pay Up &amp; Blacktank")}</h2>
+          <h2 className="text-base font-semibold">{tr("Payments — Pay Up & Blacktank")}</h2>
           <p className="text-muted-foreground">
             <span className="text-foreground">{tr("Pay Up")}</span>{" "}{tr("lets you show your own wallet QR or scan someone else's to send NIM or Polygon USDT. Your wallet address is stored only on your device, and all transactions are handled by your own Nimiq Pay wallet — we never see, hold or route your funds or keys.")}
           </p>

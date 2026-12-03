@@ -325,7 +325,7 @@ export function WelcomeScreen({ onStart, onRecover }: WelcomeScreenProps) {
           <p className="text-xs text-muted-foreground">
             <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">{tr("Privacy Policy")}</Link>
             {' · '}
-            <Link to="/terms" className="underline underline-offset-4 hover:text-foreground">{tr("Terms &amp; Safety")}</Link>
+            <Link to="/terms" className="underline underline-offset-4 hover:text-foreground">{tr("Terms & Safety")}</Link>
           </p>
         </div>
       </section>

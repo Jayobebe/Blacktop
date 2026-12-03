@@ -16,12 +16,23 @@ export function shareOrigin(): string {
 }
 
 /**
- * Crypto payments (Pay Up tips, Blacktank, /pay through Nimiq Pay) are web and
- * mini-app only: the app stores don't allow them in a store app. In the store
- * build their code isn't there at all (`__STORE_BUILD__`, see vite-env.d.ts):
- * call sites write `!__STORE_BUILD__ && paymentsAvailable()` so it folds away.
+ * Inside the Nimiq Pay app's mini-app browser: Nimiq Pay sets `window.nimiqPay`
+ * (or the older `window.nimiq`) before any page script runs. A light check, so
+ * nothing here pulls in the Nimiq SDK.
  */
-export const paymentsAvailable = (): boolean => !__STORE_BUILD__ && !isNativeApp();
+export const inNimiqPay = (): boolean => {
+  const w = globalThis as { nimiqPay?: unknown; nimiq?: unknown };
+  return Boolean(w.nimiqPay || w.nimiq);
+};
+
+/**
+ * Crypto payments (Pay Up tips, Blacktank, /pay) are for the Nimiq Pay mini
+ * app only: not the website, the home-screen web app or the store apps (which
+ * don't allow them). In the store build their code isn't there at all
+ * (`__STORE_BUILD__`, see vite-env.d.ts): call sites write
+ * `!__STORE_BUILD__ && paymentsAvailable()` so it folds away.
+ */
+export const paymentsAvailable = (): boolean => !__STORE_BUILD__ && !isNativeApp() && inNimiqPay();
 
 /**
  * The app's pages live at `https://localhost` (`capacitor://localhost` on

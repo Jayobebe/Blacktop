@@ -43,7 +43,7 @@ const CREW_LANDMARKS: (WorldLandmark & { route?: string })[] = [
   { id: 'speedshop', lat: 28.6, lng: 77.2, label: tr("Speedshop"), kind: 'shop', route: '/speedshop' },
   // Bottom of the globe, on the Antarctic landmass (Enderby Land): comes into
   // view along the lower edge as the globe turns.
-  // Crypto fuel pot: not in the store apps (paymentsAvailable).
+  // Crypto fuel pot: only in the Nimiq Pay mini app (paymentsAvailable).
   ...((!__STORE_BUILD__ && paymentsAvailable()) ? [{ id: 'blacktank', lat: -70, lng: 60, label: tr("Blacktank"), kind: 'tank' as const }] : []),
 
 ];

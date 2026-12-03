@@ -58,7 +58,7 @@ const CATEGORY_DEFS = [
 
 export type PushCategory = (typeof CATEGORY_DEFS)[number]['id'] | 'blacktank';
 type CategoryDef = { id: PushCategory; label: string; desc: string };
-/** Blacktank is a crypto feature: not in the store apps, which don't list or register for it (and whose build doesn't carry it). */
+/** Blacktank is a crypto feature: only in the Nimiq Pay mini app (paymentsAvailable); the store build doesn't carry it. */
 const TANK_DEFS: CategoryDef[] = __STORE_BUILD__ ? [] : [{ id: 'blacktank', label: tr("Blacktank"), desc: tr("Requests to vote on, approvals, chip-ins and payouts") }];
 export const PUSH_CATEGORY_DEFS: CategoryDef[] = [...CATEGORY_DEFS.slice(0, 3), ...(paymentsAvailable() ? TANK_DEFS : []), ...CATEGORY_DEFS.slice(3)];
 const ALL_CATEGORIES = PUSH_CATEGORY_DEFS.map((d) => d.id) as PushCategory[];
