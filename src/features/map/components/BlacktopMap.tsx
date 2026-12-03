@@ -326,7 +326,7 @@ interface BlacktopMapProps {
   resetSeq?: number;
 }
 
-registerTileCacheProtocol();
+registerTileCacheProtocol(maplibregl.addProtocol);
 
 const SATELLITE_LAYER_ID = "esri-satellite-layer";
 // Free, key-less global elevation tiles (Terrarium encoding, AWS Open Data) —

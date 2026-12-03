@@ -1,4 +1,4 @@
-import { addProtocol } from 'maplibre-gl';
+import type { addProtocol as AddProtocol } from 'maplibre-gl';
 
 // Persists downloaded basemap tile bytes in IndexedDB so a recurring/local
 // ride re-fetches them from disk instead of over cellular. Same IndexedDB
@@ -134,7 +134,12 @@ async function putCachedTile(url: string, data: ArrayBuffer): Promise<void> {
 let protocolRegistered = false;
 
 /** Registers the `blacktop-tile://` custom protocol once. Call before constructing the Map. */
-export function registerTileCacheProtocol() {
+/**
+ * MapLibre's `addProtocol` is handed in by the map (never imported here):
+ * offline packs and Storage import this file, and an import of MapLibre here
+ * pulled the whole library into the app's first load.
+ */
+export function registerTileCacheProtocol(addProtocol: typeof AddProtocol) {
   if (protocolRegistered) return;
   protocolRegistered = true;
 
