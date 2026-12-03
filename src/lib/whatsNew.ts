@@ -43,6 +43,14 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03h',
+      version: '1.51',
+      lines: [
+        { icon: 'arcade', text: tr("Ghost Lap: race real circuits in the Arcade against the ghost of your own best lap."), to: '/arcade/ghost-lap', link: tr("Ghost Lap") },
+        { icon: 'cards', text: tr("Pick any SwitchBack card you hold as your machine: its figures decide how it goes."), to: '/arcade/ghost-lap', link: tr("Ghost Lap") },
+      ],
+    },
+    {
       id: '2026-12-03g',
       version: '1.50',
       lines: [

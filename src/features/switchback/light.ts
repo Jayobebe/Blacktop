@@ -11,8 +11,8 @@ import { showRpm } from './lib/rules';
 export { SwitchBackArcadePanel } from './components/ArcadePanel';
 export { SpectreTagBack } from './components/SpectreTagBack';
 
-/** A finished game of Hit Heavy or Petrol Head: pays RPM for SwitchBack (the server caps the day) and says so. */
-export async function payArcadeGame(game: 'hit-heavy' | 'petrol-head', best: boolean) {
+/** A finished game of Hit Heavy, Petrol Head or Ghost Lap: pays RPM for SwitchBack (the server caps the day) and says so. */
+export async function payArcadeGame(game: 'hit-heavy' | 'petrol-head' | 'ghost-lap', best: boolean) {
   const rpm = await arcadeReward(game, best).catch(() => null);
   if (rpm) toast.success(tr("+{0} RPM for SwitchBack", [showRpm(rpm)]));
 }

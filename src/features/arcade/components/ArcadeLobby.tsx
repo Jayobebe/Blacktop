@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Zap, Car, Bike } from 'lucide-react';
+import { Zap, Car, Bike, Ghost } from 'lucide-react';
 import { useSettings } from '@/features/settings';
 import { useArcadeScores } from '../hooks/useArcadeScores';
 import { syncExistingArcadeScores } from '../lib/publishArcadeScore';
@@ -31,7 +31,7 @@ export function ArcadeLobby() {
         ]}
       />
       {/* Game tiles */}
-      <div className="flex-1 grid grid-cols-2 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 pb-2">
+      <div className="flex-1 grid grid-cols-2 grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 pb-2">
         <button
           data-tip="arcade-hit"
           onClick={() => navigate('/arcade/hit-heavy')}
@@ -64,6 +64,21 @@ export function ArcadeLobby() {
             <div className="text-[10px] text-muted-foreground mt-1">
               {scores['petrol-head'] > 0 ? tr("Best: {0}s", [scores['petrol-head']]) : tr("No score yet")}
             </div>
+          </div>
+        </button>
+
+        <button
+          data-tip="arcade-ghost"
+          onClick={() => navigate('/arcade/ghost-lap')}
+          className="col-span-2 flex items-center gap-3 py-5 px-4 bg-card/50 border border-border/30 rounded-2xl
+                     hover:bg-card/70 hover:border-accent/40 active:scale-[0.98] transition-all duration-200"
+        >
+          <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center flex-shrink-0">
+            <Ghost className="w-5 h-5 text-accent" />
+          </div>
+          <div className="text-left flex-1 min-w-0">
+            <div className="text-sm font-semibold tracking-tight text-white leading-none">{tr("Ghost Lap")}</div>
+            <div className="text-[10px] text-muted-foreground/60 mt-0.5 leading-tight">{tr("Real circuits, against your own best")}</div>
           </div>
         </button>
 

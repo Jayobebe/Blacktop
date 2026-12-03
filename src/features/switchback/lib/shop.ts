@@ -325,7 +325,7 @@ export async function claimPrize(card: string): Promise<{ kind: 'card' | 'duplic
  * little for playing, more for a personal best, capped a day by the server.
  * Null when there's nothing to say (no server for it yet, demo mode, offline).
  */
-export async function arcadeReward(game: 'hit-heavy' | 'petrol-head', best: boolean): Promise<number | null> {
+export async function arcadeReward(game: 'hit-heavy' | 'petrol-head' | 'ghost-lap', best: boolean): Promise<number | null> {
   if (isDemoModeActive()) return null;
   const { data, error } = await rpc('cw_arcade_reward', { _game: game, _best: best });
   if (error || !data) return null;

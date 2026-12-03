@@ -156,6 +156,7 @@ const CrewChallenges = lazyPage(() => import("./pages/CrewChallenges"));
 const Arcade = lazyPage(() => import("./pages/Arcade"));
 const ArcadeHitHeavy = lazyPage(() => import("./pages/ArcadeHitHeavy"));
 const ArcadePetrolHead = lazyPage(() => import("./pages/ArcadePetrolHead"));
+const ArcadeGhostLap = lazyPage(() => import("./pages/ArcadeGhostLap"));
 const ArcadeGridlock = lazyPage(() => import("./pages/ArcadeGridlock"));
 
 // Lazy-loaded: MapLibre is heavy, so it isn't part of the first load.
@@ -346,6 +347,7 @@ function AppRoutes() {
       <Route path="/arcade/card-wars" element={<SwitchBack />} />
       <Route path="/arcade/hit-heavy" element={<ArcadeHitHeavy />} />
       <Route path="/arcade/petrol-head" element={<ArcadePetrolHead />} />
+      <Route path="/arcade/ghost-lap" element={<ArcadeGhostLap />} />
       <Route path="/arcade/gridlock" element={<ArcadeGridlock />} />
       <Route path="/arcade/gridlock/:code" element={<ArcadeGridlock />} />
       {/* The game's old address: invitations already sent still open. */}

@@ -12,6 +12,7 @@ import {
   BarChart3, Bell, BookOpen, Bike, CalendarDays, Car, ClipboardList, FileText, Flag, Gamepad2, Gauge, Globe2, HardDrive, Megaphone,
   Play, Receipt, Route, Settings as SettingsIcon, ShieldCheck, ShoppingBag, Sparkles, Swords, Timer, Trophy, Users, Wrench, Zap,
   type LucideProps,
+  Ghost,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { useSettings } from '@/features/settings';
@@ -151,6 +152,7 @@ export function useSearchEverything(query: string): SearchHit[] {
       { id: 'switchback', label: tr("SwitchBack"), path: '/arcade/switchback', Icon: Swords, words: 'card battle game deck' },
       { id: 'hitheavy', label: tr("Hit Heavy"), path: '/arcade/hit-heavy', Icon: Zap, words: 'punch game' },
       { id: 'petrolhead', label: tr("Petrol Head"), path: '/arcade/petrol-head', Icon: Car, words: 'traffic game' },
+      { id: 'ghostlap', label: tr("Ghost Lap"), path: '/arcade/ghost-lap', Icon: Ghost, words: 'racing race circuit lap game' },
       { id: 'gridlock', label: tr("Gridlock"), path: '/arcade/gridlock', Icon: Gamepad2, words: 'light trail game' },
       { id: 'world', label: tr("Blacktop World"), path: '/world', Icon: Globe2, words: 'globe vault cards' },
       { id: 'vault', label: tr("Full vault"), path: '/world?vault=1', Icon: Trophy, words: 'cards stickers collection' },
