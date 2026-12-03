@@ -53,26 +53,37 @@ function toBurnedLog(r: RideSession): BurnedLogRide {
   };
 }
 
-let burnedMemo: { raw: string | null; rides: RideSession[] } | null = null;
+let burnedMemo: { raw: string; rides: RideSession[] } | null = null;
+
+/** A ride with no date: one counted in the burned totals that has no logbook line to say when. */
+export const isUndated = (r: Pick<RideSession, 'startedAt'>) => Number.isNaN(new Date(r.startedAt).getTime());
 
 /**
  * Rides Burn trips took off the phone, as light rides with no track (from their
  * logbook lines), so Stats and Wrapped count every ride ever ridden, not only
  * the ones still kept. The phone's own rides win where an id is in both.
+ *
+ * Rides burned before lines were kept (or whose line couldn't be saved) are
+ * only in the running totals History counts from: what the totals hold past
+ * the lines comes back as undated rides (`startedAt` empty, `isUndated`),
+ * sharing out the distance and time, the first carrying the peaks the lines
+ * don't reach. They count towards all time and every total, never towards a
+ * dated week, month, year or calendar day.
  */
 export function withBurnedRides(rides: RideSession[]): RideSession[] {
-  let raw: string | null = null;
+  let raw = '';
   try {
-    raw = localStorage.getItem(BURNED_LOG_KEY);
+    raw = `${localStorage.getItem(BURNED_LOG_KEY) ?? ''}\u0000${localStorage.getItem(BURNED_TOTALS_KEY) ?? ''}`;
   } catch {
     /* none */
   }
   // Demo mode's rides are made up: the rider's own cleared rides never join them.
-  if (!raw || isDemoModeActive()) return rides;
+  if (raw === '\u0000' || isDemoModeActive()) return rides;
   if (burnedMemo?.raw !== raw) {
     const out: RideSession[] = [];
     const seen = new Set<string>();
-    for (const [bike, lines] of Object.entries(readBurnedLog())) {
+    const log = readBurnedLog();
+    for (const [bike, lines] of Object.entries(log)) {
       for (const l of lines ?? []) {
         // Once each, however many vehicles' lines it ended up under.
         if (!l?.id || !l.startedAt || !l.endedAt || seen.has(l.id)) continue;
@@ -85,6 +96,36 @@ export function withBurnedRides(rides: RideSession[]): RideSession[] {
           places: l.places?.map((name) => ({ at: 0, name })),
           elevation: l.climb ? ({ step: 0, ele: [], ...l.climb } as unknown as RideSession['elevation']) : undefined,
           track: l.track as unknown as RideSession['track'],
+          burned: true,
+        } as unknown as RideSession);
+      }
+    }
+    // What the totals hold that no line does, across every vehicle at once: a vehicle
+    // taken out of the garage moves its totals to no vehicle while its lines stay put.
+    // Stats and Wrapped are the rider's, whichever vehicle (or none) a ride was on.
+    const total = burnedAggregate(readJson<BurnedTotals>(BURNED_TOTALS_KEY, {}));
+    const lined = aggregateRides(out);
+    const n = Math.round((total.rides || 0) - lined.rides);
+    if (n > 0) {
+      const distance = Math.max(0, (total.distance || 0) - lined.distance);
+      const duration = Math.max(0, (total.duration || 0) - lined.duration);
+      const convoy = Math.max(0, (total.convoyRides || 0) - lined.convoyRides);
+      const peak = (all: number, lines: number) => (all > lines ? all : 0);
+      for (let i = 0; i < n; i++) {
+        out.push({
+          id: `burned-rest:${i}`,
+          startedAt: '',
+          endedAt: 'undated',
+          isConvoyRide: i < convoy,
+          distance: distance / n,
+          duration: duration / n,
+          averageSpeed: duration > 0 ? distance / (duration / 3600) : 0,
+          maxSpeed: i === 0 ? peak(total.maxSpeed || 0, lined.maxSpeed) : 0,
+          maxLeanLeft: i === 0 ? peak(total.maxLeanLeft || 0, lined.maxLeanLeft) : 0,
+          maxLeanRight: i === 0 ? peak(total.maxLeanRight || 0, lined.maxLeanRight) : 0,
+          maxGForce: i === 0 ? peak(total.maxGForce || 0, lined.maxGForce) : 0,
+          gpsPoints: [],
+          leanSamples: [],
           burned: true,
         } as unknown as RideSession);
       }

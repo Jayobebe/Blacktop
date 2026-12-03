@@ -81,15 +81,18 @@ export function previousRange(r: WrappedRange): WrappedRange | null {
   return wrappedRange(r.period, new Date(r.start - DAY_MS));
 }
 
-const finished = (rides: RideSession[]) => rides.filter((r) => r.endedAt && r.distance > 0);
+// Every finished ride, as History counts them (a ride of no distance is still a ride).
+const finished = (rides: RideSession[]) => rides.filter((r) => r.endedAt);
+// A ride with no date (burned before its line was kept) belongs to all time only.
 const inRange = (rides: RideSession[], r: WrappedRange) =>
   rides.filter((x) => {
     const t = new Date(x.startedAt).getTime();
+    if (Number.isNaN(t)) return r.period === 'all';
     return t >= r.start && t < r.end;
   });
 
 export function firstRideAt(rides: RideSession[]): number | undefined {
-  const t = finished(rides).map((r) => new Date(r.startedAt).getTime());
+  const t = finished(rides).map((r) => new Date(r.startedAt).getTime()).filter((v) => !Number.isNaN(v));
   return t.length ? Math.min(...t) : undefined;
 }
 
@@ -98,10 +101,11 @@ export function wrapUp(all: RideSession[], range: WrappedRange): WrappedData {
   const rides = inRange(done, range).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const distance = rides.reduce((s, r) => s + r.distance, 0);
   const duration = rides.reduce((s, r) => s + (r.duration || 0), 0);
-  const days = new Set(rides.map((r) => dayKey(new Date(r.startedAt))));
+  const dated = rides.filter((r) => !Number.isNaN(new Date(r.startedAt).getTime()));
+  const days = new Set(dated.map((r) => dayKey(new Date(r.startedAt))));
   const tops = rides.map((r) => r.maxSpeed).filter((v) => v > 0);
   const leans = rides.map((r) => Math.max(r.maxLeanLeft || 0, r.maxLeanRight || 0)).filter((v) => v > 0);
-  const longest = rides.reduce<RideSession | null>((a, r) => (!a || r.distance > a.distance ? r : a), null);
+  const longest = dated.reduce<RideSession | null>((a, r) => (!a || r.distance > a.distance ? r : a), null);
 
   const prevRange = previousRange(range);
   const prevRides = prevRange ? inRange(done, prevRange) : [];
@@ -109,14 +113,14 @@ export function wrapUp(all: RideSession[], range: WrappedRange): WrappedData {
 
   const dayCounts = new Array(7).fill(0);
   const todCounts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
-  for (const r of rides) {
+  for (const r of dated) {
     const d = new Date(r.startedAt);
     dayCounts[(d.getDay() + 6) % 7] += 1;
     const h = d.getHours();
     todCounts[h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night'] += 1;
   }
-  const fav = rides.length ? dayCounts.indexOf(Math.max(...dayCounts)) : null;
-  const tod = rides.length ? (Object.entries(todCounts).sort((a, b) => b[1] - a[1])[0][0] as WrappedData['timeOfDay']) : null;
+  const fav = dated.length ? dayCounts.indexOf(Math.max(...dayCounts)) : null;
+  const tod = dated.length ? (Object.entries(todCounts).sort((a, b) => b[1] - a[1])[0][0] as WrappedData['timeOfDay']) : null;
 
   const towns = new Map<string, number>();
   for (const r of rides) for (const p of r.places ?? []) towns.set(p.name, (towns.get(p.name) ?? 0) + 1);

@@ -225,6 +225,7 @@ export function useSearchEverything(query: string): SearchHit[] {
     for (const r of withBurnedRides(allRides)) {
       if (rides >= 6) break;
       const d = new Date(r.startedAt);
+      if (Number.isNaN(d.getTime())) continue;
       const date = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       if (!hit(r.name, date, ...(r.places ?? []).map((p) => p.name))) continue;
       rides += 1;

@@ -44,7 +44,7 @@ export function weekStart(d: Date): Date {
 }
 
 export function lifetime(all: RideSession[], now = new Date()): Lifetime {
-  const own = all.filter((r) => !r.passenger);
+  const own = all.filter((r) => !r.passenger && r.endedAt);
   const out: Lifetime = {
     rides: own.length,
     longest: null,
@@ -79,15 +79,18 @@ export function lifetime(all: RideSession[], now = new Date()): Lifetime {
   for (const r of all) if (r.passenger) out.together.passenger += r.distance || 0;
   for (const r of own) {
     const d = new Date(r.startedAt);
-    if (Number.isNaN(d.getTime())) continue;
+    // A ride with no date (burned before its line was kept) counts in every total, on no day.
+    const dated = !Number.isNaN(d.getTime());
     const dist = r.distance || 0;
     miles += dist;
     seconds += r.duration || 0;
-    const key = dayKey(d);
-    out.days.set(key, (out.days.get(key) ?? 0) + dist);
-    weekday[(d.getDay() + 6) % 7] += 1;
-    weeks.add(weekStart(d).getTime());
-    if (!out.longest || dist > out.longest.miles) out.longest = { id: r.id, miles: dist, at: r.startedAt };
+    if (dated) {
+      const key = dayKey(d);
+      out.days.set(key, (out.days.get(key) ?? 0) + dist);
+      weekday[(d.getDay() + 6) % 7] += 1;
+      weeks.add(weekStart(d).getTime());
+      if (!out.longest || dist > out.longest.miles) out.longest = { id: r.id, miles: dist, at: r.startedAt };
+    }
     if (!out.longestTime || (r.duration || 0) > out.longestTime.seconds) out.longestTime = { id: r.id, seconds: r.duration || 0 };
     if (r.maxSpeed > 0 && (!out.topSpeed || r.maxSpeed > out.topSpeed.mph)) out.topSpeed = { id: r.id, mph: r.maxSpeed };
     const left = r.maxLeanLeft || 0;
