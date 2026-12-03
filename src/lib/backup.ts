@@ -39,6 +39,8 @@ const LEFT_OUT = new Set([
   'blacktop_medical_id',
   // The Binder: details only when ticked, the same way (its photos are in IndexedDB and never travel).
   'blacktop_binder',
+  // A Binder document half-added when Android dropped the app (of the moment, and its photos never travel).
+  'blacktop_binder_draft',
   'blacktop_calendar_crew',
   'blacktop_stopwatch',
   // Blacktop Console: the forecast, what the pip last showed, where the crew board stood (all of the moment).

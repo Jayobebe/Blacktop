@@ -54,7 +54,7 @@ export function Arrive({ children, className }: { children: (t: number) => React
   const ref = useRef<HTMLSpanElement>(null);
   const t = useArrival(ref);
   return (
-    <span ref={ref} className={cn('block w-full', className)}>
+    <span ref={ref} className={cn('flex w-full justify-center', className)}>
       {children(t)}
     </span>
   );
@@ -68,8 +68,6 @@ interface Props {
   to?: string;
   toLabel?: string;
   wide?: boolean;
-  /** Stretched across a row it wasn't drawn for: the fact goes beside the object, not empty space. */
-  beside?: boolean;
   tip?: string;
   className?: string;
   children: ReactNode;
@@ -80,7 +78,7 @@ interface Props {
  * accent, a tap through). Tapping turns it over; the back has the fact and the
  * way to where the figure came from.
  */
-export function InstrumentCard({ label, fact, to, toLabel, wide, beside, tip, className, children }: Props) {
+export function InstrumentCard({ label, fact, to, toLabel, wide, tip, className, children }: Props) {
   const [turned, setTurned] = useState(false);
   const navigate = useNavigate();
   return (
@@ -105,14 +103,7 @@ export function InstrumentCard({ label, fact, to, toLabel, wide, beside, tip, cl
             <span className="flex-1 min-w-0 text-[11px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">{label}</span>
             <RotateCw className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" aria-hidden />
           </span>
-          {beside && wide ? (
-            <span className="flex-1 flex items-center gap-3 min-w-0">
-              <span className="w-1/2 shrink-0 pb-1 pr-1 transition-transform duration-500 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-[0.6deg]">{children}</span>
-              <span className="flex-1 min-w-0 text-[13px] leading-snug text-muted-foreground">{fact}</span>
-            </span>
-          ) : (
-            <span className="flex-1 flex flex-col justify-center min-w-0 pb-1 pr-1 transition-transform duration-500 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-[0.6deg]">{children}</span>
-          )}
+          <span className="flex-1 flex flex-col items-center justify-center min-w-0 pb-1 pr-1 transition-transform duration-500 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-[0.6deg]">{children}</span>
         </span>
         <span className="badge-face badge-back no-frost rounded-2xl border border-border/60 bg-card/60 p-2 flex" aria-hidden={!turned}>
           {/* An index card: ruled lines, a red margin, the fact written on it. */}

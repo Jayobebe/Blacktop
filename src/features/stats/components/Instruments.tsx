@@ -56,10 +56,11 @@ function Screw({ className }: { className?: string }) {
 export function Odometer({ value, unit, t, big }: { value: number; unit: string; t: number; big?: boolean }) {
   const digits = String(Math.max(0, Math.round(value))).padStart(5, '0').split('').map(Number);
   const many = digits.length > 5;
-  const rh = big ? (many ? 'min(3.75rem, 11vw)' : 'min(4.5rem, 13vw)') : many ? 'min(2.75rem, 8.5vw)' : 'min(3.25rem, 10vw)';
+  // Sized to the card it's in (a container), or the screen in Wrapped.
+  const rh = big ? (many ? 'min(3.75rem, 11vw)' : 'min(4.5rem, 13vw)') : many ? 'min(2.5rem, 15cqw)' : 'min(3rem, 19cqw)';
   return (
     <span
-      className={cn('relative inline-flex items-center gap-[0.6em] self-center rounded-2xl bg-[#1d1e22] py-[0.7em] pl-[1em] pr-[0.8em]', INKED, HARD)}
+      className={cn('relative inline-flex flex-col items-center gap-[0.45em] self-center rounded-2xl bg-[#1d1e22] px-[0.9em] pt-[0.8em] pb-[0.6em]', INKED, HARD)}
       style={{
         ['--rh' as string]: rh,
         fontSize: `calc(${rh} * 0.3)`,
@@ -68,7 +69,9 @@ export function Odometer({ value, unit, t, big }: { value: number; unit: string;
       }}
     >
       <Screw className="left-1 top-1" />
+      <Screw className="right-1 top-1" />
       <Screw className="left-1 bottom-1" />
+      <Screw className="right-1 bottom-1" />
       <span className="relative rounded-lg border-2 border-black/85 p-[3px] bg-[linear-gradient(180deg,#f6f8fa,#aab3bc_55%,#dde2e6)]">
         <span className="relative flex gap-[2px] rounded-[5px] bg-black p-[2px]" aria-hidden>
           {digits.map((d, i) => {

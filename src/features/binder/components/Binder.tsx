@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { ChevronRight, Globe2, Lock, Plus, UserRound } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -9,7 +10,7 @@ import { useBinder, docsFor, YOU, type BinderDoc } from '../lib/binderStore';
 import { useDocPhotoUrls } from '../lib/binderPhotos';
 import { kindInfo, docName, vehicleKinds, youKinds, type KindInfo } from '../lib/kinds';
 import { lockBinder, touchBinder, unlockBinder, useBinderOpen } from '../lib/unlock';
-import { DocSheet } from './DocSheet';
+import { DocSheet, readDocDraft, type DocDraft } from './DocSheet';
 import { AbroadSheet } from './AbroadSheet';
 import { BinderCover } from './BinderCover';
 import { BookShell, BOOK_MATERIALS } from '@/components/BookShell';
@@ -47,7 +48,19 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
   const { docs } = useBinder();
   const exp = useExperience();
   const country = useHomeCountry();
-  const [sheet, setSheet] = useState<{ owner: string; doc: BinderDoc | null } | null>(null);
+  const [sheet, setSheet] = useState<{ owner: string; doc: BinderDoc | null; resume?: DocDraft } | null>(null);
+  // A document left half-added when the phone dropped the app (its camera or picker): offered back once it's open.
+  const offered = useRef(false);
+  useEffect(() => {
+    if (!open || offered.current) return;
+    const kept = readDocDraft();
+    const ownerHere = kept && (kept.draft.owner === YOU || kept.draft.owner === bike?.id);
+    if (!kept || !ownerHere) return;
+    offered.current = true;
+    const doc = kept.editing ? (docs.find((d) => d.id === kept.draft.id) ?? null) : null;
+    setSheet({ owner: kept.draft.owner, doc, resume: kept });
+    toast(tr("Carrying on with the document you were adding."));
+  }, [open, docs, bike?.id]);
   const [abroad, setAbroad] = useState(false);
 
   const mine = bike ? docsFor(bike.id, docs) : [];
@@ -148,6 +161,7 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
         owner={sheet?.owner ?? YOU}
         kinds={sheet?.owner === YOU ? yKinds : vKinds}
         doc={sheet?.doc ?? null}
+        resume={sheet?.resume ?? null}
       />
       <AbroadSheet open={abroad} onClose={() => setAbroad(false)} owners={bike ? [bike.id, YOU] : [YOU]} lang={lang} />
     </BookShell>

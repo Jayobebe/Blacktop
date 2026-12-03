@@ -47,6 +47,9 @@ export function CollapsibleSection({
   wide,
   tip,
 }: CollapsibleSectionProps) {
+  // Opened at this section by a link (Blacktop Console's search: `?section=<its label>`).
+  const asked = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('section') === label;
+  if (asked) defaultOpen = true;
   const [open, setOpen] = useState(defaultOpen);
   // Grid panels leave the layout entirely once closed (an empty grid item would
   // still add a row gap); `shown` lags `open` so the close animation can play.

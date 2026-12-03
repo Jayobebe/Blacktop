@@ -32,6 +32,9 @@ export interface BurnedLogRide {
   maxGForce?: number;
   earnedBadges?: RideSession['earnedBadges'];
   track?: { trackName: string; laps: number; bestLapMs: number | null };
+  /** The towns it passed through and the climbing, for Stats and Wrapped (none on lines burned before 2026-12-03). */
+  places?: string[];
+  climb?: { gain: number; loss: number; max: number; min: number; climbs: number };
 }
 
 export function readBurnedLog(): Record<string, BurnedLogRide[]> {
@@ -44,7 +47,48 @@ function toBurnedLog(r: RideSession): BurnedLogRide {
     distance: r.distance, duration: r.duration, averageSpeed: r.averageSpeed, maxSpeed: r.maxSpeed,
     maxLeanLeft: r.maxLeanLeft, maxLeanRight: r.maxLeanRight, maxGForce: r.maxGForce, earnedBadges: r.earnedBadges,
     track: r.track ? { trackName: r.track.trackName, laps: r.track.laps, bestLapMs: r.track.bestLapMs } : undefined,
+    places: r.places?.length ? [...new Set(r.places.map((p) => p.name))] : undefined,
+    climb: r.elevation ? { gain: r.elevation.gain, loss: r.elevation.loss, max: r.elevation.max, min: r.elevation.min, climbs: r.elevation.climbs } : undefined,
   };
+}
+
+let burnedMemo: { raw: string | null; rides: RideSession[] } | null = null;
+
+/**
+ * Rides Burn trips took off the phone, as light rides with no track (from their
+ * logbook lines), so Stats and Wrapped count every ride ever ridden, not only
+ * the ones still kept. The phone's own rides win where an id is in both.
+ */
+export function withBurnedRides(rides: RideSession[]): RideSession[] {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(BURNED_LOG_KEY);
+  } catch {
+    /* none */
+  }
+  if (!raw) return rides;
+  if (burnedMemo?.raw !== raw) {
+    const out: RideSession[] = [];
+    for (const [bike, lines] of Object.entries(readBurnedLog())) {
+      for (const l of lines ?? []) {
+        if (!l?.id || !l.startedAt) continue;
+        out.push({
+          ...l,
+          bikeId: bike === NO_BIKE ? undefined : bike,
+          gpsPoints: [],
+          leanSamples: [],
+          places: l.places?.map((name) => ({ at: 0, name })),
+          elevation: l.climb ? ({ step: 0, ele: [], ...l.climb } as unknown as RideSession['elevation']) : undefined,
+          track: l.track as unknown as RideSession['track'],
+          burned: true,
+        } as unknown as RideSession);
+      }
+    }
+    burnedMemo = { raw, rides: out };
+  }
+  const have = new Set(rides.map((r) => r.id));
+  const extra = burnedMemo.rides.filter((r) => !have.has(r.id));
+  return extra.length ? [...rides, ...extra] : rides;
 }
 
 const INTERVAL_MS: Record<Exclude<BurnTripsInterval, 'off'>, number> = {

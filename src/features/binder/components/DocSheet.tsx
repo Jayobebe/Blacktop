@@ -8,6 +8,7 @@ import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { imageKind, isAndroid } from '@/lib/fileKind';
 import { demoBlocked } from '@/lib/demoGuard';
+import { isDemoModeActive } from '@/lib/demoMode';
 import { haptics } from '@/lib/haptics';
 import { putDoc, removeDoc, newDocId, type BinderDoc, type DocKind } from '../lib/binderStore';
 import { addDocPhoto, deleteDocPhotos, useDocPhotoUrls } from '../lib/binderPhotos';
@@ -17,11 +18,62 @@ import type { KindInfo } from '../lib/kinds';
 const MAX_PHOTOS = 4;
 
 /**
+ * A document being added or changed, kept as it's filled in: if the phone's
+ * camera or picker makes Android drop the app (it reloads to Home), the Binder
+ * offers it back the next time it's opened. Cleared on Save and on closing.
+ */
+const DRAFT_KEY = 'blacktop_binder_draft';
+export interface DocDraft {
+  draft: BinderDoc;
+  /** Photos added since the sheet opened (deleted if it's then closed unsaved). */
+  added: string[];
+  /** Editing a sleeve already filed (else a new one). */
+  editing: boolean;
+}
+export function readDocDraft(): DocDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') as DocDraft | null;
+    return d?.draft?.id && Array.isArray(d.draft.photos) ? d : null;
+  } catch {
+    return null;
+  }
+}
+export function clearDocDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* nothing kept */
+  }
+}
+function keepDocDraft(d: DocDraft) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  } catch {
+    /* full: nothing kept */
+  }
+}
+
+/**
  * One document: adding it (pick the kind, then fill in), or opening a sleeve
  * (its photos large, its details, Call for a number on it, Remove). Photos are
  * the rider's own pictures of the document, front and back.
  */
-export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; onClose: () => void; owner: string; kinds: KindInfo[]; doc: BinderDoc | null }) {
+export function DocSheet({
+  open,
+  onClose,
+  owner,
+  kinds,
+  doc,
+  resume,
+}: {
+  open: boolean;
+  onClose: () => void;
+  owner: string;
+  kinds: KindInfo[];
+  doc: BinderDoc | null;
+  /** A draft kept from before the app was dropped, to carry on with. */
+  resume?: DocDraft | null;
+}) {
   const [kind, setKind] = useState<DocKind | null>(doc?.kind ?? null);
   const [draft, setDraft] = useState<BinderDoc | null>(doc);
   const [big, setBig] = useState<string | null>(null);
@@ -32,10 +84,21 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
 
   useEffect(() => {
     if (!open) return;
+    if (resume) {
+      setKind(resume.draft.kind);
+      setDraft({ ...resume.draft });
+      added.current = [...resume.added];
+      return;
+    }
     setKind(doc?.kind ?? null);
     setDraft(doc ? { ...doc } : null);
     added.current = [];
-  }, [open, doc]);
+  }, [open, doc, resume]);
+
+  // Kept as it's filled in (never in demo mode, where nothing is saved).
+  useEffect(() => {
+    if (open && draft && !isDemoModeActive()) keepDocDraft({ draft, added: added.current, editing: !!doc });
+  }, [open, draft, doc]);
 
   const info = kinds.find((k) => k.kind === kind) ?? null;
   const pick = (k: KindInfo) => {
@@ -47,9 +110,9 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
     setDraft((d) => (d ? { ...d, ...patch } : d));
   };
 
-  const addPhotos = async (files: FileList | null) => {
-    if (!files || !draft || demoBlocked()) return;
-    for (const f of Array.from(files).slice(0, MAX_PHOTOS - draft.photos.length)) {
+  const addPhotos = async (files: File[]) => {
+    if (!files.length || !draft || demoBlocked()) return;
+    for (const f of files.slice(0, MAX_PHOTOS - draft.photos.length)) {
       if (!(await imageKind(f))) {
         toast.error(tr("That isn't a picture."));
         continue;
@@ -65,6 +128,7 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
   };
 
   const close = (saved: boolean) => {
+    clearDocDraft();
     if (!saved && added.current.length) void deleteDocPhotos(added.current);
     added.current = [];
     onClose();
@@ -76,6 +140,7 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
     const was = doc?.photos ?? [];
     void deleteDocPhotos(was.filter((p) => !draft.photos.includes(p)));
     putDoc(draft);
+    clearDocDraft();
     haptics.medium();
     toast.success(doc ? tr("Saved") : tr("Filed in your Binder"));
     added.current = [];
@@ -84,6 +149,7 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
 
   const remove = () => {
     if (!doc || demoBlocked()) return;
+    clearDocDraft();
     void deleteDocPhotos(removeDoc(doc.id));
     toast.success(tr("Taken out of your Binder"));
     onClose();
@@ -152,8 +218,10 @@ export function DocSheet({ open, onClose, owner, kinds, doc }: { open: boolean; 
                 className="hidden"
                 onChange={(e) => {
                   releaseBinderPicker();
-                  void addPhotos(e.target.files);
+                  // Taken out before the input is cleared, which empties its list.
+                  const files = Array.from(e.target.files ?? []);
                   e.target.value = '';
+                  void addPhotos(files);
                 }}
               />
             </div>

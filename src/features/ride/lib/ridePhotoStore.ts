@@ -8,6 +8,8 @@ import type { RidePhoto, RideSession } from '@/types/blacktop';
 
 const DB = 'blacktop_ride_photos';
 const STORE = 'photos';
+import { decodeSmall, releaseCanvas } from '@/lib/decodeSmall';
+
 const MAX_SIDE = 1600;
 
 interface Row {
@@ -90,14 +92,19 @@ export async function sweepPhotos(rideIds: Iterable<string>): Promise<void> {
 
 /** A picked picture as a JPEG of a sensible size. */
 export async function shrinkPhoto(file: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  // Decoded already shrunk: a full-size camera photo decoded whole killed the app on Android.
+  const bitmap = await decodeSmall(file, MAX_SIDE);
   const k = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bitmap.width * k));
   c.height = Math.max(1, Math.round(bitmap.height * k));
   c.getContext('2d')!.drawImage(bitmap, 0, 0, c.width, c.height);
   bitmap.close();
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), 'image/jpeg', 0.82));
+  try {
+    return await new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), 'image/jpeg', 0.82));
+  } finally {
+    releaseCanvas(c);
+  }
 }
 
 /** A photo's picture, wherever it's kept. */

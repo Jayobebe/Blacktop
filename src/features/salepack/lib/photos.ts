@@ -3,7 +3,9 @@
  * every bit of EXIF, the place it was taken included), shrunk to suit a page,
  * and squeezed further when the pack would be too big for the server.
  */
-const load = (src: Blob | string) =>
+import { decodeSmall } from '@/lib/decodeSmall';
+
+const load = (src: Blob | string, maxSide: number) =>
   typeof src === 'string'
     ? new Promise<HTMLImageElement>((ok, fail) => {
         const i = new Image();
@@ -11,10 +13,10 @@ const load = (src: Blob | string) =>
         i.onerror = () => fail(new Error('no picture'));
         i.src = src;
       })
-    : createImageBitmap(src, { imageOrientation: 'from-image' });
+    : decodeSmall(src, maxSide);
 
 export async function cleanPhoto(src: Blob | string, maxSide = 1200, quality = 0.78): Promise<string> {
-  const img = await load(src);
+  const img = await load(src, maxSide);
   const w = img.width;
   const h = img.height;
   const k = Math.min(1, maxSide / Math.max(w, h));

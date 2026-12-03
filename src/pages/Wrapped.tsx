@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { Lock, X, Share2, Trophy, CalendarDays, Award, Users, Sparkles, Image as ImageIcon } from 'lucide-react';
-import { useRideHistory, usePeaksHidden, PEAK_HIDDEN } from '@/features/ride';
+import { useRideHistory, usePeaksHidden, PEAK_HIDDEN, withBurnedRides } from '@/features/ride';
 import { firstRideAt, markWrappedSeen, wrappedRange, wrapUp, WRAPPED_PERIODS, type WrappedData, type WrappedPeriod } from '@/features/ride/lib/wrapped';
 import { usePhotoUrls } from '@/features/ride/lib/ridePhotoStore';
 import type { RidePhoto } from '@/types/blacktop';
@@ -57,7 +57,9 @@ export default function Wrapped() {
   const [search] = useSearchParams();
   const period: WrappedPeriod = WRAPPED_PERIODS.includes(params.period as WrappedPeriod) ? (params.period as WrappedPeriod) : 'week';
   const at = search.get('at');
-  const { rides } = useRideHistory();
+  const { rides: kept } = useRideHistory();
+  // Rides Burn trips cleared off the phone still count.
+  const rides = useMemo(() => withBurnedRides(kept), [kept]);
   const { settings } = useSettings();
   const exp = useExperience();
   const peaksHidden = usePeaksHidden();

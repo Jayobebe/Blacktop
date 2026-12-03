@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { fold, matcher, useSearchEverything } from '../lib/searchIndex';
 import { useConsoleNavigate } from '../lib/consoleNavigate';
 import {
   Search, X, Pencil, Bell, LifeBuoy, Users, Trophy, Wrench, CloudRain, TriangleAlert, Sparkles, Timer, Plus, Check,
@@ -457,21 +458,18 @@ function ServiceActions({ reference, notificationId }: { reference: string; noti
   );
 }
 
-/** Folded for matching: lower case, accents off, so "cafe" finds "Café". */
-const fold = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
 function SearchResults({ query, actions, onRun, onDone }: { query: string; actions: ConsoleAction[]; onRun: (a: ConsoleAction) => void; onDone: () => void }) {
   const navigate = useConsoleNavigate();
-  const { allRides: rides } = useRideHistory();
-  const q = fold(query);
-  const hit = (...parts: (string | undefined)[]) => parts.some((p) => p && fold(p).includes(q));
+  const hit = matcher(query);
+  const everything = useSearchEverything(query);
 
   const found = actions.filter((a) => hit(a.label, a.caption, groupLabel(a.group))).slice(0, 12);
   const savedNames = new Set(actions.filter((a) => a.id.startsWith('nav.to:')).map((a) => a.label));
+  const shown = new Set(found.map((a) => fold(a.label)));
+  const more = everything.filter((h) => !shown.has(fold(h.label)) || !h.key.startsWith('screen:')).slice(0, 40);
   const recent = getRecentLocations()
     .filter((p) => !savedNames.has(p.name) && hit(p.name, p.address))
     .slice(0, 5);
-  const pastRides = rides.filter((r) => hit(r.name)).slice(0, 5);
   // What's on the Blacktop Calendar: plans, reminders, Track Days, and crew plans seen lately.
   const calendar = getCalendarItems()
     .map((i) => ({ id: i.id, day: i.kind === 'reminder' ? reminderDayFrom(i, dayKey(Date.now())) : i.day, title: i.kind === 'reminder' ? (i.type === 'other' ? i.title : reminderName(i)) : i.kind === 'track' ? tr("Track Day: {0}", [i.circuit]) : i.title }))
@@ -522,15 +520,21 @@ function SearchResults({ query, actions, onRun, onDone }: { query: string; actio
           onClick={() => openBlacktopMap({ lat: p.lat, lng: p.lng, name: p.name, address: p.address })}
         />
       ))}
-      {pastRides.map((r) => (
-        <Row
-          key={r.id}
-          icon={<Route className="w-5 h-5 text-accent-2" />}
-          label={r.name!}
-          caption={[tr("Rides"), new Date(r.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })].join(' · ')}
-          onClick={() => navigate(`/ride/${r.id}`)}
-        />
-      ))}
+      {more.map((h) => {
+        const Icon = h.Icon;
+        return (
+          <Row
+            key={h.key}
+            icon={<Icon className="w-5 h-5 text-accent-2" />}
+            label={h.label}
+            caption={h.caption}
+            onClick={() => {
+              h.run?.();
+              if (h.to) navigate(h.to);
+            }}
+          />
+        );
+      })}
       {calendar.map((c) => (
         <Row
           key={c.id}

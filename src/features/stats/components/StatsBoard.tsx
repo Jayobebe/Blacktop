@@ -5,7 +5,7 @@ import { heightText, milesText, speedFigure, speedText, speedUnitText } from '@/
 import { useSettings } from '@/features/settings';
 import { useExperience } from '@/features/experience';
 import { useGarage } from '@/features/garage';
-import { useRideHistory, usePeaksHidden, PEAK_HIDDEN, analyseCorners, gradeFor } from '@/features/ride';
+import { useRideHistory, usePeaksHidden, withBurnedRides, PEAK_HIDDEN, analyseCorners, gradeFor } from '@/features/ride';
 import { GForceCircle } from '@/components/GForceCircle';
 import { lifetime } from '../lib/lifetime';
 import { Arrive, InstrumentCard } from './InstrumentCard';
@@ -61,11 +61,23 @@ export function StatsBoard() {
   const { terms, showGroup, canLean, motorised } = useExperience();
   const { bikes } = useGarage();
   const peaksHidden = usePeaksHidden();
-  const life = useMemo(() => lifetime(allRides), [allRides]);
+  // Every ride ever ridden: rides Burn trips cleared off the phone count too.
+  const everyRide = useMemo(() => withBurnedRides(allRides), [allRides]);
+  const life = useMemo(() => lifetime(everyRide), [everyRide]);
+  // Older rides get their towns and heights filled in while Stats is open.
+  useEffect(() => {
+    let live = true;
+    const t = window.setTimeout(() => void import('@/features/ride/lib/backfill').then((m) => m.backfillRides(() => live)), 2500);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, []);
+  const kept = useMemo(() => new Set(allRides.map((r) => r.id)), [allRides]);
   const corners = useRecentCorners(motorised && settings.speedFocusEnabled);
   const unit = settings.distanceUnit;
   const distLabel = getDistanceLabel(unit);
-  const rideLink = (id: string | undefined) => (id ? `/ride/${id}` : undefined);
+  const rideLink = (id: string | undefined) => (id && kept.has(id) ? `/ride/${id}` : '/history');
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString(lang(), { day: 'numeric', month: 'short', year: 'numeric' });
 
   if (!stats.totalRides) return null;
@@ -83,29 +95,37 @@ export function StatsBoard() {
   const bikeName = (id: string) => bikes.find((b) => b.id === id)?.name;
   const vehicles = life.vehicles.filter((v) => bikeName(v.bikeId)).slice(0, 4);
 
-  // The half-width cards after the heat grid, in order: with an odd number the
-  // last one takes the whole row, so none stands alone beside a gap.
+  // Every card is half width but the wall calendar. With an odd number of
+  // halves, one whose object is wide by nature takes a whole row, so nothing
+  // stands alone beside a gap and no gauge is stretched.
   const showPlaces = life.places.length > 0;
-  const placesWide = life.places.length > 2;
   const showTop = settings.speedFocusEnabled;
   const showLean = canLean && settings.leanAngleEnabled;
   const showG = settings.gForceEnabled && !!(life.gEnvelope || life.g);
+  const showTogether = (showGroup || together.passenger > 0) && togetherTotal > 0;
+  const showVehicles = settings.garageEnabled && vehicles.length > 0;
   const halves = [
+    'distance',
+    'rides',
+    'time',
     'weeks',
     climb && 'climb',
-    showPlaces && !placesWide && 'places',
+    showPlaces && 'places',
     showTop && 'top',
     showLean && 'lean',
     showG && 'g',
     corners && 'corners',
+    showTogether && 'together',
+    showVehicles && 'vehicles',
   ].filter(Boolean) as string[];
-  const lastHalf = halves.length % 2 ? halves[halves.length - 1] : null;
-  const widen = (key: string) => lastHalf === key;
+  const stretch = halves.length % 2 ? (['vehicles', 'places', 'weeks'].find((k) => halves.includes(k)) ?? halves[halves.length - 1]) : null;
+  const widen = (key: string) => stretch === key;
+  const togetherPct = Math.round((together.convoy / (togetherTotal || 1)) * 100);
 
   return (
     <div className="grid grid-cols-2 landscape:grid-cols-3 grid-flow-row-dense gap-2.5" data-tip="stats-totals">
-      <InstrumentCard wide label={tr("Distance")} fact={round} to="/history" toLabel={tr("Ride history")}>
-        <Arrive>{(t) => <Odometer value={unit === 'km' ? miles * 1.609344 : miles} unit={distLabel} t={t} />}</Arrive>
+      <InstrumentCard label={tr("Distance")} fact={round} to="/history" toLabel={tr("Ride history")}>
+        <Arrive className="[container-type:inline-size]">{(t) => <Odometer value={unit === 'km' ? miles * 1.609344 : miles} unit={distLabel} t={t} />}</Arrive>
       </InstrumentCard>
 
       <InstrumentCard
@@ -137,11 +157,7 @@ export function StatsBoard() {
         </Arrive>
       </InstrumentCard>
 
-      <InstrumentCard wide label={tr("Last six months")} fact={weekday ? tr("Your favourite day out: {0}.", [weekday]) : tr("Nothing yet.")} to="/calendar" toLabel={tr("Open the calendar")}>
-        <Arrive>{(t) => <HeatGrid days={life.days} t={t} />}</Arrive>
-      </InstrumentCard>
-
-      <InstrumentCard wide={widen('weeks')} beside={widen('weeks')} label={tr("Weeks in a row")} fact={tr("Your best run: {0} weeks in a row.", [life.bestStreak])} to="/calendar" toLabel={tr("Open the calendar")}>
+      <InstrumentCard wide={widen('weeks')} label={tr("Weeks in a row")} fact={tr("Your best run: {0} weeks in a row.", [life.bestStreak])} to="/calendar" toLabel={tr("Open the calendar")}>
         <Arrive>
           {(t) => (
             <WeekBars weeks={life.recentWeeks} streak={life.streak} t={t} />
@@ -149,9 +165,13 @@ export function StatsBoard() {
         </Arrive>
       </InstrumentCard>
 
+      <InstrumentCard wide label={tr("Last six months")} fact={weekday ? tr("Your favourite day out: {0}.", [weekday]) : tr("Nothing yet.")} to="/calendar" toLabel={tr("Open the calendar")}>
+        <Arrive>{(t) => <HeatGrid days={life.days} t={t} />}</Arrive>
+      </InstrumentCard>
+
       {climb && (
         <InstrumentCard
-          wide={widen('climb')} beside={widen('climb')}
+          wide={widen('climb')}
           label={tr("Climbing")}
           fact={
             <>
@@ -175,7 +195,7 @@ export function StatsBoard() {
 
       {showPlaces && (
         <InstrumentCard
-          wide={placesWide || widen('places')} beside={!placesWide && widen('places')}
+          wide={widen('places')}
           label={tr("Places")}
           fact={tr("{0} towns so far. You pass through {1} most.", [life.places.length, life.places[0].name])}
           to="/history"
@@ -187,7 +207,7 @@ export function StatsBoard() {
 
       {showTop && (
         <InstrumentCard
-          wide={widen('top')} beside={widen('top')}
+          wide={widen('top')}
           label={tr("Top speed")}
           fact={peaksHidden ? tr("Peaks are private on this phone, so they read --.") : tr("Your average across every ride: {0}.", [speedText(life.avgSpeed)])}
           to={peaksHidden ? undefined : rideLink(life.topSpeed?.id)}
@@ -210,9 +230,9 @@ export function StatsBoard() {
 
       {showLean && (
         <InstrumentCard
-          wide={widen('lean')} beside={widen('lean')}
+          wide={widen('lean')}
           label={tr("Max lean")}
-          fact={peaksHidden || !life.lean ? tr("Peaks are private on this phone, so they read --.") : tr("Deepest left {0}°, deepest right {1}°.", [Math.round(life.lean.left), Math.round(life.lean.right)])}
+          fact={peaksHidden ? tr("Peaks are private on this phone, so they read --.") : life.lean ? tr("Deepest left {0}°, deepest right {1}°.", [Math.round(life.lean.left), Math.round(life.lean.right)]) : leanDeep > 0 ? tr("Your deepest lean: {0}°.", [Math.round(leanDeep)]) : tr("No lean recorded yet.")}
           to={peaksHidden ? undefined : rideLink(life.lean?.id)}
           toLabel={tr("Open it")}
         >
@@ -229,12 +249,16 @@ export function StatsBoard() {
 
       {showG && (
         <InstrumentCard
-          wide={widen('g')} beside={widen('g')}
+          wide={widen('g')}
           label={tr("G-force")}
           fact={
-            peaksHidden || !life.gMax
+            peaksHidden
               ? tr("Peaks are private on this phone, so they read --.")
-              : tr("Hardest braking {0} G, hardest cornering {1} G.", [life.gMax.brake.toFixed(1), Math.max(life.gMax.left, life.gMax.right).toFixed(1)])
+              : life.gMax
+                ? tr("Hardest braking {0} G, hardest cornering {1} G.", [life.gMax.brake.toFixed(1), Math.max(life.gMax.left, life.gMax.right).toFixed(1)])
+                : life.g
+                  ? tr("Your hardest moment: {0} G.", [life.g.g.toFixed(1)])
+                  : tr("No G-force recorded yet.")
           }
           to={peaksHidden ? undefined : rideLink(life.g?.id)}
           toLabel={tr("Open it")}
@@ -250,47 +274,45 @@ export function StatsBoard() {
       )}
 
       {corners && (
-        <InstrumentCard wide={widen('corners')} beside={widen('corners')} label={tr("Corners")} fact={tr("{0} corners graded recently. Your best scored {1}.", [corners.count, corners.best])} to={rideLink(corners.id)} toLabel={tr("Open it")}>
+        <InstrumentCard wide={widen('corners')} label={tr("Corners")} fact={tr("{0} corners graded recently. Your best scored {1}.", [corners.count, corners.best])} to={rideLink(corners.id)} toLabel={tr("Open it")}>
           <Arrive>{(t) => <GradeStamp grade={corners.grade} t={t} />}</Arrive>
         </InstrumentCard>
       )}
 
-      {(showGroup || together.passenger > 0) && togetherTotal > 0 && (
+      {showTogether && (
         <InstrumentCard
-          wide
+          wide={widen('together')}
           label={tr("Riding together")}
-          fact={tr("{0}% of your distance was in a convoy.", [Math.round((together.convoy / (together.solo + together.convoy || 1)) * 100)])}
+          fact={
+            <span className="flex flex-col gap-1">
+              <span>{tr("{0}% of your distance was in a convoy.", [Math.round((together.convoy / (together.solo + together.convoy || 1)) * 100)])}</span>
+              <span>{tr("On your own")}: {formatDistance(together.solo, unit)} {distLabel}</span>
+              <span>{tr("In a convoy")}: {formatDistance(together.convoy, unit)} {distLabel}</span>
+              {together.passenger > 0 && <span>{tr("As a passenger")}: {formatDistance(together.passenger, unit)} {distLabel}</span>}
+            </span>
+          }
           to={settings.blacktopWorldEnabled ? '/world' : '/history'}
           toLabel={settings.blacktopWorldEnabled ? tr("Blacktop World") : tr("Ride history")}
         >
           <Arrive>
             {(t) => (
-              <span className="flex items-center gap-4">
-                <TogetherRing
-                  t={t}
-                  centre={`${Math.round((together.convoy / (togetherTotal || 1)) * 100)}%`}
-                  parts={[
-                    { value: together.solo, colour: '#e9e6dc' },
-                    { value: together.convoy, colour: 'hsl(var(--accent))' },
-                    { value: together.passenger, colour: '#eab308' },
-                  ]}
-                />
-                <span className="flex flex-col gap-1 text-xs min-w-0">
-                  <span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-sm bg-[#e9e6dc] shrink-0" />{tr("On your own")} · <span className="font-mono">{formatDistance(together.solo, unit)} {distLabel}</span></span>
-                  <span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-sm bg-accent shrink-0" />{tr("In a convoy")} · <span className="font-mono">{formatDistance(together.convoy, unit)} {distLabel}</span></span>
-                  {together.passenger > 0 && (
-                    <span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-sm bg-[#eab308] shrink-0" />{tr("As a passenger")} · <span className="font-mono">{formatDistance(together.passenger, unit)} {distLabel}</span></span>
-                  )}
-                </span>
-              </span>
+              <TogetherRing
+                t={t}
+                centre={`${togetherPct}%`}
+                parts={[
+                  { value: together.solo, colour: '#e9e6dc' },
+                  { value: together.convoy, colour: 'hsl(var(--accent))' },
+                  { value: together.passenger, colour: '#eab308' },
+                ]}
+              />
             )}
           </Arrive>
         </InstrumentCard>
       )}
 
-      {settings.garageEnabled && vehicles.length > 0 && (
+      {showVehicles && (
         <InstrumentCard
-          wide
+          wide={widen('vehicles')}
           label={tr("Vehicles")}
           fact={tr("{0} has done the most: {1}.", [bikeName(vehicles[0].bikeId)!, milesText(vehicles[0].miles)])}
           to={`/garage?bike=${vehicles[0].bikeId}`}

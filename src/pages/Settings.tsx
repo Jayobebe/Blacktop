@@ -186,6 +186,20 @@ export default function Settings() {
     if (searchParams.get('section') === 'navigation') {
       window.setTimeout(() => document.querySelector('[data-tip="settings-night-map"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 450);
     }
+    // Found in Blacktop Console's search: light the setting once its section has opened.
+    const find = searchParams.get('find');
+    if (find) {
+      window.setTimeout(() => {
+        const el = [...document.querySelectorAll<HTMLElement>('p, span, h2, h3, button, label')].find(
+          (e) => e.textContent?.trim() === find && e.offsetParent !== null,
+        );
+        const row = (el?.closest('div') as HTMLElement | null) ?? el;
+        if (!row) return;
+        row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        row.classList.add('search-flash');
+        window.setTimeout(() => row.classList.remove('search-flash'), 2400);
+      }, 500);
+    }
     const tipStatus = searchParams.get('tip');
     if (tipStatus === 'success') {
       toast.success(tr("Thank you for your support!"));

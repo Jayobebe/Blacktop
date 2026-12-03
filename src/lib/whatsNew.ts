@@ -43,6 +43,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03f',
+      version: '1.49',
+      lines: [
+        { icon: 'search', text: tr("Blacktop Console's search finds everything: every screen and game, every setting (it opens Settings right at it), your vehicles, manual jobs, trips, crews, notifications, circuits and rides by town or date."), to: '/', link: tr("Blacktop Console") },
+        { icon: 'gauge', text: tr("Stats counts every ride you've ever done, the ones Burn trips cleared off the phone too, and fills in the towns and climbing of older rides."), to: '/stats', link: tr("Statistics") },
+        { icon: 'cards', text: tr("Badges on Stats are enamel pins on a felt banner.") },
+      ],
+    },
+    {
       id: '2026-12-03e',
       version: '1.48',
       lines: [

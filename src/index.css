@@ -2215,3 +2215,14 @@ html.thermal .paper-flick-in { animation: none; }
   55% { opacity: 1; }
   100% { opacity: 1; transform: none; }
 }
+
+/* A setting found from Blacktop Console's search: lit for a moment (inside its edge). */
+.search-flash {
+  border-radius: 0.75rem;
+  animation: search-flash 2.4s ease-out;
+}
+@keyframes search-flash {
+  0%, 40% { box-shadow: inset 0 0 0 1.5px hsl(var(--accent)), inset 0 0 18px hsl(var(--accent) / 0.35); }
+  100% { box-shadow: inset 0 0 0 1.5px transparent; }
+}
+html.thermal .search-flash { animation: none; outline: 1px solid #fff; }
