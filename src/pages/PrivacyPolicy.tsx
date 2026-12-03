@@ -230,6 +230,13 @@ export default function PrivacyPolicy() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Sale packs")}</h2>
+          <p className="text-muted-foreground">
+            {tr("A sale pack is only made when you publish one from a vehicle's logbook. It holds what you ticked: your photos (redrawn on your phone, so where and when they were taken is left behind), the price and words you wrote, the odometer, how long you've had it, its service history, job records and parts, and, only if you choose, what it cost, document names and dates and the registration plate. Never your name, where you live, your rides, routes or speeds. Anyone with the link can see it; it isn't listed or searchable. It's deleted when you withdraw it, 14 days after you mark it sold, after 90 days unless you renew it, or when you Burn. The server counts how often it's opened and keeps reports buyers send about it (a reason and their note, nothing about them) until the pack goes.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Closed roads and planned routes")}</h2>
           <p className="text-sm text-muted-foreground">
             {tr("For closed roads, the app downloads your country's list and checks it against your route on your phone: our server learns only the country. When you plan a twisty route, points on bendy roads near it go to our server to be tried, and nothing is kept. Your plans, stays, costs and photos stay on your phone; a plan you send is all in the link.")}

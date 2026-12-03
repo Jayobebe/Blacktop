@@ -34,11 +34,11 @@ const calm = (s: string | null) => (s && s === s.toUpperCase() && /[A-Z]/.test(s
  * last thirty days, red once past) and a tap to put them on the calendar, recalls,
  * the vehicle as the register has it, and past tests with their notes.
  */
-export function OfficialChecks({ bike, countries }: { bike: Bike; countries: Country[] }) {
+export function OfficialChecks({ bike, countries, initialPlate }: { bike: Bike; countries: Country[]; /** A plate to start with (a viewing's sale pack). */ initialPlate?: string }) {
   const check = useOfficialChecks()[bike.id];
   const { enabled: demo } = useDemoMode();
   const [country, setCountry] = useState<Country>(() => check?.country ?? countries[0]);
-  const [plate, setPlate] = useState(check?.plate ?? '');
+  const [plate, setPlate] = useState(check?.plate ?? initialPlate ?? '');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setPlate(check?.plate ?? '');

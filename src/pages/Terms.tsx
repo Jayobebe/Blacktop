@@ -116,6 +116,13 @@ export default function Terms() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Sale packs")}</h2>
+          <p className="text-muted-foreground">
+            {tr("A sale pack is written by its seller from their own records. Blacktop doesn't check it and isn't part of any sale. Buyers: look the vehicle up with its official register, see it in person and check the paperwork before you pay. Sellers: only publish a vehicle that's yours to sell, and only what's true. Packs that are reported can be taken down.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Navigation, places and maps")}</h2>
           <p className="text-muted-foreground">
             {tr("Routes, turn-by-turn directions, places, speed cameras and weather come from public and third-party data (such as OpenStreetMap) and may be incomplete, out of date or wrong. Road signs, closures and the law always take priority over anything on screen.")}

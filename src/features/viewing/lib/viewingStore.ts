@@ -68,6 +68,10 @@ export interface Viewing {
   unitPrice?: number;
   /** An insurance quote for a year. */
   insurance?: number;
+  /** The seller's sale pack it was started from (its id at blacktoplive.com/sale/<id>). */
+  sale?: string;
+  /** The plate the sale pack showed, offered for the official record. */
+  salePlate?: string;
 }
 
 export const VIEWINGS_KEY = 'blacktop_viewings';

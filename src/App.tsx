@@ -126,6 +126,7 @@ const CalendarPage = lazyPage(() => import("./pages/Calendar"));
 const StoragePage = lazyPage(() => import("./pages/Storage"));
 const BinderPage = lazyPage(() => import("./pages/BinderPage"));
 const WhatsNewPage = lazyPage(() => import("./pages/WhatsNew"));
+const SalePage = lazyPage(() => import("./pages/SalePage"));
 const PrivacyPolicy = lazyPage(() => loadLocaleExtra().then(() => import("./pages/PrivacyPolicy")));
 const Terms = lazyPage(() => loadLocaleExtra().then(() => import("./pages/Terms")));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
@@ -293,6 +294,7 @@ function AppRoutes() {
         <Route path="/terms" element={<Terms />} />
         <Route path="/enterprise" element={<EnterpriseWelcome />} />
         <Route path="/enterprise/demo/:tier" element={<EnterpriseDemo />} />
+        <Route path="/sale/:id" element={<SalePage />} />
         <Route path="*" element={<Onboarding />} />
       </Routes>
       <RouteReady />
@@ -359,6 +361,7 @@ function AppRoutes() {
       <Route path="/storage" element={<StoragePage />} />
       <Route path="/binder" element={<BinderPage />} />
       <Route path="/whats-new" element={<WhatsNewPage />} />
+      <Route path="/sale/:id" element={<SalePage />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/setup" element={<Setup />} />

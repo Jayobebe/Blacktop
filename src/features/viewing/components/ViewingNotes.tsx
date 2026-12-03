@@ -7,7 +7,8 @@
  * the marks are the rider's own.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, Columns3, ExternalLink, MapPin, Navigation, X } from 'lucide-react';
+import { Camera, Check, Columns3, ExternalLink, MapPin, Navigation, Tag, X } from 'lucide-react';
+import { shareOrigin } from '@/lib/platform';
 import { toast } from 'sonner';
 import { bookToTop } from '@/components/BookShell';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -293,6 +294,18 @@ function VehiclePage({ v }: { v: Viewing }) {
         </button>
       </div>
 
+      {v.sale && (
+        <a
+          href={`${shareOrigin()}/sale/${v.sale}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 flex items-center gap-2 rounded-md border-2 border-dashed px-3 min-h-[44px] text-[12.5px] font-bold"
+          style={{ ...fieldStyle, color: DECAL_BLUE }}
+        >
+          <Tag className="w-4 h-4" /> {tr("The seller's sale pack")}
+        </a>
+      )}
+
       <div className="mt-5">
         <Heading>{tr("Notes")}</Heading>
         <textarea
@@ -423,7 +436,7 @@ function RecordPage({ v, countries, record }: { v: Viewing; countries: string[];
       </p>
       <div className="relative rounded-xl bg-background p-1 text-foreground shadow-[3px_4px_0_rgba(0,0,0,0.45)]">
         <Paperclip className="-top-4 left-6" />
-        <OfficialChecks bike={pseudo} countries={countries as never} />
+        <OfficialChecks bike={pseudo} countries={countries as never} initialPlate={v.salePlate} />
       </div>
       {record && <MileageLine record={record} />}
     </Sheet>

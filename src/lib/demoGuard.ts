@@ -22,6 +22,11 @@ import { isDemoModeActive } from '@/lib/demoMode';
 const WRITE_RPCS = new Set([
   'create_crew_event',
   'report_fuel_price',
+  'publish_sale_pack',
+  'withdraw_sale_pack',
+  'mark_sale_pack_sold',
+  'renew_sale_pack',
+  'report_sale_pack',
   'submit_road_ratings',
   'delete_crew_event',
   'rsvp_crew_event',

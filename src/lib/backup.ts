@@ -25,6 +25,9 @@
 import { renameBackupKeys } from './renamedKeys';
 const PREFIXES = ['blacktop', 'bt.', 'bt-'];
 const LEFT_OUT = new Set([
+  // Sale packs belong to the account (the server has them), and so does the owner mark.
+  'blacktop_sale_packs',
+  'bt.app_owner',
   // Blacktop Calendar: the forecast, crew plans as last read (the server has them), the stopwatch (of the moment).
   'blacktop_calendar_forecast',
   'blacktop_storage_warned',

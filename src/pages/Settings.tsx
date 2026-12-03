@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { BreakdownCallButton, setBinderInBackup, useBinder } from '@/features/binder';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BTLogo } from '@/components/BTLogo';
 import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Spline, Lock,
   Maximize,
@@ -60,6 +61,7 @@ import { useWhatsNew } from '@/lib/whatsNew';
 import { RecoveryPanel } from '@/features/settings/components/RecoveryPanel';
 import { NotificationSettings, usePush, disablePush } from '@/features/notifications';
 import { clearSurveyAnswers, SurveyResultsTable } from '@/features/speedshop';
+import { OwnerSalePanel, checkOwner, claimOwner, useAppOwner } from '@/features/salepack';
 import { useDemoMode, setDemoMode } from '@/lib/demoMode';
 import { StationManager, useRadioStations, burnRadioStations, resetRadio } from '@/features/radio';
 // Loaded with the page, and not in the store build at all (crypto payments): see __STORE_BUILD__.
@@ -129,13 +131,40 @@ export default function Settings() {
       const pct = Math.min(1, elapsed / 3000);
       setDemoHoldProgress(pct);
       if (pct >= 1) {
-        setDemoActionRevealed(true);
+        void revealDemo();
         cancelDemoHold();
         return;
       }
       demoHoldRafRef.current = requestAnimationFrame(tick);
     };
     demoHoldRafRef.current = requestAnimationFrame(tick);
+  };
+
+  // Demo data is the owner's: the hold asks for the owner's password the first
+  // time (the server checks it). Leaving demo mode never needs it.
+  const isOwner = useAppOwner();
+  const [ownerAsk, setOwnerAsk] = useState(false);
+  const [ownerPw, setOwnerPw] = useState('');
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const revealDemo = async () => {
+    if (demoEnabled || isOwner || (await checkOwner()) === true) {
+      setDemoActionRevealed(true);
+      return;
+    }
+    setOwnerPw('');
+    setOwnerAsk(true);
+  };
+  const submitOwner = async () => {
+    setOwnerBusy(true);
+    const ok = await claimOwner(ownerPw);
+    setOwnerBusy(false);
+    if (!ok) {
+      toast.error(tr("That isn't it."));
+      return;
+    }
+    setOwnerAsk(false);
+    setOwnerPw('');
+    setDemoActionRevealed(true);
   };
 
   const handleToggleDemoMode = () => {
@@ -358,6 +387,26 @@ export default function Settings() {
           </button>
         }
       />
+
+      <Dialog open={ownerAsk} onOpenChange={(o) => !o && setOwnerAsk(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{tr("Owner's password")}</DialogTitle>
+          </DialogHeader>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitOwner();
+            }}
+          >
+            <Input type="password" autoComplete="current-password" value={ownerPw} onChange={(e) => setOwnerPw(e.target.value)} autoFocus />
+            <Button type="submit" className="w-full" disabled={!ownerPw || ownerBusy}>
+              {tr("Continue")}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Demo data toggle — only visible after a 3s long-press on the BT logo */}
       {demoActionRevealed && (
@@ -1651,7 +1700,9 @@ export default function Settings() {
         )}
 
         {/* Demo account: every rider's Speedshop survey answers */}
-        {demoEnabled && <SurveyResultsTable />}
+        {demoEnabled && isOwner && <SurveyResultsTable />}
+        {/* The owner's look over sale packs and what buyers reported */}
+        {demoEnabled && isOwner && <OwnerSalePanel />}
 
         {/* Legal Disclaimer */}
         <p className="text-[10px] text-muted-foreground text-center px-4 pb-4">

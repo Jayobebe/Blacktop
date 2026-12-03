@@ -10,7 +10,7 @@ import { isDemoModeActive, useDemoMode } from '@/lib/demoMode';
  * itself, even a permission error, means it's there. Offline keeps the last answer (stored),
  * and a feature never seen is off. Demo mode shows everything (demo data).
  */
-export type ServerCap = 'trackRecords' | 'switchback' | 'switchbackRepair' | 'switchbackRedline' | 'switchbackTiers' | 'switchbackCombos' | 'worldCountries' | 'calendar' | 'fuelPrices' | 'roadRatings';
+export type ServerCap = 'trackRecords' | 'switchback' | 'switchbackRepair' | 'switchbackRedline' | 'switchbackTiers' | 'switchbackCombos' | 'worldCountries' | 'calendar' | 'fuelPrices' | 'roadRatings' | 'salePacks';
 
 const PROBES: Record<ServerCap, () => PromiseLike<{ error: { code?: string } | null }>> = {
   switchback: () => supabase.rpc('cw_available' as never),
@@ -29,6 +29,8 @@ const PROBES: Record<ServerCap, () => PromiseLike<{ error: { code?: string } | n
   calendar: () => supabase.rpc('list_crew_events' as never, { _crew_codes: [], _from: new Date().toISOString(), _to: new Date().toISOString() } as never),
   // Road ratings from corner reports (migration 20261201000000_road_ratings.sql).
   roadRatings: () => supabase.rpc('road_ratings_in_bbox' as never, { _west: 0, _south: 0, _east: 0, _north: 0 } as never),
+  // Sale packs (migration 20261205000000_sale_packs.sql).
+  salePacks: () => supabase.rpc('my_sale_packs' as never),
   trackRecords: () =>
     supabase.rpc('track_leaderboard' as never, { _osm_id: -1, _direction: 'cw', _vehicle_class: 'motorcycle', _limit: 1 } as never),
 };

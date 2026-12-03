@@ -44,7 +44,7 @@ import { HeaderButton } from '@/components/PageHeader';
 
 
 import { tr, lowerName, getLanguage } from '@/lib/i18n';
-import { Binder, deleteDocPhotos, removeOwner } from '@/features/binder';
+import { Binder, deleteDocPhotos, lockBinder, removeOwner } from '@/features/binder';
 import { ManualsCover, ManualsView, deleteStepPhotos, jobDue, jobForItem, jobsFor, kindOf, removeVehicleManuals, type TrackPrefill } from '@/features/manuals';
 import { kmText } from '@/lib/units';
 import { ViewingCover, ViewingNotes, addViewing, removeViewing, useViewings, MAX_VIEWINGS, type Viewing } from '@/features/viewing';
@@ -102,8 +102,12 @@ export default function Garage() {
   // hand-over result) even after a hand-over removes the vehicle.
   const [logbookBike, setLogbookBike] = useState<Bike | null>(null);
   // The Manuals over the whole screen: opened at a job (from a service) or to pick one to track.
-  const [manuals, setManuals] = useState<{ job?: string; pick?: boolean } | null>(() => (wantManual ? { job: wantManual } : null));
+  const [manuals, setManuals] = useState<{ job?: string; pick?: boolean; on?: string | null } | null>(() => (wantManual ? { job: wantManual, on: wantBike ?? activeBikeId } : null));
   const [maintPrefill, setMaintPrefill] = useState<TrackPrefill | null>(null);
+  // The Manuals follow the vehicle too: opened at one vehicle's job, another opens at its contents.
+  useEffect(() => {
+    setManuals((m) => (m?.job && m.on && m.on !== activeBikeId ? {} : m));
+  }, [activeBikeId]);
   // Opened at a logbook section (the Console's fuel line: `?logbook=ledger&bike=<id>`).
   const openLogbookAt = params.get('logbook');
   useEffect(() => {
@@ -237,10 +241,19 @@ export default function Garage() {
   };
 
   // Each book opens in place in its tab (BookShell). The logbook belongs to the vehicle it was opened on.
-  const logbookOpenOn = logbookBike && activeBike && logbookBike.id === activeBike.id ? activeBike : null;
+  // An open book follows the vehicle in the Garage; only a logbook whose vehicle was just
+  // handed over stays on it, to show the hand-over's result.
+  const logbookOpenOn = !logbookBike ? null : bikes.some((b) => b.id === logbookBike.id) ? activeBike : logbookBike;
   const closeLogbook = () => setLogbookBike(null);
   const closeManuals = () => setManuals(null);
   const closeViewing = () => setViewingOpen(false);
+  // Changing tab shuts every book (the Binder locks again), so each is opened afresh.
+  const switchTab = (t: string) => {
+    setTab(t);
+    setLogbookBike(null);
+    setManuals(null);
+    lockBinder();
+  };
 
   return (
     <div className="min-h-dvh flex flex-col p-4 safe-top safe-bottom">
@@ -485,7 +498,7 @@ export default function Garage() {
               cover={<ViewingCover name={viewing.name} price={viewing.price != null ? moneyText(viewing.price, currency, 0) : undefined} onOpen={() => setViewingOpen(true)} />}
               caption={tr("Tap the clipboard to open it")}
             >
-              <ViewingNotes viewing={viewing} onBack={closeViewing} />
+              <ViewingNotes key={viewing.id} viewing={viewing} onBack={closeViewing} />
             </BookShell>
           </div>
           <div className="mt-5 grid grid-cols-2 gap-2">
@@ -552,7 +565,7 @@ export default function Garage() {
         </div>
       ) : (
         <div className="mt-4 flex-1 min-h-0">
-          <Tabs value={tab} onValueChange={setTab} className="w-full">
+          <Tabs value={tab} onValueChange={switchTab} className="w-full">
             <TabsList data-tip="garage-tabs" className="grid w-full grid-cols-3">
               <TabsTrigger value="stats">{tr("Statistics")}</TabsTrigger>
               {/* Glows while a service is overdue or due soon and the tab isn't open: the way to it from Home's glow. */}
@@ -576,7 +589,7 @@ export default function Garage() {
                   cover={<LogbookCover vehicleName={activeBike.name} onOpen={() => setLogbookBike(activeBike)} />}
                   caption={tr("Tap the logbook to open it")}
                 >
-                  {logbookOpenOn && <LogbookView bike={logbookOpenOn} openAt={openLogbookAt ?? undefined} onBack={closeLogbook} />}
+                  {logbookOpenOn && <LogbookView key={logbookOpenOn.id} bike={logbookOpenOn} openAt={openLogbookAt ?? undefined} onBack={closeLogbook} />}
                 </BookShell>
               </div>
               <StatsPanel stats={stats} baseOdometerKm={activeBike.baseOdometerKm} />
@@ -615,7 +628,7 @@ export default function Garage() {
                 bike={activeBike}
                 odometerKm={stats.odometerKm}
                 jobFor={(item) => (activeKind ? jobForItem(item, activeKind)?.id : undefined)}
-                onOpenJob={(job) => setManuals({ job })}
+                onOpenJob={(job) => setManuals({ job, on: activeBike.id })}
                 onPickFromManual={() => setManuals({ pick: true })}
                 prefill={maintPrefill}
                 onPrefillTaken={() => setMaintPrefill(null)}

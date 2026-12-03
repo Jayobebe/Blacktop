@@ -43,6 +43,17 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03b',
+      version: '1.45',
+      lines: [
+        { icon: 'garage', text: tr("Selling it? A sale pack puts its history on a page buyers open from a link or a QR code, no app needed. It's in the Logbook, above Hand over."), to: '/garage', link: tr("Open the Garage") },
+        { icon: 'garage', text: tr("You choose what goes on it. Never your name, where you live, your rides or routes, and photos lose where they were taken."), },
+        { icon: 'garage', text: tr("Copy the text for your ad, renew it, mark it sold or take it down whenever you like.") },
+        { icon: 'garage', text: tr("Buying one that has a sale pack? Add it to your viewings and the clipboard starts with its photos, price and plate.") },
+        { icon: 'garage', text: tr("The Garage's books follow the vehicle you've picked, and close when you change tab.") },
+      ],
+    },
+    {
       id: '2026-12-03',
       version: '1.44',
       lines: [

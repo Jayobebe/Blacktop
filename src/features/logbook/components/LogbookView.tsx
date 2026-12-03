@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsRight, QrCode, Check, X, PenLine } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsRight, QrCode, Check, X, PenLine, Tag } from 'lucide-react';
+import { useServerCap } from '@/lib/serverCaps';
+import { SalePackSheet, useSalePacks } from '@/features/salepack';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -69,6 +71,9 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
   const logs = useInheritedLogs();
   const inherited = logs[bike.id] ?? null;
   const myName = profile.name || 'You';
+  const saleCap = useServerCap('salePacks');
+  const salePack = useSalePacks().packs[bike.id];
+  const [saleOpen, setSaleOpen] = useState(false);
 
   const dist = (mi: number) => `${formatDistance(mi, settings.distanceUnit)} ${getDistanceLabel(settings.distanceUnit)}`;
   const spd = (mph: number) => `${formatSpeed(mph, settings.speedUnit)} ${getSpeedLabel(settings.speedUnit)}`;
@@ -390,6 +395,20 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
       <p className="mt-1.5 text-[9px] leading-snug text-[#2b2118]/70">
         {tr("Your own ride history and totals stay with you.")}
       </p>
+      {saleCap && (
+        <button
+          type="button"
+          data-tip="logbook-sale"
+          onClick={() => setSaleOpen(true)}
+          className="mt-auto mx-auto flex flex-col items-center gap-0.5 px-3 py-2 rounded-lg border-2 border-dashed border-[#2b2118] text-[#2b2118] active:scale-95 transition-transform"
+        >
+          <Tag className="w-5 h-5" />
+          <span className="text-[9px] font-black uppercase tracking-widest">{tr("Sale pack")}</span>
+          <span className="text-[8.5px] leading-tight opacity-75">
+            {salePack ? (salePack.status === 'sold' ? tr("Sold") : tr("Listed · seen {0} times", [salePack.views])) : tr("Selling it?")}
+          </span>
+        </button>
+      )}
       <button
         onClick={() => {
           if (demoEnabled) {
@@ -398,7 +417,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
           }
           setConfirmOpen(true);
         }}
-        className="mt-auto mb-1 mx-auto flex flex-col items-center gap-1 px-3 py-2 rounded-lg border-2 border-[#2b2118] bg-[#2b2118] text-[#f6eed9] active:scale-95 transition-transform"
+        className={cn('mb-1 mx-auto flex flex-col items-center gap-1 px-3 py-2 rounded-lg border-2 border-[#2b2118] bg-[#2b2118] text-[#f6eed9] active:scale-95 transition-transform', saleCap ? 'mt-2' : 'mt-auto')}
       >
         <QrCode className="w-6 h-6" />
         <span className="text-[9px] font-black uppercase tracking-widest">{tr("Hand over")}</span>
@@ -521,6 +540,11 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
         tips={[
           { target: '[data-tip="logbook-marks"]', text: tr("Tap a sticky note to jump to a section. The ledger keeps fill-ups, costs and parts: pause a ride at the pump and it asks what you put in.") },
         ]}
+      />
+      <PageTips
+        page="logbook-sale"
+        when={saleCap && !handover && !noteOpen && !saleOpen}
+        tips={[{ target: '[data-tip="logbook-sale"]', text: tr("Selling it? A sale pack puts its history on a page buyers open from a link or QR code, without your name, rides or routes.") }]}
       />
       {/* Open book */}
       <PageTips
@@ -659,6 +683,9 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
       </AlertDialog>
 
       {/* QR + 10 s window */}
+      {saleCap && (
+        <SalePackSheet open={saleOpen} onClose={() => setSaleOpen(false)} bike={bike} odometerKm={stats.odometerKm} loggedKm={stats.totalDistanceKm} loggedRides={stats.totalRides} />
+      )}
       {handover && (
         <div className="fixed inset-0 z-[100] safe-frame flex items-center justify-center bg-background/95 backdrop-blur-sm p-6 animate-fade-in">
           <div className="w-full max-w-xs max-h-full overflow-y-auto flex flex-col items-center text-center gap-4">
