@@ -1,4 +1,5 @@
 import { dropTripRides } from './trips';
+import { isDemoModeActive } from '@/lib/demoMode';
 import { readRides, writeRides } from './rideStore';
 
 import { RideSession } from '@/types/blacktop';
@@ -66,12 +67,16 @@ export function withBurnedRides(rides: RideSession[]): RideSession[] {
   } catch {
     /* none */
   }
-  if (!raw) return rides;
+  // Demo mode's rides are made up: the rider's own cleared rides never join them.
+  if (!raw || isDemoModeActive()) return rides;
   if (burnedMemo?.raw !== raw) {
     const out: RideSession[] = [];
+    const seen = new Set<string>();
     for (const [bike, lines] of Object.entries(readBurnedLog())) {
       for (const l of lines ?? []) {
-        if (!l?.id || !l.startedAt) continue;
+        // Once each, however many vehicles' lines it ended up under.
+        if (!l?.id || !l.startedAt || !l.endedAt || seen.has(l.id)) continue;
+        seen.add(l.id);
         out.push({
           ...l,
           bikeId: bike === NO_BIKE ? undefined : bike,

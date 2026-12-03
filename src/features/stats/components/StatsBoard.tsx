@@ -86,9 +86,10 @@ export function StatsBoard() {
   const hours = stats.totalDuration / 3600;
   const hoursMax = niceMax(hours * 1.1);
   const weekday = life.favouriteDay != null ? new Date(2024, 0, 1 + life.favouriteDay).toLocaleDateString(lang(), { weekday: 'long' }) : null;
-  const top = life.topSpeed?.mph ?? stats.personalTopSpeed;
+  // History's own figures (every ride, cleared ones included), so Stats never disagrees with it.
+  const top = stats.personalTopSpeed || life.topSpeed?.mph || 0;
   const dialMax = Math.max(40, Math.ceil((top * 1.2) / 20) * 20);
-  const leanDeep = life.lean ? Math.max(life.lean.left, life.lean.right) : stats.personalMaxLean;
+  const leanDeep = stats.personalMaxLean || (life.lean ? Math.max(life.lean.left, life.lean.right) : 0);
   const climb = life.climbing;
   const together = life.together;
   const togetherTotal = together.solo + together.convoy + together.passenger;
@@ -300,7 +301,7 @@ export function StatsBoard() {
                 t={t}
                 centre={`${togetherPct}%`}
                 parts={[
-                  { value: together.solo, colour: '#e9e6dc' },
+                  { value: together.solo, colour: '#9aa0aa' },
                   { value: together.convoy, colour: 'hsl(var(--accent))' },
                   { value: together.passenger, colour: '#eab308' },
                 ]}

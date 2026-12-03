@@ -9,6 +9,12 @@ import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const ACCENT = 'hsl(var(--accent))';
+/**
+ * The accent as ink on paper: a white (Pearl) or pale accent vanished on the
+ * cream stock (the six-month calendar read empty), so it's darkened with ink
+ * enough to show on paper whatever the accent.
+ */
+const INK_ACCENT = 'color-mix(in srgb, hsl(var(--accent)) 72%, #141414)';
 const INK = '#141414';
 const PAPER = '#f4f1ea';
 const CREAM = '#e9e6dc';
@@ -54,7 +60,9 @@ function Screw({ className }: { className?: string }) {
  * from the screen's width as well (`--rh`), so five fit a 320 px phone.
  */
 export function Odometer({ value, unit, t, big }: { value: number; unit: string; t: number; big?: boolean }) {
-  const digits = String(Math.max(0, Math.round(value))).padStart(5, '0').split('').map(Number);
+  // Whole figures on cream rollers, then the tenths on a red one after a point, as a real odometer reads.
+  const tenths = Math.max(0, Math.round(value * 10));
+  const digits = [...String(Math.floor(tenths / 10)).padStart(4, '0').split('').map(Number), tenths % 10];
   const many = digits.length > 5;
   // Sized to the card it's in (a container), or the screen in Wrapped.
   const rh = big ? (many ? 'min(3.75rem, 11vw)' : 'min(4.5rem, 13vw)') : many ? 'min(2.5rem, 15cqw)' : 'min(3rem, 19cqw)';
@@ -77,7 +85,9 @@ export function Odometer({ value, unit, t, big }: { value: number; unit: string;
           {digits.map((d, i) => {
             const last = i === digits.length - 1;
             return (
-              <span key={i} className="relative overflow-hidden rounded-[4px]" style={{ height: 'var(--rh)', width: 'calc(var(--rh) * 0.7)', background: last ? '#fbfaf6' : CREAM }}>
+              <span key={i} className="contents">
+              {last && <span className="self-end mb-[0.12em] w-[0.28em] h-[0.28em] rounded-full bg-[#fbfaf6]" />}
+              <span className="relative overflow-hidden rounded-[4px]" style={{ height: 'var(--rh)', width: 'calc(var(--rh) * 0.7)', background: last ? '#fbfaf6' : CREAM }}>
                 <span className="absolute inset-x-0 top-0 flex flex-col" style={{ transform: `translateY(calc(var(--rh) * ${-d * t}))` }}>
                   {Array.from({ length: 11 }, (_, n) => (
                     <span key={n} className="flex items-center justify-center font-black tabular-nums" style={{ height: 'var(--rh)', fontSize: 'calc(var(--rh) * 0.6)', color: last ? RED : INK }}>
@@ -87,6 +97,7 @@ export function Odometer({ value, unit, t, big }: { value: number; unit: string;
                 </span>
                 {/* the roller's curve */}
                 <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.6),rgba(0,0,0,0.05)_30%,transparent_50%,rgba(0,0,0,0.05)_70%,rgba(0,0,0,0.6))]" />
+              </span>
               </span>
             );
           })}
@@ -98,7 +109,7 @@ export function Odometer({ value, unit, t, big }: { value: number; unit: string;
         {unit}
       </span>
       <span className="sr-only">
-        {Math.round(value)} {unit}
+        {(Math.round(value * 10) / 10).toFixed(1)} {unit}
       </span>
     </span>
   );
@@ -160,7 +171,7 @@ export function Dial({
         <circle cx={C} cy={C} r={67} fill={`url(#${id}s)`} stroke={INK} strokeWidth={3} />
         <circle cx={C} cy={C} r={58} fill={`url(#${id}f)`} stroke={INK} strokeWidth={2.5} />
         {red != null && <path d={arc(C, C, 51, -135 + 270 * red, 135)} stroke={RED} strokeWidth={5} fill="none" />}
-        {f > 0.002 && <path d={arc(C, C, 51, -135, end)} stroke={ACCENT} strokeWidth={5} fill="none" />}
+        {f > 0.002 && <path d={arc(C, C, 51, -135, end)} style={{ stroke: ACCENT }} strokeWidth={5} fill="none" />}
         {Array.from({ length: 41 }, (_, i) => {
           const a = -135 + (270 * i) / 40;
           const major = i % 5 === 0;
@@ -180,7 +191,7 @@ export function Dial({
           const a = -135 + 270 * clamp(mark);
           const [x0, y0] = polar(C, C, 43, a);
           const [x1, y1] = polar(C, C, 57, a);
-          return <path d={`M${x0},${y0}L${x1},${y1}`} stroke={ACCENT} strokeWidth={3} strokeLinecap="round" />;
+          return <path d={`M${x0},${y0}L${x1},${y1}`} style={{ stroke: ACCENT }} strokeWidth={3} strokeLinecap="round" />;
         })()}
         {/* the window */}
         <rect x={C - 18} y={C + 24} width={36} height={19} rx={4} fill={CREAM} stroke={INK} strokeWidth={2} />
@@ -308,7 +319,7 @@ export function HeatGrid({ days, t, today = new Date() }: { days: Map<string, nu
               <span
                 key={i}
                 className={cn('aspect-square rounded-[2px]', c.future ? 'bg-transparent' : 'bg-black/[0.07]', c.today && 'ring-[1.5px] ring-black/80')}
-                style={lit ? { background: ACCENT, opacity: 0.45 + 0.55 * Math.sqrt(c.v / (most || 1)), mixBlendMode: 'multiply' } : undefined}
+                style={lit ? { background: INK_ACCENT, opacity: 0.5 + 0.5 * Math.sqrt(c.v / (most || 1)) } : undefined}
               />
             );
           })}
@@ -488,7 +499,7 @@ export function Mountain({ fraction, times, t }: { fraction: number; times: numb
           <path d="M-2,98 Q30,88 62,97 T124,95 T164,94 L164,112 L-2,112 Z" fill="#2f5a3a" stroke={INK} strokeWidth={2} strokeLinejoin="round" />
           {/* the altimeter down the side, and the line across to the flag */}
           <rect x={8} y={TOP} width={9} height={BASE - TOP} rx={4.5} fill="#fbfaf6" stroke={INK} strokeWidth={2} />
-          {f > 0.005 && <rect x={9.5} y={level} width={6} height={Math.max(0, BASE - 1.5 - level)} rx={3} fill={ACCENT} />}
+          {f > 0.005 && <rect x={9.5} y={level} width={6} height={Math.max(0, BASE - 1.5 - level)} rx={3} style={{ fill: INK_ACCENT }} />}
           {[0.25, 0.5, 0.75].map((q) => (
             <path key={q} d={`M17,${BASE - (BASE - TOP) * q} h3`} stroke={INK} strokeWidth={1.4} />
           ))}
@@ -550,7 +561,7 @@ export function LeanGauge({ left, right, hidden, t }: { left: number; right: num
         {/* the bike from behind, leaning: tyre, tail, rider, helmet */}
         <g transform={`rotate(${deeper} ${C[0]} ${C[1]})`} stroke={INK} strokeWidth={2} strokeLinejoin="round">
           <rect x={65.5} y={60} width={9} height={23} rx={4.5} fill="#1d1e22" />
-          <path d="M60,62 L80,62 L77,52 L63,52 Z" fill={ACCENT} />
+          <path d="M60,62 L80,62 L77,52 L63,52 Z" style={{ fill: INK_ACCENT }} />
           <path d="M62,52 L78,52 L75,38 L65,38 Z" fill="#3d4a66" />
           <circle cx={70} cy={32} r={7} fill="#fbfaf6" />
           <path d="M64,31 H76" stroke={INK} strokeWidth={2.4} />
@@ -574,7 +585,7 @@ export function TogetherRing({ parts, centre, t }: { parts: Array<{ value: numbe
         <circle cx={51} cy={51} r={38} stroke="#2a2c31" strokeWidth={14} fill="none" />
         {parts.map((p, i) => {
           const len = (p.value / total) * C * Math.min(1, t);
-          const el = <circle key={i} cx={51} cy={51} r={38} stroke={p.colour} strokeWidth={14} fill="none" strokeDasharray={`${len} ${C}`} strokeDashoffset={-at} />;
+          const el = <circle key={i} cx={51} cy={51} r={38} style={{ stroke: p.colour }} strokeWidth={14} fill="none" strokeDasharray={`${len} ${C}`} strokeDashoffset={-at} />;
           at += len;
           return el;
         })}

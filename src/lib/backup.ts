@@ -41,6 +41,8 @@ const LEFT_OUT = new Set([
   'blacktop_binder',
   // A Binder document half-added when Android dropped the app (of the moment, and its photos never travel).
   'blacktop_binder_draft',
+  // Where a photo picker was opened from, for a restart while it was up (lib/pickerReturn; of the moment).
+  'blacktop_picker_return',
   'blacktop_calendar_crew',
   'blacktop_stopwatch',
   // Blacktop Console: the forecast, what the pip last showed, where the crew board stood (all of the moment).

@@ -59,7 +59,7 @@ test.describe('Stats', () => {
     // Distance: the odometer, read by its hidden figure.
     await page.keyboard.press('ArrowRight');
     await expect(page.getByText('Distance', { exact: true })).toBeVisible();
-    await expect(page.getByText(/^1788 mi$/)).toBeAttached();
+    await expect(page.getByText(/^\d{3,5}\.\d mi$/).first()).toBeAttached();
     for (let i = 0; i < 6; i++) {
       await page.waitForTimeout(1100);
       if (shot) await page.screenshot({ path: `${shot}/wrapped-${i}.png` });

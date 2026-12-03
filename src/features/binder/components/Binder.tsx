@@ -9,7 +9,7 @@ import { useExperience } from '@/features/experience';
 import { useBinder, docsFor, YOU, type BinderDoc } from '../lib/binderStore';
 import { useDocPhotoUrls } from '../lib/binderPhotos';
 import { kindInfo, docName, vehicleKinds, youKinds, type KindInfo } from '../lib/kinds';
-import { lockBinder, touchBinder, unlockBinder, useBinderOpen } from '../lib/unlock';
+import { lockBinder, reopenAfterPicker, setBinderHome, touchBinder, unlockBinder, useBinderOpen } from '../lib/unlock';
 import { DocSheet, readDocDraft, type DocDraft } from './DocSheet';
 import { AbroadSheet } from './AbroadSheet';
 import { BinderCover } from './BinderCover';
@@ -51,6 +51,11 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
   const [sheet, setSheet] = useState<{ owner: string; doc: BinderDoc | null; resume?: DocDraft } | null>(null);
   // A document left half-added when the phone dropped the app (its camera or picker): offered back once it's open.
   const offered = useRef(false);
+  // Where this Binder lives, and back open after Android dropped the app for the camera (lib/pickerReturn).
+  useEffect(() => {
+    setBinderHome(bike ? `/garage?tab=binder&bike=${bike.id}` : '/binder');
+    reopenAfterPicker();
+  }, [bike?.id]);
   useEffect(() => {
     if (!open || offered.current) return;
     const kept = readDocDraft();

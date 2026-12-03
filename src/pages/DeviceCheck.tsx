@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { requestMotionAccess } from '@/lib/motionPermission';
 import { clearCrashTrace, readCrashTrace } from '@/features/ride/lib/crashTrace';
+import { rideFiguresReport } from '@/features/ride/lib/rideFigures';
 import type { CrashEvent } from '@/features/ride/lib/crashDetector';
 import { PixelLoader } from '@/components/PixelLoader';
 
@@ -232,6 +233,7 @@ export default function DeviceCheck() {
   const [results, setResults] = useState<Record<string, Result>>({});
   const [running, setRunning] = useState(false);
   const [crashes, setCrashes] = useState(() => readCrashTrace().reverse());
+  const [figures] = useState(() => rideFiguresReport());
 
   useEffect(() => {
     void passiveChecks().then((r) => setResults((prev) => ({ ...prev, ...r })));
@@ -319,6 +321,14 @@ export default function DeviceCheck() {
           Clear crash check log
         </Button>
       )}
+
+      <h2 className="text-sm font-semibold mb-1">Ride figures</h2>
+      <p className="text-[11px] text-muted-foreground mb-2">Where Stats and Wrapped get their numbers, and anything odd among them. Figures only.</p>
+      <div className="rounded-2xl bg-card/50 border border-border/50 px-3 py-2 mb-4 space-y-1.5">
+        {figures.map((f, i) => (
+          <p key={i} className="text-[11px] text-muted-foreground break-words">{f}</p>
+        ))}
+      </div>
 
       <Button variant="outline" className="w-full h-12 rounded-2xl" onClick={copy}>
         <Copy className="w-4 h-4 mr-2" />

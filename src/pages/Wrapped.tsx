@@ -385,7 +385,7 @@ function TrackSketch({ points }: { points: Array<{ lat: number; lng: number }> |
   if (!path) return null;
   return (
     <svg viewBox="0 0 100 100" className="w-full max-w-[16rem] aspect-square short:max-w-[10rem]" aria-hidden>
-      <path d={path} fill="none" stroke="hsl(var(--accent))" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={path} fill="none" style={{ stroke: 'hsl(var(--accent))' }} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

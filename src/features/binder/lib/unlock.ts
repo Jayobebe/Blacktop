@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { hasAlarmPattern, requestPattern } from '@/features/alarm';
 import { isDemoModeActive } from '@/lib/demoMode';
 import { tr } from '@/lib/i18n';
+import { clearPicker, notePicker, pickerReturned } from '@/lib/pickerReturn';
 
 const IDLE_MS = 5 * 60_000;
 let openUntil = 0;
@@ -23,6 +24,7 @@ function arm() {
 }
 
 export function lockBinder() {
+  clearPicker();
   if (!openUntil) return;
   openUntil = 0;
   window.clearTimeout(timer);
@@ -34,6 +36,14 @@ export function touchBinder() {
   if (!isOpen()) return;
   openUntil = Date.now() + IDLE_MS;
   arm();
+}
+
+/** Opens it without asking when the app has just come back from the Binder's own photo picker. */
+export function reopenAfterPicker() {
+  if (isOpen() || !pickerReturned('binder')) return;
+  openUntil = Date.now() + IDLE_MS;
+  arm();
+  emit();
 }
 
 /** Asks for the pattern (or for one to be set); true once it's open. */
@@ -58,12 +68,19 @@ export async function unlockBinder(): Promise<boolean> {
  * picker answers.
  */
 let pickingUntil = 0;
+/** Where the open Binder is (the Garage's Inspections tab at its vehicle, or /binder): the tab isn't in the address. */
+let binderHome: string | undefined;
+export function setBinderHome(path: string) {
+  binderHome = path;
+}
 export function holdBinderForPicker() {
   pickingUntil = Date.now() + 10 * 60_000;
+  notePicker('binder', binderHome);
   touchBinder();
 }
 export function releaseBinderPicker() {
   pickingUntil = 0;
+  clearPicker();
   touchBinder();
 }
 
@@ -71,7 +88,12 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       // Back from the picker: its answer comes straight after, a cancel never does.
-      if (pickingUntil) window.setTimeout(() => (pickingUntil = 0), 3000);
+      // A minute: the chooser and then the camera can each hide the app in turn.
+      if (pickingUntil) {
+        const hold = pickingUntil;
+        // Only this hold: a later pick (the other side) keeps its own.
+        window.setTimeout(() => pickingUntil === hold && (pickingUntil = 0), 60_000);
+      }
       return;
     }
     if (pickingUntil > Date.now()) return;

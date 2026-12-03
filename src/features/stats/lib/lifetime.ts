@@ -89,7 +89,7 @@ export function lifetime(all: RideSession[], now = new Date()): Lifetime {
     weeks.add(weekStart(d).getTime());
     if (!out.longest || dist > out.longest.miles) out.longest = { id: r.id, miles: dist, at: r.startedAt };
     if (!out.longestTime || (r.duration || 0) > out.longestTime.seconds) out.longestTime = { id: r.id, seconds: r.duration || 0 };
-    if (!r.track && r.maxSpeed > 0 && (!out.topSpeed || r.maxSpeed > out.topSpeed.mph)) out.topSpeed = { id: r.id, mph: r.maxSpeed };
+    if (r.maxSpeed > 0 && (!out.topSpeed || r.maxSpeed > out.topSpeed.mph)) out.topSpeed = { id: r.id, mph: r.maxSpeed };
     const left = r.maxLeanLeft || 0;
     const right = r.maxLeanRight || 0;
     if (left || right) {
