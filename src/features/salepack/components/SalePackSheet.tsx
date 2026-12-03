@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Copy, ExternalLink, Image as ImageIcon, RefreshCw, Tag, Trash2, X } from 'lucide-react';
+import { Camera, Copy, ExternalLink, FileText, Image as ImageIcon, RefreshCw, Tag, Trash2, X } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -82,7 +82,7 @@ export function SalePackSheet({
   const [editing, setEditing] = useState(false);
   const [choices, setChoices] = useState<SaleChoices>(() => choicesFor(bike.id));
   const [photos, setPhotos] = useState<string[]>([]);
-  const [busy, setBusy] = useState<null | 'publish' | 'sold' | 'renew' | 'withdraw' | 'load'>(null);
+  const [busy, setBusy] = useState<null | 'publish' | 'sold' | 'renew' | 'withdraw' | 'load' | 'pdf'>(null);
   const [confirm, setConfirm] = useState<null | 'sold' | 'withdraw'>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const qrRef = useRef<HTMLCanvasElement>(null);
@@ -219,17 +219,12 @@ export function SalePackSheet({
     return lines.join(' ');
   }, [pack, choices.price, bike.name, bike.createdAt, currency, odometerKm, jobs.length]);
 
-  const saveQr = async () => {
-    const c = qrRef.current;
-    if (!c || !pack) return;
-    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
-    if (!blob) return;
-    const name = 'blacktop-sale-pack.png';
+  const saveFile = async (blob: Blob, name: string) => {
     if (isNativeApp()) {
       await shareFileNative(name, blob, tr("Sale pack"));
       return;
     }
-    const file = new File([blob], name, { type: 'image/png' });
+    const file = new File([blob], name, { type: blob.type });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try {
@@ -244,6 +239,34 @@ export function SalePackSheet({
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+
+  const saveQr = async () => {
+    const c = qrRef.current;
+    if (!c || !pack) return;
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
+    if (blob) await saveFile(blob, 'blacktop-sale-pack.png');
+  };
+
+  /** The pack as buyers see it, as a printable PDF. */
+  const saveBrochure = async () => {
+    if (!pack) return;
+    setBusy('pdf');
+    try {
+      const data = await myPackData(pack.id);
+      if (!data) {
+        toast.error(tr("Couldn't reach Blacktop. Try again in a moment."));
+        return;
+      }
+      const { makeBrochure } = await import('../lib/brochure');
+      const { blob } = await makeBrochure(data, saleUrl(pack.id), qrRef.current);
+      const slug = bike.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vehicle';
+      await saveFile(blob, `${slug}-for-sale.pdf`);
+    } catch {
+      toast.error(tr("Couldn't make the brochure"));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const copy = async (text: string, done: string) => {
@@ -422,7 +445,10 @@ export function SalePackSheet({
                     <ExternalLink className="w-4 h-4" /> {tr("Open the page")}
                   </Button>
                 </div>
-                <p className="text-[11.5px] text-muted-foreground">{tr("Paste the ad text into your listing, or put the QR picture with your photos.")}</p>
+                <Button variant="outline" className="w-full" disabled={busy != null} onClick={() => void saveBrochure()}>
+                  {busy === 'pdf' ? <PixelLoader className="w-4 h-4" /> : <FileText className="w-4 h-4" />} {tr("Brochure to print (PDF)")}
+                </Button>
+                <p className="text-[11.5px] text-muted-foreground">{tr("Paste the ad text into your listing, put the QR picture with your photos, or print the brochure to leave with the vehicle.")}</p>
                 {pack.status === 'live' && (
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant="outline" disabled={busy != null} onClick={() => void startUpdate()}>

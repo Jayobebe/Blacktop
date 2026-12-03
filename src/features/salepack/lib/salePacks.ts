@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { isDemoModeActive, onDemoModeChange } from '@/lib/demoMode';
+import { DEMO_BIKE, isDemoModeActive, onDemoModeChange } from '@/lib/demoMode';
 import { shareOrigin } from '@/lib/platform';
 import { DEFAULT_CHOICES, type PublicSalePack, type SaleChoices, type SalePackData } from './pack';
 
@@ -38,7 +38,36 @@ function read(): Stored {
 }
 
 let state: Stored = typeof window !== 'undefined' ? read() : { packs: {}, choices: {} };
-const DEMO_PACKS: Stored = { packs: {}, choices: {} };
+// Demo mode: the demo Ducati listed a month ago with five days left, so the
+// Console card offers Renew, the calendar has its end and the page opens.
+const DEMO_ID = 'demo';
+const DEMO_PACKS: Stored = {
+  packs: { [DEMO_BIKE.id]: { id: DEMO_ID, status: 'live', views: 143, createdAt: Date.now() - 25 * 864e5, expiresAt: Date.now() + 5 * 864e5 } },
+  choices: {},
+};
+function demoData(): SalePackData {
+  return {
+    v: 1,
+    title: DEMO_BIKE.name,
+    makeModel: DEMO_BIKE.makeModel,
+    kind: 'motorcycle',
+    year: 2021,
+    price: { amount: 15995, currency: 'GBP' },
+    description: "Lovely bike, always garaged. Two keys, owner's manual and the original exhaust.",
+    picture: DEMO_BIKE.photos?.hero,
+    photos: [],
+    unit: 'mi',
+    odometerKm: 13460,
+    ownedSince: DEMO_BIKE.createdAt,
+    keepers: 2,
+    loggedKm: 9260,
+    loggedRides: 38,
+    services: DEMO_BIKE.maintenance.map((m) => ({ name: m.name, lastKm: m.lastServiceKm, intervalKm: m.intervalKm, tone: m.name === 'Chain lube' ? 'over' : 'ok' })),
+    jobs: [{ title: 'Chain adjusted', at: Date.now() - 40 * 864e5, km: 12900 }],
+    official: { country: 'GB' },
+    madeAt: Date.now() - 25 * 864e5,
+  };
+}
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 if (typeof window !== 'undefined') onDemoModeChange(emit);
@@ -156,12 +185,17 @@ export async function renewPack(bikeId: string): Promise<boolean> {
 
 /** A pack of the rider's own as it stands on the server (to start an update from its photos). */
 export async function myPackData(id: string): Promise<SalePackData | null> {
+  if (id === DEMO_ID && isDemoModeActive()) return demoData();
   const { data, error } = await rpc('my_sale_pack_data', { _id: id });
   return error || !data || typeof data !== 'object' ? null : (data as SalePackData);
 }
 
 /** The page a buyer opens: anyone, no account. Counts a view. */
 export async function loadPublicPack(id: string): Promise<PublicSalePack | null | 'down'> {
+  if (id === DEMO_ID && isDemoModeActive()) {
+    const p = DEMO_PACKS.packs[DEMO_BIKE.id];
+    return { data: demoData(), status: 'live', views: p.views, createdAt: new Date(p.createdAt).toISOString(), updatedAt: new Date(p.createdAt).toISOString(), soldAt: null, expiresAt: new Date(p.expiresAt).toISOString() };
+  }
   const { data, error } = await rpc('sale_pack_public', { _id: id });
   if (error) return 'down';
   if (!data || typeof data !== 'object') return null;

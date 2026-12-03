@@ -9,9 +9,9 @@
 import { useSyncExternalStore } from 'react';
 import { tr } from '@/lib/i18n';
 
-export type ConsoleCardId = 'suggest' | 'safety' | 'upnext' | 'weather' | 'pickup' | 'vehicle' | 'week' | 'crew' | 'hazards';
+export type ConsoleCardId = 'suggest' | 'safety' | 'upnext' | 'weather' | 'pickup' | 'vehicle' | 'week' | 'crew' | 'hazards' | 'sale';
 
-export const CONSOLE_CARDS: ConsoleCardId[] = ['suggest', 'safety', 'upnext', 'weather', 'pickup', 'vehicle', 'week', 'crew', 'hazards'];
+export const CONSOLE_CARDS: ConsoleCardId[] = ['suggest', 'safety', 'upnext', 'weather', 'pickup', 'vehicle', 'week', 'crew', 'hazards', 'sale'];
 
 export function cardName(id: ConsoleCardId): string {
   switch (id) {
@@ -31,6 +31,8 @@ export function cardName(id: ConsoleCardId): string {
       return tr("Your week");
     case 'crew':
       return tr("Crew live");
+    case 'sale':
+      return tr("Listed for sale");
     default:
       return tr("Hazards near you");
   }

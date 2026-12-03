@@ -13,6 +13,7 @@ import { DocSheet } from './DocSheet';
 import { AbroadSheet } from './AbroadSheet';
 import { BinderCover } from './BinderCover';
 import { BookShell, BOOK_MATERIALS } from '@/components/BookShell';
+import { PageTips } from '@/features/guide';
 
 const daysLeft = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
@@ -93,6 +94,16 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
         </>
       }
     >
+      {/* First-time tips for what's inside, once it's unlocked. */}
+      <PageTips
+        page="binder-inside"
+        when={open}
+        tips={[
+          { target: '[data-tip="binder-add"]', text: tr("Each document gets its own sleeve: photos of it, and the date it runs out for your calendar.") },
+          { target: '[data-tip="binder-you"]', text: tr("Your own documents sit under the vehicle's: licence, breakdown cover, ID. They're in every vehicle's binder.") },
+          { target: '[data-tip="binder-abroad"]', text: tr("Riding abroad? What to carry and what each country asks, ticked where your binder already has it.") },
+        ]}
+      />
       <div className="relative min-h-full" onPointerDownCapture={touchBinder}>
         {/* The rings. */}
         <div className="absolute inset-y-0 left-0 w-7 rounded-l-lg bg-black/30 border-r border-white/[0.06]" aria-hidden>
@@ -110,8 +121,12 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
               {mine.map((d) => (
                 <Sleeve key={d.id} doc={d} info={kindInfo(d.kind, country)} name={docName(d, country)} lang={lang} onOpen={() => setSheet({ owner: bike.id, doc: d })} />
               ))}
-              <AddSleeve onClick={() => setSheet({ owner: bike.id, doc: null })} label={mine.length ? tr("Add a document") : tr("Add this vehicle's first document")} />
-              <Divider icon={UserRound} label={tr("You")} sub={tr("Your licence, cover and ID")} />
+              <div data-tip="binder-add">
+                <AddSleeve onClick={() => setSheet({ owner: bike.id, doc: null })} label={mine.length ? tr("Add a document") : tr("Add this vehicle's first document")} />
+              </div>
+              <div data-tip="binder-you">
+                <Divider icon={UserRound} label={tr("You")} sub={tr("Your licence, cover and ID")} />
+              </div>
             </>
           )}
           {you.map((d) => (
@@ -120,7 +135,7 @@ export function Binder({ bike, lang }: { bike?: { id: string; name: string }; la
           <AddSleeve onClick={() => setSheet({ owner: YOU, doc: null })} label={tr("Add your licence, cover or ID")} />
 
           {exp.motorised && (
-            <button type="button" onClick={() => setAbroad(true)} className="pressable w-full">
+            <button type="button" data-tip="binder-abroad" onClick={() => setAbroad(true)} className="pressable w-full">
               <Divider icon={Globe2} label={tr("Going abroad")} sub={tr("What to carry and what each country asks")} chevron />
             </button>
           )}

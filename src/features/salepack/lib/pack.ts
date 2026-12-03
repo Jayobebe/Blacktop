@@ -6,6 +6,7 @@
  * the seller's name, where they live, their rides, routes or speeds: a ride
  * total and the odometer are the only figures from riding.
  */
+import { tr } from '@/lib/i18n';
 import type { VehicleType } from '@/features/experience/lib/vehicles';
 import type { CostCategory, PartKind } from '@/features/garage/lib/ledger';
 import type { DocKind } from '@/features/binder/lib/binderStore';
@@ -96,6 +97,22 @@ export function officialCheckUrl(country: string): string | null {
       return 'https://www.vegvesen.no/kjoretoy/kjop-og-salg/kjoretoyopplysninger/';
     case 'US':
       return 'https://www.nhtsa.gov/recalls';
+    default:
+      return null;
+  }
+}
+
+/** A register's own name, for the official record's line. */
+export function registerName(country: string): string | null {
+  switch (country) {
+    case 'GB':
+      return tr("GOV.UK's MOT history check");
+    case 'NL':
+      return tr("RDW's vehicle information");
+    case 'NO':
+      return tr("Statens vegvesen's vehicle information");
+    case 'US':
+      return tr("NHTSA's recall check (by VIN)");
     default:
       return null;
   }

@@ -112,6 +112,7 @@ function EventRow({ e }: { e: CalEvent }) {
     const of = bikes.find((b) => b.name === notes);
     if (of && checks[of.id]) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(of.id))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Binder")}</Small>);
   }
+  if (e.sale) actions.push(<Small key="sale" onClick={() => navigate(`/garage?logbook=handover&bike=${encodeURIComponent(e.sale!)}`)}>{tr("Sale pack")}</Small>);
   if (e.kind === 'spectre') actions.push(<Small key="v" onClick={() => navigate('/world?vault=1')}>{tr("Vault")}</Small>);
   if (e.kind === 'serviced' || e.kind === 'logbook') actions.push(<Small key="g" onClick={() => navigate('/garage')}>{tr("Garage")}</Small>);
   if (e.kind === 'challenge' || e.kind === 'crewGoal') actions.push(<Small key="c" onClick={() => navigate('/crew/challenges')}>{tr("See board")}</Small>);

@@ -8,7 +8,7 @@ import { BookOpen, BadgeCheck,
   Sun, Moon, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Wind, Snowflake, Sunset, Sunrise,
   Route as RouteIcon, Play, Wrench, Check, CircleParking, Footprints, Repeat2, TrendingUp, TrendingDown, Flame, Award, Users,
   Eye, Trophy, TriangleAlert, Waypoints, Map as MapIcon, Sparkles, Swords, Lightbulb, Radar, Target, Siren, CalendarDays, Coins, type LucideIcon,
-  Ban,
+  Ban, Tag, ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -48,6 +48,8 @@ import { useCalendarStore, dayKey, addDays, dayStart, itemTime, reminderDayFrom,
 import { nextCrewPlan } from '@/features/calendar/lib/crewEvents';
 import { useDailyForecast } from '@/features/calendar/lib/dailyForecast';
 import { ServiceDoneButton } from './ServiceDoneButton';
+import { useServerCap } from '@/lib/serverCaps';
+import { useSalePacks, refreshMyPacks, renewPack, saleUrl } from '@/features/salepack/lib/salePacks';
 
 // ── Shared look ──────────────────────────────────────────────────────────────
 
@@ -73,9 +75,19 @@ function Card({
   active,
   tone,
   top,
+  beat,
+  tip,
 }: {
+  /** A first-time tip's target name. */
+  tip?: string;
   icon: LucideIcon;
   label: string;
+  /**
+   * What the card's clock is keyed on (its name by default). A card whose name
+   * changes with a choice on it (the crew card's crew) passes one that doesn't,
+   * so picking another option keeps the rotation going where it was.
+   */
+  beat?: string;
   right?: ReactNode;
   /** Stays put above the faces (the crew card's switcher). */
   top?: ReactNode;
@@ -90,13 +102,18 @@ function Card({
   const n = list.length;
   const shown = pin != null && pin >= 0 && pin < n ? pin : n ? at % n : 0;
   // Each card keeps its own beat (offset by its name), so the stack doesn't all change at once.
-  const offset = useMemo(() => ([...label].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 5) * 1100, [label]);
+  const clockKey = beat ?? label;
+  const offset = useMemo(() => ([...clockKey].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 5) * 1100, [clockKey]);
+  // The clock reads the count through a ref, so a choice that changes how many faces there are doesn't restart it.
+  const nRef = useRef(n);
+  nRef.current = n;
+  const turns = n > 1;
   useEffect(() => {
-    if (!active || n < 2 || pin != null || stillMotion()) return;
+    if (!active || !turns || pin != null || stillMotion()) return;
     let t = 0;
     const lead = window.setTimeout(() => {
       t = window.setInterval(() => {
-        if (Date.now() < heldUntil.current) return;
+        if (Date.now() < heldUntil.current || nRef.current < 2) return;
         setAt((i) => i + 1);
       }, FACE_MS);
     }, offset);
@@ -104,7 +121,7 @@ function Card({
       window.clearTimeout(lead);
       window.clearInterval(t);
     };
-  }, [active, n, pin, offset]);
+  }, [active, turns, pin, offset]);
   if (!n) return null;
   const step = (e: React.MouseEvent) => {
     if (n < 2 || pin != null || (e.target as HTMLElement).closest('button, a')) return;
@@ -114,6 +131,7 @@ function Card({
   };
   return (
     <section
+      data-tip={tip}
       onClick={step}
       className={cn('rounded-2xl frost border p-3.5', tone === 'live' ? 'border-[hsl(150_60%_50%/0.55)]' : 'border-accent/35', n > 1 && pin == null && 'cursor-pointer')}
     >
@@ -814,7 +832,7 @@ function CrewCard({ active }: { active: boolean }) {
 
   // A crew ride you can join takes the card; otherwise it steps through lobbies, the board and this week's challenges.
   if (riding.length) {
-    return <Card key={crew.code} icon={Users} tone="live" label={tr("Crew live · {0}", [crew.name])} active={active} top={switcher} faces={riding.slice(0, 3).map((c) => convoyFace(c, true))} />;
+    return <Card beat="crew" icon={Users} tone="live" label={tr("Crew live · {0}", [crew.name])} active={active} top={switcher} faces={riding.slice(0, 3).map((c) => convoyFace(c, true))} />;
   }
   const faces: ReactNode[] = open.slice(0, 2).map((c) => convoyFace(c, false));
   if (rank) {
@@ -875,7 +893,7 @@ function CrewCard({ active }: { active: boolean }) {
   }
   // Nothing for this crew yet: still the switcher, so another crew can be picked.
   if (!faces.length && switcher) faces.push(<p key="quiet" className="text-xs text-muted-foreground min-h-[44px] flex items-center">{tr("Nothing happening in this crew yet.")}</p>);
-  return <Card key={crew.code} icon={Users} label={tr("Crew · {0}", [crew.name])} active={active} top={switcher} faces={faces} />;
+  return <Card beat="crew" icon={Users} label={tr("Crew · {0}", [crew.name])} active={active} top={switcher} faces={faces} />;
 }
 
 // ── Hazards near you ─────────────────────────────────────────────────────────
@@ -990,6 +1008,7 @@ function UpNextCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const { bikes } = useGarage();
   const checks = useOfficialChecks();
   const { items } = useCalendarStore();
+  const { packs: salePacks } = useSalePacks();
   const forecast = useDailyForecast(spot, active);
   const today = dayKey(Date.now());
   const until = addDays(today, 14);
@@ -1011,6 +1030,13 @@ function UpNextCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   for (const d of checkDates(bikes, checks)) {
     if (d.day < today || d.day > until || items.some((i) => i.kind === 'reminder' && i.type === d.kind && i.day === d.day && i.notes === d.bikeName)) continue;
     next.push({ key: `record-${d.bikeId}-${d.docId ?? d.kind}`, day: d.day, at: itemTime({ day: d.day }), title: tr("{0} runs out", [d.name]), sub: d.bikeName });
+  }
+  // A sale page running out.
+  for (const [bikeId, p] of Object.entries(salePacks)) {
+    const d = dayKey(p.expiresAt);
+    if (p.status !== 'live' || d < today || d > until) continue;
+    const name = bikes.find((x) => x.id === bikeId)?.name ?? tr("Your vehicle");
+    next.push({ key: `sale-${p.id}`, day: d, at: p.expiresAt, title: tr("{0}'s sale page ends", [name]), sub: tr("Renew it to keep it up") });
   }
   next.sort((a, b) => a.at - b.at);
   const faces = next.slice(0, 4).map((n) => {
@@ -1128,6 +1154,84 @@ function SafetyCard() {
   return <SafetyStatusCard />;
 }
 
+// ── Listed for sale (sale packs) ──
+
+let saleReadAt = 0;
+
+/**
+ * The rider's sale pages: how often each has been opened and how long it has
+ * left, Renew in its last week, and sold ones until their page goes. Read back
+ * from the server once in a while, only while the Console is on screen.
+ */
+function SaleCard({ active }: { active: boolean }) {
+  const navigate = useConsoleNavigate();
+  const cap = useServerCap('salePacks');
+  const { settings } = useSettings();
+  const { bikes } = useGarage();
+  const { packs } = useSalePacks();
+  const [renewing, setRenewing] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active || !cap || Date.now() - saleReadAt < 10 * 60_000) return;
+    saleReadAt = Date.now();
+    void refreshMyPacks();
+  }, [active, cap]);
+  if (!cap || !settings.garageEnabled) return null;
+  const lang = document.documentElement.lang || undefined;
+  const date = (t: number) => new Date(t).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+  const now = Date.now();
+  const faces = Object.entries(packs)
+    .filter(([, p]) => p.expiresAt > now)
+    .sort((a, b) => a[1].expiresAt - b[1].expiresAt)
+    .map(([bikeId, p]) => {
+      const name = bikes.find((b) => b.id === bikeId)?.name ?? tr("Your vehicle");
+      const daysLeft = Math.max(0, Math.ceil((p.expiresAt - now) / 86_400_000));
+      const manage = () => navigate(`/garage?logbook=handover&bike=${encodeURIComponent(bikeId)}`);
+      if (p.status === 'sold') {
+        return (
+          <div key={bikeId} className="space-y-2">
+            <Lines icon={Tag} main={tr("{0} sold", [name])} sub={tr("Its page says SOLD until {0}, then it's deleted.", [date(p.expiresAt)])} />
+            <div className="flex gap-2">
+              <Btn onClick={manage}>{tr("Sale pack")}</Btn>
+            </div>
+          </div>
+        );
+      }
+      const ending = daysLeft <= 7;
+      return (
+        <div key={bikeId} className="space-y-2">
+          <Lines
+            icon={Tag}
+            iconClass={ending ? 'text-[hsl(38_92%_55%)]' : undefined}
+            main={name}
+            sub={ending ? (daysLeft <= 1 ? tr("Seen {0} times. The page ends tomorrow.", [p.views.toLocaleString()]) : tr("Seen {0} times. The page ends in {1} days.", [p.views.toLocaleString(), daysLeft])) : tr("Seen {0} times. Up until {1}.", [p.views.toLocaleString(), date(p.expiresAt)])}
+          />
+          <div className="flex flex-wrap gap-2">
+            {ending && (
+              <Btn
+                primary
+                onClick={async () => {
+                  if (demoBlocked() || renewing) return;
+                  setRenewing(bikeId);
+                  const ok = await renewPack(bikeId);
+                  setRenewing(null);
+                  if (ok) toast.success(tr("Up for another 90 days"));
+                  else toast.error(tr("Couldn't reach Blacktop. Try again in a moment."));
+                }}
+              >
+                {renewing === bikeId ? <PixelLoader className="w-4 h-4" /> : tr("Renew")}
+              </Btn>
+            )}
+            <Btn href={saleUrl(p.id)}>
+              <ExternalLink className="w-4 h-4" /> {tr("Open the page")}
+            </Btn>
+            <Btn onClick={manage}>{tr("Sale pack")}</Btn>
+          </div>
+        </div>
+      );
+    });
+  return <Card tip="console-sale" icon={Tag} label={tr("Listed for sale")} active={active} faces={faces} pin={null} />;
+}
+
 // ── The stack ────────────────────────────────────────────────────────────────
 
 /**
@@ -1167,6 +1271,8 @@ export function ConsoleCards({ order, active }: { order: ConsoleCardId[]; active
         return <CrewCard key={id} active={active} />;
       case 'hazards':
         return <HazardsCard key={id} spot={spot} active={active} />;
+      case 'sale':
+        return <SaleCard key={id} active={active} />;
     }
   };
   return <div className="flex flex-col gap-2.5">{order.map(card)}</div>;

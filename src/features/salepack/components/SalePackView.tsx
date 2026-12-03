@@ -8,7 +8,7 @@ import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { costName, moneyText, partName } from '@/features/garage/lib/ledger';
 import { kindInfo } from '@/features/binder/lib/kinds';
-import { officialCheckUrl, type PublicSalePack } from '../lib/pack';
+import { officialCheckUrl, registerName, type PublicSalePack } from '../lib/pack';
 import { reportPack, type ReportReason } from '../lib/salePacks';
 
 const INK = '#2b2118';
@@ -16,22 +16,6 @@ const PAPER = '#fbf7ee';
 const KM_PER_MI = 1.609344;
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 const monthYear = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-
-/** A register's own name, for the official record's line. */
-function registerName(country: string): string | null {
-  switch (country) {
-    case 'GB':
-      return tr("GOV.UK's MOT history check");
-    case 'NL':
-      return tr("RDW's vehicle information");
-    case 'NO':
-      return tr("Statens vegvesen's vehicle information");
-    case 'US':
-      return tr("NHTSA's recall check (by VIN)");
-    default:
-      return null;
-  }
-}
 
 function Paper({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (

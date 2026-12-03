@@ -43,6 +43,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-03c',
+      version: '1.46',
+      lines: [
+        { icon: 'garage', text: tr("A sale pack prints as a brochure too: photos, history and its QR on A4, to leave with the vehicle."), to: '/garage', link: tr("Open the Garage") },
+        { icon: 'console', text: tr("Blacktop Console has a Listed for sale card: how often your page has been seen, and Renew in its last week.") },
+        { icon: 'calendar', text: tr("The calendar shows when a sale page went up and when it ends.") },
+      ],
+    },
+    {
       id: '2026-12-03b',
       version: '1.45',
       lines: [

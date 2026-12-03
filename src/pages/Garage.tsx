@@ -290,10 +290,10 @@ export default function Garage() {
         ]}
       />
       <PageTips
-        page="garage-checks"
+        page="garage-official"
         scroll
-        when={showChecks && !addOpen}
-        tips={[{ target: '[data-tip="garage-tabs"]', text: tr("The Binder looks your vehicle up in the official register: tax, inspections and recalls, with a tap to put the dates on your calendar.") }]}
+        when={showChecks && tab === 'binder' && !!activeBike && !addOpen}
+        tips={[{ target: '[data-tip="garage-checks"]', text: tr("Official checks look your vehicle up in its country's register: tax, inspections and recalls, with a tap to put the dates on your calendar.") }]}
       />
       <PageTips
         page="garage-binder"
@@ -639,7 +639,11 @@ export default function Garage() {
                 <Binder bike={activeBike} lang={getLanguage()} />
               </div>
               {/* The register's answer, under the book. */}
-              {showChecks && <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />}
+              {showChecks && (
+                <div data-tip="garage-checks">
+                  <OfficialChecks key={activeBike.id} bike={activeBike} countries={countries} />
+                </div>
+              )}
             </TabsContent>
           </Tabs>
 

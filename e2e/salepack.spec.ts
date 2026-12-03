@@ -86,3 +86,50 @@ test('a rider takes it into their Garage as a viewing', async ({ page, signedIn,
   await expect(page.getByRole('button', { name: /open my viewing notes/i })).toBeVisible({ timeout: 30_000 });
   await expectHealthy(page, errors);
 });
+
+test.describe('a seller in demo mode', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('blacktop_demo_mode', '1');
+      } catch {
+        /* the test will say so */
+      }
+    });
+  });
+
+  test('the listing shows on the Console and the calendar, and prints as a brochure', async ({ page, signedIn, errors }) => {
+    void signedIn;
+    const shot = process.env.E2E_SHOTS;
+    // Blacktop Console: the demo Ducati's page, five days left, so Renew is offered.
+    await page.goto('/');
+    await page.evaluate(() => window.history.replaceState({ usr: { deck: 'console' }, key: 'e2e', idx: 0 }, ''));
+    await page.reload();
+    const card = page.locator('section.frost', { hasText: 'Listed for sale' });
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByText(/Seen 143 times\. The page ends in \d days\./)).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Renew' })).toBeVisible();
+    if (shot) await page.screenshot({ path: `${shot}/sale-3-console.png`, fullPage: true });
+
+    // The calendar: the day the page ends.
+    const end = new Date(Date.now() + 5 * 864e5);
+    const day = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+    await page.goto(`/calendar?day=${day}`);
+    await expect(page.getByText("V4 Ducati's sale page ends")).toBeVisible({ timeout: 30_000 });
+    if (shot) await page.screenshot({ path: `${shot}/sale-4-calendar.png`, fullPage: true });
+
+    // The logbook's sale pack: a brochure to print.
+    await page.goto('/garage?logbook=handover&bike=demo-bike-01');
+    await page.getByRole('button', { name: /listed · seen 143 times/i }).click({ timeout: 30_000 });
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: /brochure to print/i }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('v4-ducati-for-sale.pdf');
+    const path = await file.path();
+    const { readFileSync } = await import('node:fs');
+    const bytes = readFileSync(path!);
+    expect(bytes.subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
+    expect(bytes.subarray(-7).toString('latin1')).toContain('%%EOF');
+    await expectHealthy(page, errors);
+  });
+});

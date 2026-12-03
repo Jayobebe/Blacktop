@@ -12,7 +12,7 @@
 import { useMemo } from 'react';
 import {
   Bike, Car, Route as RouteIcon, Award, Trophy, History, Wrench, Check, BookOpen, Bell, MapPin, Flag, Users, Target,
-  ShieldCheck, LifeBuoy, Timer, Building2, BadgeCheck, UserRound, type LucideIcon,
+  ShieldCheck, LifeBuoy, Timer, Building2, BadgeCheck, UserRound, Tag, type LucideIcon,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { milesText, kmText } from '@/lib/units';
@@ -29,13 +29,14 @@ import { useSpectreCards } from '@/features/cards/hooks/useSpectreCards';
 import { challengesForWeek, specialForWeek, monthlyGoalFor, weekKey } from '@/features/crew/challenges';
 import { useCalendarStore, dayKey, addDays, dayStart, reminderDayFrom, reminderName, type CalendarItem, type ReminderItem } from './calendarStore';
 import type { CrewEvent } from './crewEvents';
+import { useSalePacks } from '@/features/salepack/lib/salePacks';
 
 export type CalFilter = 'rides' | 'plans' | 'vehicle' | 'crew' | 'safety';
 export const CAL_FILTERS: CalFilter[] = ['rides', 'plans', 'vehicle', 'crew', 'safety'];
 
 export type CalKind =
   | 'ride' | 'trip' | 'badge' | 'best' | 'memory' | 'spectre'
-  | 'service' | 'serviced' | 'logbook' | 'record'
+  | 'service' | 'serviced' | 'logbook' | 'record' | 'sale'
   | 'plan' | 'reminder' | 'track'
   | 'crewEvent' | 'challenge' | 'crewGoal'
   | 'safety' | 'drill' | 'rescue'
@@ -61,6 +62,8 @@ export interface CalEvent {
   service?: { bikeId: string; itemId: string };
   /** The vehicle whose official record this is from. */
   record?: string;
+  /** The vehicle whose sale pack this is. */
+  sale?: string;
   /** A date worked out (a service due by distance), not a fixed one. */
   estimate?: boolean;
 }
@@ -130,6 +133,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
   const { spectres } = useSpectreCards();
   const { items, log } = useCalendarStore();
   const { enabled: demo } = useDemoMode();
+  const { packs: salePacks } = useSalePacks();
 
   return useMemo(() => {
     const byDay = new Map<string, CalEvent[]>();
@@ -392,13 +396,34 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
     }
 
     // ── Businesses (Blacktop Enterprise): the demo workspace's booking ──
+    // Sale packs: the day it was listed, and the day its page ends (or, sold, is deleted).
+    if (settings.garageEnabled) {
+      for (const [bikeId, p] of Object.entries(salePacks)) {
+        const name = bikes.find((b) => b.id === bikeId)?.name ?? tr("Your vehicle");
+        if (p.createdAt) push({ id: `sale-listed:${p.id}`, day: dayKey(p.createdAt), at: p.createdAt, kind: 'sale', filter: 'vehicle', title: tr("Listed {0} for sale", [name]), color: COLORS.done, icon: Tag, sale: bikeId });
+        if (p.soldAt) push({ id: `sale-sold:${p.id}`, day: dayKey(p.soldAt), at: p.soldAt, kind: 'sale', filter: 'vehicle', title: tr("{0} sold", [name]), color: COLORS.done, icon: Tag, sale: bikeId });
+        if (p.expiresAt)
+          push({
+            id: `sale-end:${p.id}`,
+            day: dayKey(p.expiresAt),
+            kind: 'sale',
+            filter: 'vehicle',
+            title: p.status === 'sold' ? tr("{0}'s sale page is deleted", [name]) : tr("{0}'s sale page ends", [name]),
+            sub: p.status === 'sold' ? undefined : tr("Renew it to keep it up"),
+            color: p.status === 'sold' ? COLORS.done : COLORS.reminder,
+            icon: Tag,
+            sale: bikeId,
+          });
+      }
+    }
+
     if (demo) {
       push({ id: 'demo-booking', day: addDays(today, 6), at: timeOf(addDays(today, 6), '10:00'), kind: 'business', filter: 'plans', title: tr("Service booked: {0}", ["Mecha-Nick's Garage"]), sub: '10:00', color: COLORS.business, icon: Building2 });
     }
 
     for (const list of byDay.values()) list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
     return { byDay, heat, rideWeeks };
-  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, spectres, items, log, crewEvents, demo]);
+  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, spectres, items, log, crewEvents, demo, salePacks]);
 }
 
 function timeOf(day: string, time?: string): number {

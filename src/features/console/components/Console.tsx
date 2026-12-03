@@ -152,6 +152,12 @@ export function BlacktopConsole({ active, footer }: { active: boolean; footer?: 
           { target: '[data-tip="console-add"]', text: tr("Add your own quick actions: up to nine things one tap away.") },
         ]}
       />
+      {/* Selling something: its page's card (only once there is one). */}
+      <PageTips
+        page="console-sale"
+        when={active}
+        tips={[{ target: '[data-tip="console-sale"]', text: tr("Your sale page: how often buyers have opened it. In its last week, Renew keeps it up another 90 days.") }]}
+      />
       {/* One scroller: the title scrolls away and only the search bar holds at the top. It has a few
           pixels of room on every side (here and the sticky row's padding) so its focus glow isn't cut. */}
       <div
