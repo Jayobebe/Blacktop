@@ -207,6 +207,7 @@ export default function RideDetail() {
             bikeName={rideBike?.name ?? null}
             bikePhoto={ride.passenger ? ride.passenger.photo ?? null : rideBike?.photos?.hero ?? null}
             gForceSamples={ride.gForceSamples}
+            elevation={ride.elevation ?? null}
             earnedBadges={ride.earnedBadges}
             printedAt={ride.endedAt ?? ride.startedAt}
             orderId={`#${ride.id.slice(0, 6).toUpperCase()}`}

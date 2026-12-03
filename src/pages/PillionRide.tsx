@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { PageTips } from '@/features/guide';
 import { flyReceipt } from '@/features/ride';
+import { heightsForRide } from '@/features/ride/lib/rideHeights';
 import { autoNameRide } from '@/features/ride/lib/rideNames';
 import { milesText } from '@/lib/units';
 
@@ -78,6 +79,7 @@ export default function PillionRide() {
     const ride = savePassengerRide();
     if (!ride) return;
     void autoNameRide(ride.id, null);
+    void heightsForRide(ride.id);
     flyReceipt({
       rideId: ride.id,
       members: [],

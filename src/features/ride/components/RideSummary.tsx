@@ -11,6 +11,9 @@ import { useSettings } from '@/features/settings';
 import { useExperience, badgeVisible } from '@/features/experience';
 import { BTLogo } from '@/components/BTLogo';
 import { GForceGraph } from '@/components/GForceGraph';
+import { ClimbProfile } from '@/components/ClimbProfile';
+import { heightText } from '@/lib/units';
+import type { RideElevation } from '@/types/blacktop';
 import { GForceSample } from '@/types/blacktop';
 import type { RideSession } from '@/types/blacktop';
 import { Capacitor } from '@capacitor/core';
@@ -40,6 +43,8 @@ interface RideSummaryProps {
   bikeName?: string | null;
   bikePhoto?: string | null;
   gForceSamples?: GForceSample[];
+  /** The ground's heights along the ride (ride/lib/rideHeights): an ink profile behind the photo, and Max elevation. */
+  elevation?: RideElevation | null;
   /** Precomputed badge types - used when there's no live member roster to calculate from (e.g. a historical receipt in Ride History). Ignored if `members` has 2+ entries. */
   earnedBadges?: BadgeType[];
   /** ISO date for the receipt's printed date/time. Defaults to now - pass the ride's actual end time when redisplaying a past ride so the receipt doesn't show today's date. */
@@ -84,7 +89,7 @@ function formatLapTime(ms: number | null | undefined): string {
   return `${m}:${sec}`;
 }
 
-export function RideSummary({ members, currentUserId, rideStats, bikeName, bikePhoto, gForceSamples, earnedBadges, printedAt, orderId: orderIdProp, onBadgesEarned, onClose, variant = 'overlay', trackDay = false, track = null, hideActions = false, convoy = false, leg = null, fills, passenger = null }: RideSummaryProps) {
+export function RideSummary({ members, currentUserId, rideStats, bikeName, bikePhoto, gForceSamples, elevation = null, earnedBadges, printedAt, orderId: orderIdProp, onBadgesEarned, onClose, variant = 'overlay', trackDay = false, track = null, hideActions = false, convoy = false, leg = null, fills, passenger = null }: RideSummaryProps) {
   // The paper: a passenger's yellow whatever else it was, then Track Day pink, a trip's legs mint, a convoy blue (in that order when more than one applies).
   const stock = passenger ? 'passenger' : trackDay ? 'track' : leg ? 'trip' : convoy ? 'convoy' : null;
   const { settings } = useSettings();
@@ -312,6 +317,7 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
                   }
                 />
               )}
+              {elevation && !trackDay && <ReceiptRow label={tr("Max elevation")} value={heightText(elevation.max, settings.distanceUnit)} />}
               <ReceiptRow
                 label={tr("Distance")}
                 value={`${formatDistance(rideStats.distance, settings.distanceUnit)} ${distUnit}`}
@@ -327,7 +333,7 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
             </div>
           )}
 
-          {(showVehicle || showRodeIn || (showG && (rideStats?.gEnvelope || (gForceSamples && gForceSamples.length > 1)))) && (<>
+          {(showVehicle || showRodeIn || (elevation && !trackDay) || (showG && (rideStats?.gEnvelope || (gForceSamples && gForceSamples.length > 1)))) && (<>
           {/* Divider */}
           <div className="my-4 border-t-2 border-dashed border-[--ink] opacity-60" />
 
@@ -337,7 +343,15 @@ export function RideSummary({ members, currentUserId, rideStats, bikeName, bikeP
               top so the bike clearly reads as the foreground. Ink-toned trace
               keeps the printed-paper feel. */}
           <div className="relative grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-1 min-h-28 py-3">
-            {showG && gForceSamples && gForceSamples.length > 1 && (
+            {/* The ride's heights where it has them (no figures: the line is the hills it rode), else the G trace. */}
+            {elevation && !trackDay ? (
+              <ClimbProfile
+                ink
+                profile={elevation}
+                color="var(--ink)"
+                className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none h-[120px]"
+              />
+            ) : showG && gForceSamples && gForceSamples.length > 1 && (
               <GForceGraph
                 samples={gForceSamples}
                 color="var(--ink)"

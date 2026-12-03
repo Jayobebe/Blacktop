@@ -31,6 +31,9 @@ import { checkRouteWind, riderWindClass, windWarningsOn, type RouteWind } from "
 import { setWindWarning, useWindWarning, windColour } from "../lib/windWarning";
 import { addWindRouteLayer, setWindRouteData, WIND_OVERLAY_LAYER } from "../lib/windLayers";
 import { WindBanner } from "./WindBanner";
+import { ClimbBanner } from "./ClimbBanner";
+import { climbWarningsOn, setClimbWarning, useClimbWarning, warnsClimbs } from "../lib/climbWarning";
+import { useRouteProfile } from "@/hooks/useRouteProfile";
 import { RadioButton } from "@/features/radio";
 import { useNextWaypoint } from "@/features/waypoints";
 import { MapSearchBar, type FitPadding } from "./MapSearchBar";
@@ -2938,6 +2941,49 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   useEffect(() => () => setWindWarning(null), []);
   const windWarning = useWindWarning();
 
+  // ── Climbs along the route (lib/climbs) ──────────────────────────────────
+  // The route's heights from the elevation tiles, once a route is set; while guiding, a steep
+  // descent (and for riders who pedal, a climb) about 20 s out (400 m at least) gets a banner,
+  // the mini map's pill and, with the hazard voice on, the radio voice. Each once.
+  const climbOn = climbWarningsOn(settings.climbWarnings);
+  const routeHeights = useRouteProfile(route?.geometry.coordinates as [number, number][] | undefined, climbOn);
+  const climbToldRef = useRef(new Set<number>());
+  useEffect(() => {
+    climbToldRef.current = new Set();
+    setClimbWarning(null);
+  }, [routeHeights]);
+  useEffect(() => {
+    const p = turnByTurn.progress;
+    if (!guiding || !routeHeights || !p) {
+      setClimbWarning(null);
+      return;
+    }
+    const lead = Math.max(400, (displaySpeed || 0) * 0.447 * 20);
+    const climbs = warnsClimbs() ? routeHeights.climbs : routeHeights.climbs.filter((c) => c.kind === "descent");
+    // Up from 150 m before it until it's half done (a long climb doesn't keep its banner the whole way up).
+    const next = climbs.find((c) => c.start - p.along <= lead && p.along - c.start < Math.min(c.length / 2, 600));
+    if (!next) {
+      setClimbWarning(null);
+      return;
+    }
+    const id = Math.round(next.start);
+    const grade = next.kind === "climb" ? next.avg : next.max;
+    setClimbWarning({ id, kind: next.kind, length: next.length, grade, distance: Math.max(0, next.start - p.along) });
+    if (!climbToldRef.current.has(id)) {
+      climbToldRef.current.add(id);
+      if (settings.hazardVoiceEnabled && next.start - p.along > 0) {
+        speak(
+          next.kind === "climb"
+            ? tr("Climb ahead, {0} at {1} percent.", [metresText(next.length), Math.round(grade)])
+            : tr("Steep descent ahead, up to {0} percent.", [Math.round(grade)]),
+          { kind: "callout" },
+        );
+      }
+    }
+  }, [guiding, routeHeights, turnByTurn.progress, displaySpeed, settings.hazardVoiceEnabled]);
+  useEffect(() => () => setClimbWarning(null), []);
+  const climbWarning = useClimbWarning();
+
   // ── Route line drawing ─────────────────────────────────────────────────────
   useEffect(() => {
     if (!map) return;
@@ -3485,6 +3531,11 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           {windWarning && (
             <div className="w-full pointer-events-auto">
               <WindBanner warning={windWarning} />
+            </div>
+          )}
+          {climbWarning && (
+            <div className="w-full pointer-events-auto">
+              <ClimbBanner warning={climbWarning} />
             </div>
           )}
           {cameraAlert && (

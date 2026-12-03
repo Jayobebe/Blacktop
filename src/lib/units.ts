@@ -46,6 +46,11 @@ export function metresText(m: number, digits = 1, unit = currentUnits().distance
   return feet < 1000 ? tr("{0} ft", [figure(Math.round(feet / 5) * 5)]) : tr("{0} mi", [figure(m / 1000 / KM_PER_MI, digits)]);
 }
 
+/** A height kept in metres (above the sea, or climbed): "640 m" / "2,100 ft", metres with km, feet with miles. */
+export function heightText(m: number, unit = currentUnits().distance): string {
+  return unit === 'km' ? tr("{0} m", [figure(Math.round(m))]) : tr("{0} ft", [figure(Math.round((m * 3.28084) / 10) * 10)]);
+}
+
 /** "mph" or "km/h", as the rider reads speed. */
 export function speedUnitText(unit = currentUnits().speed): string {
   return unit === 'kph' ? tr("km/h") : tr("mph");

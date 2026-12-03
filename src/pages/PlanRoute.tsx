@@ -36,6 +36,8 @@ import { useSettings, ACCENT_COLORS } from '@/features/settings';
 import '@/features/map/components/blacktopMap.css';
 import { PageTips } from '@/features/guide';
 import { PixelLoader } from '@/components/PixelLoader';
+import { RouteClimbs } from '@/components/RouteClimbs';
+import { useRouteProfile } from '@/hooks/useRouteProfile';
 import { isDemoModeActive } from '@/lib/demoMode';
 import { demoBlocked } from '@/lib/demoGuard';
 
@@ -110,6 +112,8 @@ function Planner() {
   const to = picked.length ? picked[picked.length - 1] : null;
   const via = picked.slice(0, -1);
   const [route, setRoute] = useState<RouteResult | null>(null);
+  // Its heights and climbs (lib/climbs), for the summary and each day.
+  const heights = useRouteProfile(route?.geometry.coordinates as [number, number][] | undefined);
   const [routing, setRouting] = useState(false);
   const [name, setName] = useState(editing?.name ?? '');
   const [named, setNamed] = useState(!!editing);
@@ -533,6 +537,7 @@ function Planner() {
               </span>
             )}
           </div>
+          {heights && <RouteClimbs data={heights} />}
           {closures.hits.length > 0 && (
             <div className="flex items-center gap-3 rounded-xl border border-red-500/60 bg-red-500/10 px-3 py-2">
               <Ban className="w-5 h-5 text-red-500 shrink-0" />
@@ -609,6 +614,7 @@ function Planner() {
         onClose={() => setPlanOpen(false)}
         name={name}
         days={days}
+        heights={heights}
         plan={plan}
         onPlan={setPlan}
         onCrew={editing && crewPlans && settings.blacktopWorldEnabled ? () => navigate(`/calendar?add=crew&route=${editing.id}${plan.start ? `&day=${plan.start}` : ''}`) : undefined}

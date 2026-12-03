@@ -22,7 +22,7 @@ import { BreakdownCallButton, setBinderInBackup, useBinder } from '@/features/bi
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BTLogo } from '@/components/BTLogo';
-import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Spline, Lock,
+import { ArrowLeft, Flame, Navigation, Shield, ExternalLink, Eye, Gauge, Pencil, Heart, Palette, AlertTriangle, Video, CloudRain, Wind, Mountain, MessageSquare, ChevronDown, Globe2, Play, MonitorSmartphone, Radio, Sparkles, User, Users, Repeat, Bell, Volume2, Megaphone, Route, Spline, Lock,
   Maximize,
   HardDrive, ChevronRight,
   Ban,
@@ -57,6 +57,7 @@ import { CollapsibleSection } from '@/features/settings/components/CollapsibleSe
 import { BackupPanel } from '@/features/settings/components/BackupPanel';
 import { MapLookCard } from '@/features/settings/components/MapLookCard';
 import { windWarningsOn } from '@/features/map/lib/windRoute';
+import { climbWarningsOn, warnsClimbs } from '@/features/map/lib/climbWarning';
 import { useWhatsNew } from '@/lib/whatsNew';
 import { RecoveryPanel } from '@/features/settings/components/RecoveryPanel';
 import { NotificationSettings, usePush, disablePush } from '@/features/notifications';
@@ -1266,7 +1267,7 @@ export default function Settings() {
                     <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Traffic cameras")}</p>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {tr("Show speed cameras &amp; ANPR poles on the map when zoomed in. Crowd-sourced from OpenStreetMap — informational only, coverage varies by area.")}
+                    {tr("Show speed cameras & ANPR poles on the map when zoomed in. Crowd-sourced from OpenStreetMap — informational only, coverage varies by area.")}
                   </p>
                 </div>
                 <Switch
@@ -1320,6 +1321,24 @@ export default function Settings() {
                 <Switch
                   checked={windWarningsOn(settings.windWarnings)}
                   onCheckedChange={(v) => updateSetting('windWarnings', v)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3" data-tip="settings-climbs">
+                <div className="pr-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Mountain className="w-4 h-4 text-accent" />
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Climbs")}</p>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {warnsClimbs()
+                      ? tr("Warns about climbs and steep descents as you ride up to them on a route, from the ground's heights along it.")
+                      : tr("Warns about steep descents as you ride up to them on a route, from the ground's heights along it.")}
+                  </p>
+                </div>
+                <Switch
+                  checked={climbWarningsOn(settings.climbWarnings)}
+                  onCheckedChange={(v) => updateSetting('climbWarnings', v)}
                 />
               </div>
 

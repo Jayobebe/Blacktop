@@ -55,6 +55,8 @@ export interface RideSession {
   roadChecked?: boolean;
   /** Each fix on the road it was on (ride/lib/roadMatch), aligned to `gpsPoints`, 0 where left as recorded; for the flyover. */
   roadMatch?: Array<[number, number] | 0>;
+  /** The ground's heights along the ride (ride/lib/rideHeights, read once after it's saved): the receipt's profile and Max elevation. */
+  elevation?: RideElevation;
   starred?: boolean; // Starred rides are never burned from Ride History
   startedAt: string;
   endedAt: string | null;
@@ -83,6 +85,18 @@ export interface RideSession {
   track?: TrackReceipt; // Track Pack session run during this ride
   /** The trip this ride is a leg of (features/ride/lib/trips): legs finished on it, `from` up to (not including) `to`, of `total`. */
   trip?: { tripId: string; name: string; from: number; to: number; total: number };
+}
+
+/** A ride's heights from the elevation tiles (lib/elevation), cleaned (lib/climbs): at most 200, metres. */
+export interface RideElevation {
+  step: number;
+  ele: number[];
+  max: number;
+  min: number;
+  gain: number;
+  loss: number;
+  /** Named climbs ridden (lib/climbs). */
+  climbs: number;
 }
 
 export interface GpsPoint {

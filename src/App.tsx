@@ -31,6 +31,7 @@ import { RouteMeta } from "@/components/RouteMeta";
 import { installInbox } from "@/lib/inbox";
 import { HazardAlerts } from "@/features/hazards";
 import { WindAlertHost } from "@/features/map/components/WindBanner";
+import { ClimbAlertHost } from "@/features/map/components/ClimbBanner";
 import { AlarmOverlay, PatternGateDialog } from "@/features/alarm";
 import { UiSounds } from "@/components/UiSounds";
 import { AutoRescueConsentDialog, RescueDrillHost, RescueAskHost } from "@/features/rescue";
@@ -415,6 +416,7 @@ const App = () => {
                 {/* Hazard warnings ahead + "still there?", on the ride screen or the map. */}
                 <HazardAlerts />
                 <WindAlertHost />
+                <ClimbAlertHost />
                 {/* The road's speed limit, for the live speed card and its colours. */}
                 <SpeedLimitFeed />
                 {/* Finishes the burn flames after the post-burn reload. */}

@@ -19,6 +19,8 @@ import { useDailyForecast } from '@/features/calendar/lib/dailyForecast';
 import { dayKey, dayStart } from '@/features/calendar/lib/calendarStore';
 import { CURRENCIES, getLedger, ledgerCurrency, moneyText } from '@/features/garage/lib/ledger';
 import { dateOfDay, planLink, type RouteDay } from '../lib/routeDays';
+import { RouteClimbs } from '@/components/RouteClimbs';
+import type { RouteProfile } from '@/hooks/useRouteProfile';
 import { findStays, stayName, type FoundStay, type StayKind } from '../lib/stays';
 import { settle } from '../lib/settle';
 
@@ -31,6 +33,8 @@ interface Props {
   onClose: () => void;
   name: string;
   days: RouteDay[];
+  /** The route's heights (hooks/useRouteProfile), shown a day at a time. */
+  heights?: RouteProfile | null;
   plan: RoutePlan;
   onPlan: (patch: Partial<RoutePlan>) => void;
   /** A night's stop moved to a place to stay. */
@@ -43,8 +47,17 @@ interface Props {
 }
 
 /** Plan a route's days, stays, breaks and costs (pages/PlanRoute). */
-export function PlanSheet({ open, onClose, name, days, plan, onPlan, onStay, onNight, onCrew, route }: Props) {
+export function PlanSheet({ open, onClose, name, days, heights, plan, onPlan, onStay, onNight, onCrew, route }: Props) {
   const [stayDay, setStayDay] = useState<RouteDay | null>(null);
+  // Where each day falls on the height profile: the days' road distances, scaled to the profile's own length.
+  const daySpan = (n: number): [number, number] | null => {
+    if (!heights || days.some((d) => d.meters == null)) return null;
+    const total = days.reduce((a, d) => a + (d.meters ?? 0), 0);
+    const length = (heights.profile.ele.length - 1) * heights.profile.step;
+    if (!total || !length) return null;
+    const before = days.slice(0, n).reduce((a, d) => a + (d.meters ?? 0), 0);
+    return [(before / total) * length, ((before + (days[n].meters ?? 0)) / total) * length];
+  };
   const first = days[0]?.from;
   const forecast = useDailyForecast(first ? { lat: first.lat, lng: first.lng } : null, open && !!first && !!plan.start);
 
@@ -80,6 +93,7 @@ export function PlanSheet({ open, onClose, name, days, plan, onPlan, onStay, onN
 
             <ol className="space-y-2">
               {days.map((d, n) => {
+                const span = daySpan(n);
                 const date = plan.start ? dateOfDay(plan.start, n) : null;
                 const w = date ? forecast.get(date) : undefined;
                 const night = d.night != null ? d.to.night : undefined;
@@ -94,6 +108,11 @@ export function PlanSheet({ open, onClose, name, days, plan, onPlan, onStay, onN
                     <p className="text-xs text-muted-foreground">
                       {[d.meters != null ? kmText(d.meters / 1000) : null, d.seconds != null ? travelTime(d.seconds) : null, d.stops ? (d.stops === 1 ? tr("1 stop") : tr("{0} stops", [d.stops])) : null].filter(Boolean).join(' · ')}
                     </p>
+                    {heights && span && days.length > 1 && (
+                      <div className="mt-2">
+                        <RouteClimbs data={heights} from={span[0]} to={span[1]} compact />
+                      </div>
+                    )}
                     {d.night != null && (
                       <div className="mt-2 space-y-2">
                         <div className="flex flex-wrap gap-2">

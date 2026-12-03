@@ -49,7 +49,7 @@ export function ReceiptFlight() {
   const flight = useReceiptFlight();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { updateRideBadges } = useRideHistory();
+  const { updateRideBadges, allRides } = useRideHistory();
   const boxRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ opacity: 0 });
   /** The paper: still in the printer, or fed out. */
@@ -63,6 +63,8 @@ export function ReceiptFlight() {
 
   // Convoy badges are worked out by the receipt as it mounts.
   const rideId = flight?.rideId;
+  // Its heights arrive a moment after it's saved (ride/lib/rideHeights): read from the stored ride.
+  const elevation = allRides.find((r) => r.id === rideId)?.elevation ?? null;
   const onBadgesEarned = useCallback(
     (badges: BadgeType[]) => {
       if (rideId && badges.length > 0) updateRideBadges(rideId, badges);
@@ -258,6 +260,7 @@ export function ReceiptFlight() {
             bikeName={flight.bikeName}
             bikePhoto={flight.bikePhoto}
             gForceSamples={flight.gForceSamples}
+            elevation={elevation}
             convoy={flight.convoy}
             leg={flight.leg}
             passenger={flight.passenger}

@@ -20,6 +20,7 @@ import { useProfile } from '@/features/profile';
 import { RadioButton } from '@/features/radio';
 import { useRescue, RescueAlert, CrashCheckPrompt, EmergencyTextButton, emergencyTextAction, cleanPhone, sendSoloRescue as sendSoloRescueCall, HoldRescueButton, MedicalIdButton } from '@/features/rescue';
 import { useCrashDetection, usePeaksHidden, PEAK_HIDDEN, RideDial } from '@/features/ride';
+import { heightsForRide } from '@/features/ride/lib/rideHeights';
 import { autoNameRide, storedRide } from '@/features/ride/lib/rideNames';
 import { BreakNudge } from '@/features/planner/components/BreakNudge';
 import { useRideUpdates } from '@/features/ride/hooks/useRideUpdates';
@@ -1171,6 +1172,7 @@ export default function ActiveRide() {
    */
   const afterRideSaved = (rideId: string, target: { name: string } | null) => {
     void autoNameRide(rideId, target);
+    void heightsForRide(rideId);
     const saved = storedRide(rideId);
     if (saved) void shareRoadRatings(saved, endRef.current.settings, motorised).catch(() => {});
     setEndTarget(target);

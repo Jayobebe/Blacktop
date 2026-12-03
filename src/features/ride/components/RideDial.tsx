@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Camera, Minus, Plus, ScanEye, Users, Wind } from 'lucide-react';
+import { Camera, Minus, Mountain, Plus, ScanEye, TrendingDown, Users, Wind } from 'lucide-react';
 import { useHazardWarning, HAZARD_BY_KIND, hazardColor } from '@/features/hazards';
 import { useProximityState } from '@/features/proximity';
 import { cn } from '@/lib/utils';
@@ -8,6 +8,8 @@ import { metresText } from '@/lib/units';
 import { useMapOverlay } from '@/features/map/hooks/useMapOverlay';
 import { useNavShare } from '@/features/map/lib/navShare';
 import { useWindWarning, windColour } from '@/features/map/lib/windWarning';
+import { useClimbWarning } from '@/features/map/lib/climbWarning';
+import { gradeColour } from '@/lib/climbs';
 import { windText } from '@/lib/units';
 import { ManeuverIcon } from '@/features/map/components/ManeuverIcon';
 import type { MiniMapMember } from './RideMiniMap';
@@ -149,6 +151,7 @@ export function RideDial({ gauge, position, members, accent, distanceUnit, rescu
 
   const hazard = useHazardWarning();
   const wind = useWindWarning();
+  const climb = useClimbWarning();
   const proximity = useProximityState();
 
   // A camera counts until it's been passed: the closest it got, and it's gone once the rider is 40 m past that.
@@ -165,7 +168,7 @@ export function RideDial({ gauge, position, members, accent, distanceUnit, rescu
 
   /**
    * The pill, most important first: someone in the convoy calling for rescue,
-   * a hazard reported ahead, side gusts ahead, a camera ahead, the next turn, then the nearest
+   * a hazard reported ahead, side gusts ahead, a climb or steep descent ahead, a camera ahead, the next turn, then the nearest
    * rider outside the convoy. Solo and convoy alike; each in its own colour.
    */
   const pill: Pill | null = (() => {
@@ -185,6 +188,10 @@ export function RideDial({ gauge, position, members, accent, distanceUnit, rescu
     }
     if (wind) {
       return { key: `wind-${wind.id}`, colour: windColour(wind.level), icon: <Wind className="h-3.5 w-3.5" />, text: `${windText(wind.crossKmh)} · ${dist(wind.distance)}` };
+    }
+    if (climb) {
+      const Icon = climb.kind === 'climb' ? Mountain : TrendingDown;
+      return { key: `climb-${climb.id}`, colour: gradeColour(climb.grade), icon: <Icon className="h-3.5 w-3.5" />, text: `${Math.round(climb.grade)}% · ${dist(climb.distance)}` };
     }
     if (cameraDistance != null && nav.camera) {
       const Icon = nav.camera.type === 'speed' ? Camera : ScanEye;

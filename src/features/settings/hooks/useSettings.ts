@@ -58,6 +58,8 @@ export interface AppSettings {
   weatherRoutingEnabled: boolean;
   /** Side-wind warnings along the route (map/lib/windRoute). Null (untouched): on for two-wheelers, off for a car (`windWarningsOn`). */
   windWarnings: boolean | null;
+  /** Steep descents (and, for riders who pedal, climbs) ahead while guiding (map/lib/climbWarning). Null (untouched): on except for a car (`climbWarningsOn`). */
+  climbWarnings: boolean | null;
   /** The wind on the Blacktop map as arrows, like the rain radar (map/hooks/useWindOverlay). */
   windOverlayEnabled: boolean;
   /** Riders' road ratings on the Blacktop map (map/hooks/useRoadRatings). */
@@ -201,6 +203,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   weatherOverlayEnabled: false,
   weatherRoutingEnabled: false,
   windWarnings: null,
+  climbWarnings: null,
   windOverlayEnabled: false,
   roadRatingsEnabled: false,
   roadClosuresEnabled: true,
