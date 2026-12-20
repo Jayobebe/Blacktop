@@ -550,6 +550,15 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   const threeDRef = useRef(false);
   const hasFollowedUserRef = useRef(false);
   const lastInteractionAtRef = useRef(Date.now());
+  /**
+   * Any touch, zoom or wheel on the map: keeps the home map's idle auto-close away. Not a reason to stop
+   * following (that's lastInteractionAtRef: a drag, a turn, a tilt): a zoom with fingers or the wheel,
+   * counted as one, let go of the rider for five seconds, so zooming in on the pin while driving left it
+   * riding off the screen and snapping back, again with every zoom (2026-12-20).
+   */
+  const lastActivityAtRef = useRef(Date.now());
+  /** Zoom gestures about the rider (the camera's centre, padding and all) while following; about the fingers otherwise. */
+  const zoomAroundRiderRef = useRef<(on: boolean) => void>(() => {});
   // Rider panned the map with no route set: don't snap back until they tap locate.
   const freePanRef = useRef(false);
   const userLocationRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -647,13 +656,14 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     if (!isVisible) return; // don't run timer while overlay is hidden
 
     // Reset the idle clock each time the map is revealed so the 5-min window
-    // starts fresh on every open, not from the previous session.
-    lastInteractionAtRef.current = Date.now();
+    // starts fresh on every open, not from the previous session. (The activity clock: the
+    // interaction one held the camera off the rider for the first five seconds of every open.)
+    lastActivityAtRef.current = Date.now();
 
     const check = setInterval(() => {
       // Navigating on the home map counts as using it.
       if (guidingRef.current) lastInteractionAtRef.current = Date.now();
-      if (Date.now() - lastInteractionAtRef.current >= HOME_MAP_INACTIVITY_MS) {
+      if (Date.now() - Math.max(lastInteractionAtRef.current, lastActivityAtRef.current) >= HOME_MAP_INACTIVITY_MS) {
         toast.info(tr("Map closed due to inactivity"));
         closeBlacktopMap();
       }
@@ -815,12 +825,23 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       const markInteraction = (e: { originalEvent?: unknown }) => {
         if (!e.originalEvent) return;
         lastInteractionAtRef.current = Date.now();
+        // Panned away: zooming goes back to about the fingers.
+        zoomAroundRiderRef.current(false);
         // No route: free panning stays put (no auto snap-back); the locate button re-centres.
         if (!destinationRef.current) freePanRef.current = true;
       };
-      // Zooming isn't panning away: following carries on (at the new zoom) once the hand is off.
+      // Zooming isn't panning away: following carries on at the new zoom the moment the hand is off
+      // (the gesture zooms about the rider while following, zoomAroundRiderRef).
       const markZoom = (e: { originalEvent?: unknown }) => {
-        if (e.originalEvent) lastInteractionAtRef.current = Date.now();
+        if (e.originalEvent) lastActivityAtRef.current = Date.now();
+      };
+      let aroundRider = false;
+      zoomAroundRiderRef.current = (on) => {
+        if (on === aroundRider) return;
+        aroundRider = on;
+        const opts = on ? { around: "center" as const } : undefined;
+        instance?.touchZoomRotate.enable(opts);
+        instance?.scrollZoom.enable(opts);
       };
       instance.on("dragstart", markInteraction);
       instance.on("zoomstart", markZoom);
@@ -1086,7 +1107,15 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
 
         if (!hasFollowedUserRef.current) {
           hasFollowedUserRef.current = true;
+          // Close by (the map opens where the rider was last seen): the follow loop glides there. From far, a
+          // short fly: a long one aimed at the first fix while the rider drove on from it, the camera off them for its length.
+          const c = map.getCenter();
+          if (haversineM(c.lat, c.lng, loc.lat, loc.lng) < 5000) {
+            kickFollowRef.current();
+            return;
+          }
           map.flyTo({
+            maxDuration: 2000,
             center: [loc.lng, loc.lat],
             zoom: followZoom(),
             padding: followPadding(),
@@ -1147,8 +1176,9 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     if (!map || !isVisible) return;
 
     const container = map.getCanvasContainer();
+    // A touch keeps the map open; only a drag, turn or tilt (markInteraction) takes the camera off the rider.
     const mark = () => {
-      lastInteractionAtRef.current = Date.now();
+      lastActivityAtRef.current = Date.now();
     };
     container.addEventListener("touchstart", mark, { passive: true });
     container.addEventListener("mousedown", mark);
@@ -1255,6 +1285,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       } else {
         if (!following) {
           following = true;
+          zoomAroundRiderRef.current(true);
           blend = still ? null : { center: map.getCenter(), zoom: map.getZoom(), at: now };
           bearing = map.getBearing();
           pitch = map.getPitch();

@@ -49,6 +49,7 @@ export function releases(): Release[] {
         { icon: 'voice', text: tr("Rally voice is pace notes only, called earlier: every corner and junction as left or right 1 to 6, joined when they come together (\"left 6 into right 3\").") },
         { icon: 'convoy', text: tr("Passengers get the pace notes as cards to call out, a map that follows the bike with its speed, and their buttons in banks to swipe through.") },
         { icon: 'lean', text: tr("Zeroing the lean bar no longer moves the ride screen: the max going back to 0° tells you it took.") },
+        { icon: 'map', text: tr("Zooming the map with your fingers no longer lets go of your pin for a few seconds: it zooms about you and keeps following.") },
       ],
     },
     {
