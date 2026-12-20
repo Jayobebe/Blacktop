@@ -53,7 +53,7 @@ import PillionRide from "./pages/PillionRide";
 import { installDemoGuard } from '@/lib/demoGuard';
 import { resumePendingRecovery } from '@/lib/recovery';
 import { countOpen } from '@/lib/usage';
-import { installStaleBuildReload } from '@/lib/staleBuild';
+import { installBuildCheck, installStaleBuildReload } from '@/lib/staleBuild';
 import { probeServerCaps } from '@/lib/serverCaps';
 import { loadLocaleExtra } from '@/lib/i18n';
 
@@ -71,6 +71,15 @@ installWarpNavigation();
 probeServerCaps();
 // A new version went live under an open page: reload for it instead of failing to open a screen.
 installStaleBuildReload();
+// A home-screen app can keep an old build for weeks: reload into a newer one when it's safe.
+installBuildCheck(() => {
+  try {
+    if (localStorage.getItem('blacktop_active_ride') || localStorage.getItem('blacktop_active_convoy_id')) return true;
+  } catch {
+    return true;
+  }
+  return /^\/(ride|pillion|track|lobby|solo|spectate)/.test(location.pathname);
+});
 // A recovery code made just before the app closed may have signed this phone out: sign back in with it.
 void resumePendingRecovery();
 // An app left open for days still counts each day it's looked at.

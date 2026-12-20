@@ -223,7 +223,7 @@ function loadPersistedState(): ActiveRideState | null {
       if (parsed && parsed.isActive && parsed.startedAt) {
         console.log('[Ride] Restored persisted ride state');
         const { v, leanPacked, gForcePacked, pointsText, leanText, gText, sealed: was, ...rest } = parsed;
-        if (v === 3) {
+        if ((v ?? 0) >= 3) {
           const points: GpsPoint[] = [];
           const lean: ActiveRideState['leanSamples'] = [];
           const g: ActiveRideState['gForceSamples'] = [];
@@ -248,6 +248,8 @@ function loadPersistedState(): ActiveRideState | null {
         }
         return {
           ...rest,
+          // Never missing: every screen reads its length.
+          gpsPoints: Array.isArray(parsed.gpsPoints) ? parsed.gpsPoints : [],
           // v2 stores the sensor samples packed; older saves have the plain arrays.
           leanSamples: v === 2 ? unpackV2(leanPacked, (angle, timestamp) => ({ angle, timestamp })) : (parsed.leanSamples ?? []),
           gForceSamples: v === 2 ? unpackV2(gForcePacked, (g, timestamp) => ({ g, timestamp })) : (parsed.gForceSamples ?? []),

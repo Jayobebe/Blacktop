@@ -1,7 +1,7 @@
 import { Component, ReactNode } from 'react';
 import { tr } from '@/lib/i18n';
 import { copyText, errorReport, noteError } from '@/lib/errorLog';
-import { isStaleBuildError, reloadForNewBuild } from '@/lib/staleBuild';
+import { isStaleBuildError, newerBuildLive, reloadForNewBuild } from '@/lib/staleBuild';
 
 interface State {
   error: Error | null;
@@ -33,6 +33,10 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
     if (this.state.updating) return;
     console.error('[AppErrorBoundary] Caught render error:', error, info.componentStack);
     noteError(error);
+    // An old build kept by the phone can choke on what a newer one saved: if a newer one is live, load it.
+    void newerBuildLive().then((newer) => {
+      if (newer && reloadForNewBuild()) this.setState({ updating: true });
+    });
   }
 
   handleCopy = async () => {

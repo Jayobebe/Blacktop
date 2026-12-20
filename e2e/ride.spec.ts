@@ -64,4 +64,24 @@ test.describe('rides', () => {
     expect(Number((await page.getByText(/GPS points recorded/).innerText()).replace(/\D/g, ''))).toBeGreaterThanOrEqual(9000);
     await expectHealthy(page, errors);
   });
+
+  test('a ride saved with no point list (another version, or cut short) still opens and ends', async ({ page, signedIn, errors }) => {
+    void signedIn;
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('e2e-nopoints')) return;
+      sessionStorage.setItem('e2e-nopoints', '1');
+      const t0 = Date.now() - 600_000;
+      localStorage.setItem('blacktop_active_ride', JSON.stringify({
+        isActive: true, startedAt: new Date(t0).toISOString(), isConvoyMode: false, isPaused: false, currentSpeed: 0, maxSpeed: 0, currentLean: 0, maxLeanLeft: 0, maxLeanRight: 0, maxGForce: 1,
+        distance: 0, duration: 600, gpsStatus: { accuracy: 5, lastUpdate: null, source: 'device' }, inactivityTimedOut: false, v: 2,
+      }));
+    });
+    await page.goto('/ride');
+    const end = page.locator('[data-tip="end-ride"]:visible').first();
+    await expect(end).toBeVisible({ timeout: 30_000 });
+    await end.click();
+    await page.locator('[data-tip="end-ride"]:visible').first().click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('blacktop_active_ride')), { timeout: 20_000 }).toBeNull();
+    await expectHealthy(page, errors);
+  });
 });
