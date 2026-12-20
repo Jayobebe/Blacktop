@@ -11,11 +11,14 @@ import { crewTotals, publishCrewTotals, publishWeekStats, weekStats } from './st
 const PUBLISHED_KEY = 'bt.crew.published_ride.v1';
 
 /**
- * After every ride (with Blacktop World on), publishes the rider's crew-board
- * totals and this week's challenge stats to every crew they're in (the same
- * rows the crew screens publish), so crew mates can be notified when they're
- * passed or a challenge is decided without anyone having to open those
- * screens first.
+ * After every ride, and as soon as a crew is joined (with Blacktop World on),
+ * publishes the rider's crew-board totals and this week's challenge stats to
+ * every crew they're in (the same rows the crew screens publish), so crew mates
+ * can be notified when they're passed or a challenge is decided without anyone
+ * having to open those screens first. A rider with no rides yet is published
+ * too (with nothing ridden): until 2026-12-20 they weren't, so a mate who had
+ * just scanned the crew QR was on no board, and a crew nobody had published to
+ * answered every lookup empty, which looked like the join hadn't worked.
  */
 export function CrewStatsPublisher() {
   const { rides, burnedTotals } = useRideHistory();
@@ -30,7 +33,7 @@ export function CrewStatsPublisher() {
   const latestRideId = rides[0]?.id ?? null;
 
   useEffect(() => {
-    if (demo || !settings.blacktopWorldEnabled || !latestRideId) return;
+    if (demo || !settings.blacktopWorldEnabled || !crew.crews.length) return;
     let published: string | null = null;
     try {
       published = localStorage.getItem(PUBLISHED_KEY);
@@ -38,7 +41,7 @@ export function CrewStatsPublisher() {
       /* treat as unpublished */
     }
     const codes = crew.crews.map((c) => c.code);
-    const stamp = `${codes.join(',')}:${latestRideId}`;
+    const stamp = `${codes.join(',')}:${latestRideId ?? 'none'}`;
     if (published === stamp) return;
 
     let cancelled = false;
