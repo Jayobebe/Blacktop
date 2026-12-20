@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mic, MicOff, LogOut, Map as MapIcon } from 'lucide-react';
+import { Mic, MicOff, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { PageHeader, HeaderButton } from '@/components/PageHeader';
+import { PageHeader } from '@/components/PageHeader';
 import { useConvoyState, getConvoySnapshot } from '@/features/convoy';
 import { useProfile } from '@/features/profile';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
@@ -20,13 +20,15 @@ import { heightsForRide } from '@/features/ride/lib/rideHeights';
 import { autoNameRide } from '@/features/ride/lib/rideNames';
 import { milesText } from '@/lib/units';
 
-// The map loads on demand: this screen opens eagerly, and MapLibre must stay out of its first load.
-const PassengerMap = lazy(() => import('@/features/pillion/components/PassengerMap'));
+// The map and the pace notes load on their own: this screen opens eagerly, and MapLibre must stay out of its first load.
+const PassengerPanels = lazy(() => import('@/features/pillion/components/PassengerPanels'));
 
 /**
- * Passenger screen for a convoy ride: voice, Wave / emoji reactions, rescue
- * and a map that follows the bike (`PassengerMap`, nothing drawn on it) —
- * no stats, no ride recording (the operator's phone does all of that).
+ * Passenger screen for a convoy ride, in thirds: the map following the bike with its live speed
+ * (a tap opens it full screen), the pace notes for the road ahead as cards to call out to the
+ * rider (`PacenoteDeck`), and the buttons in banks swiped sideways (voice, waves and reactions,
+ * who they're riding with and leaving) over the rescue button. No ride recording of its own: the
+ * rider's phone shares its ride (pillion/lib/passengerRide).
  */
 export default function PillionRide() {
   const navigate = useNavigate();
@@ -168,77 +170,39 @@ export default function PillionRide() {
 
   const leader = convoy.members.find((m) => m.isLeader);
   const others = convoy.members.filter((m) => m.userId !== userId);
+  const tipsFree = !confirmRescue && !showMap && rescueRequests.length === 0;
 
-  return (
-    <div className="h-dvh max-h-dvh overflow-y-auto flex flex-col p-4 landscape:p-3 safe-top safe-bottom">
-      <RescueAlert
-        requests={rescueRequests}
-        isLeader={false}
-        onAddWaypoint={() => {}}
-        onRespond={respondToRescue}
-        onDismiss={dismissRescue}
-      />
-
-      {/* First-time tip */}
-      <PageTips
-        page="pillion"
-        scroll
-        when={!confirmRescue && !showMap && rescueRequests.length === 0}
-        tips={[{ target: '[data-tip="pillion-reactions"]', text: tr("Tap a reaction to signal the whole convoy without talking.") }]}
-      />
-      <PageTips
-        page="pillion-more"
-        when={!confirmRescue && !showMap && rescueRequests.length === 0}
-        tips={[{ target: '[data-tip="pillion-map"]', text: tr("A map that follows the bike, with the other riders on it. Pan it to look around; it comes back by itself.") }]}
-      />
-
-      <PageTips
-        page="pillion-with"
-        when={!confirmRescue && !showMap && rescueRequests.length === 0}
-        tips={[{ target: '[data-tip="pillion-with"]', text: tr("This ride goes in your History too, on yellow paper with the vehicle you rode in. It never counts as your own riding.") }]}
-      />
-
-      <PageHeader
-        title={tr("Pillion")}
-        subtitle={`${leader ? tr("{0}'s convoy", [leader.name]) : tr("Convoy")} · ${convoy.members.length === 1 ? tr("1 rider") : tr("{0} riders", [convoy.members.length])}`}
-        backTo={false}
-        right={
-          <HeaderButton data-tip="pillion-map" onClick={() => setShowMap(true)} aria-label={tr("Map")}>
-            <MapIcon className="w-5 h-5" />
-          </HeaderButton>
-        }
-      />
-
-      {/* Voice */}
-      <div className="flex flex-col items-center gap-3 py-4">
-        <button
-          onClick={handleVoice}
-          className={cn(
-            'w-28 h-28 rounded-2xl flex items-center justify-center transition-all touch-target',
-            isConnected && !isMuted
-              ? 'bg-ptt-active shadow-glow'
-              : isConnected
-                ? 'bg-accent/20 border-2 border-accent/60'
-                : 'bg-card border-2 border-border',
-          )}
-          aria-label={!isConnected ? tr("Join voice") : isMuted ? tr("Unmute") : tr("Mute")}
-        >
-          {isConnected && !isMuted ? (
-            <Mic className="w-12 h-12 text-background" />
-          ) : (
-            <MicOff className={cn('w-12 h-12', isConnected ? 'text-accent' : 'text-muted-foreground')} />
-          )}
-        </button>
-        <p className="text-sm text-muted-foreground">
+  const voiceBank = (
+    <div className="h-full flex items-center gap-3">
+      <button
+        onClick={handleVoice}
+        className={cn(
+          'h-full max-h-24 aspect-square rounded-2xl flex items-center justify-center transition-all touch-target shrink-0',
+          isConnected && !isMuted
+            ? 'bg-ptt-active shadow-glow'
+            : isConnected
+              ? 'bg-accent/20 border-2 border-accent/60'
+              : 'bg-card border-2 border-border',
+        )}
+        aria-label={!isConnected ? tr("Join voice") : isMuted ? tr("Unmute") : tr("Mute")}
+      >
+        {isConnected && !isMuted ? (
+          <Mic className="w-10 h-10 text-background" />
+        ) : (
+          <MicOff className={cn('w-10 h-10', isConnected ? 'text-accent' : 'text-muted-foreground')} />
+        )}
+      </button>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="text-sm font-semibold">
           {!isConnected ? tr("Tap to join voice") : isMuted ? tr("Muted · tap to talk") : tr("Live · tap to mute")}
         </p>
         {others.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-1.5 max-w-sm">
+          <div className="flex flex-wrap gap-1.5">
             {others.map((m) => (
               <span
                 key={m.userId}
                 className={cn(
-                  'px-2.5 py-1 rounded-full text-xs border transition-colors',
+                  'px-2.5 py-1 rounded-lg text-xs border transition-colors',
                   speakingUsers.has(m.userId) ? 'border-accent bg-accent/20 text-accent' : 'border-border/60 text-muted-foreground',
                 )}
               >
@@ -248,10 +212,35 @@ export default function PillionRide() {
           </div>
         )}
       </div>
+    </div>
+  );
 
-      {/* Whose ride goes in this passenger's History */}
+  const reactionButton = (r: (typeof REACTIONS)[number]) => (
+    <button
+      key={r.emoji}
+      onClick={() => react(r.emoji)}
+      className="min-h-12 rounded-2xl bg-card border border-border/60 text-2xl flex items-center justify-center hover:bg-secondary active:scale-95 transition-all"
+      aria-label={r.label}
+      title={r.label}
+    >
+      {r.emoji}
+    </button>
+  );
+  // Wave and the first four, then the rest: every button kept glove-sized.
+  const reactBank = (
+    <div data-tip="pillion-reactions" className="h-full flex flex-col gap-2">
+      <Button onClick={() => react(WAVE)} className="w-full h-12 text-base font-semibold shrink-0">
+        <span className="text-xl mr-2">{WAVE}</span>{" "}{tr("Wave")}
+      </Button>
+      <div className="min-h-0 flex-1 grid grid-cols-4 gap-2">{REACTIONS.slice(0, 4).map(reactionButton)}</div>
+    </div>
+  );
+  const moreBank = <div className="h-full grid grid-cols-4 grid-rows-[minmax(3rem,7rem)] content-center gap-2">{REACTIONS.slice(4).map(reactionButton)}</div>;
+
+  const rideBank = (
+    <div className="h-full flex flex-col gap-2">
       {riders.length > 0 && (
-        <div data-tip="pillion-with" className="mb-4 rounded-2xl border border-[hsl(48_90%_55%)]/30 bg-card p-3 space-y-2">
+        <div data-tip="pillion-with" className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-[hsl(48_90%_55%)]/30 bg-card p-3 space-y-2">
           <p className="text-xs text-muted-foreground">
             {copy.startedAt
               ? tr("Riding with {0}: {1} so far. It goes in your History at the end.", [copy.rider?.name || tr("Rider"), milesText(copy.distance)])
@@ -276,62 +265,124 @@ export default function PillionRide() {
           )}
         </div>
       )}
+      <Button onClick={handleLeave} variant="ghost" className="w-full h-11 text-muted-foreground shrink-0">
+        <LogOut className="w-4 h-4 mr-2" />
+        {confirmLeave ? tr("Tap again to leave the convoy") : tr("Leave convoy")}
+      </Button>
+    </div>
+  );
 
-      {/* Wave + reactions */}
-      <div className="space-y-3">
-        <Button onClick={() => react(WAVE)} className="w-full h-14 text-lg font-semibold">
-          <span className="text-2xl mr-2">{WAVE}</span>{" "}{tr("Wave")}
-        </Button>
-        <div data-tip="pillion-reactions" className="grid grid-cols-4 gap-2">
-          {REACTIONS.map((r) => (
-            <button
-              key={r.emoji}
-              onClick={() => react(r.emoji)}
-              className="aspect-square rounded-2xl bg-card border border-border/60 text-3xl flex items-center justify-center hover:bg-secondary active:scale-95 transition-all"
-              aria-label={r.label}
-              title={r.label}
-            >
-              {r.emoji}
-            </button>
-          ))}
+  return (
+    <div className="h-dvh max-h-dvh overflow-hidden flex flex-col p-3 gap-2 safe-top safe-bottom">
+      <RescueAlert
+        requests={rescueRequests}
+        isLeader={false}
+        onAddWaypoint={() => {}}
+        onRespond={respondToRescue}
+        onDismiss={dismissRescue}
+      />
+
+      {/* First-time tips: the pace notes and the map first, then the buttons. */}
+      <PageTips
+        page="pillion-notes"
+        when={tipsFree}
+        tips={[
+          { target: '[data-tip="pillion-notes"]', text: tr("Pace notes for the road ahead: call them out to your rider. Each card goes once the corner is passed; flick cards away to read further ahead.") },
+          { target: '[data-tip="pillion-map"]', text: tr("Tap the map to open it full screen. It follows the bike, with the other riders on it.") },
+          { target: '[data-tip="pillion-banks"]', text: tr("Swipe sideways for more: voice, waves and reactions, and who you're riding with.") },
+        ]}
+      />
+      <PageTips
+        page="pillion-with"
+        when={tipsFree}
+        tips={[{ target: '[data-tip="pillion-with"]', text: tr("This ride goes in your History too, on yellow paper with the vehicle you rode in. It never counts as your own riding.") }]}
+      />
+
+      <PageHeader
+        title={tr("Pillion")}
+        subtitle={`${leader ? tr("{0}'s convoy", [leader.name]) : tr("Convoy")} · ${convoy.members.length === 1 ? tr("1 rider") : tr("{0} riders", [convoy.members.length])}`}
+        backTo={false}
+      />
+
+      {/* Thirds: the map, the pace notes, the buttons (side by side in landscape). */}
+      <div className="min-h-0 flex-1 flex flex-col landscape:flex-row gap-2">
+        <Suspense
+          fallback={
+            <>
+              <div className="min-h-0 flex-1 rounded-3xl border border-border/60 bg-card" />
+              <div className="min-h-0 flex-1 pt-1 pb-5"><div className="h-full rounded-3xl frost border border-border/60" /></div>
+            </>
+          }
+        >
+          <PassengerPanels mapOpen={showMap} onOpenMap={() => setShowMap(true)} onCloseMap={() => setShowMap(false)} leaderName={leader && leader.userId !== userId ? leader.name : null} />
+        </Suspense>
+
+        <div className="min-h-0 flex-1 flex flex-col gap-2">
+          <ControlBanks banks={REACTIONS.length > 4 ? [voiceBank, reactBank, moreBank, rideBank] : [voiceBank, reactBank, rideBank]} labels={REACTIONS.length > 4 ? [tr("Voice"), tr("Reactions"), tr("More"), tr("Ride")] : [tr("Voice"), tr("Reactions"), tr("Ride")]} />
+          {/* Rescue is never swiped away. */}
+          <HoldRescueButton
+            onHeld={handleRescue}
+            onTap={hasPendingRescue ? handleRescue : undefined}
+            fill="bg-[hsl(var(--burn)/0.25)]"
+            className={cn(
+              'w-full h-14 shrink-0 rounded-2xl text-base font-semibold border-2 bg-transparent',
+              hasPendingRescue
+                ? 'border-[hsl(var(--burn))] text-[hsl(var(--burn))] animate-pulse'
+                : 'border-[hsl(var(--burn)/0.7)] text-[hsl(var(--burn))]',
+            )}
+          >
+            {/* The same R as the ride screen's rescue button. */}
+            <span aria-hidden className="mr-2 flex h-7 w-7 items-center justify-center rounded-md text-sm font-black leading-none bg-[hsl(var(--burn))] text-white">
+              R
+            </span>
+            {hasPendingRescue ? tr("Rescue sent · tap to cancel") : tr("Hold to request rescue")}
+          </HoldRescueButton>
         </div>
       </div>
 
-      <div className="flex-1" />
-
-      {showMap && (
-        <Suspense fallback={null}>
-          <PassengerMap onClose={() => setShowMap(false)} />
-        </Suspense>
-      )}
-
       {confirmRescue && <CrashCheckPrompt manual timeoutSec={20} onImFine={() => setConfirmRescue(false)} onTimeout={() => setConfirmRescue(false)} onSendNow={sendRescue} />}
+    </div>
+  );
+}
 
-      {/* Rescue + leave */}
-      <div className="space-y-2 pt-4">
-        <HoldRescueButton
-          onHeld={handleRescue}
-          onTap={hasPendingRescue ? handleRescue : undefined}
-          fill="bg-[hsl(var(--burn)/0.25)]"
-          className={cn(
-            'w-full h-14 rounded-md text-base font-semibold border-2 bg-transparent',
-            hasPendingRescue
-              ? 'border-[hsl(var(--burn))] text-[hsl(var(--burn))] animate-pulse'
-              : 'border-[hsl(var(--burn)/0.7)] text-[hsl(var(--burn))]',
-          )}
-        >
-          {/* The same R as the ride screen's rescue button. */}
-          <span aria-hidden className="mr-2 flex h-7 w-7 items-center justify-center rounded-full text-sm font-black leading-none bg-[hsl(var(--burn))] text-white">
-            R
-          </span>
-          {hasPendingRescue ? tr("Rescue sent · tap to cancel") : tr("Hold to request rescue")}
-        </HoldRescueButton>
-        <Button onClick={handleLeave} variant="ghost" className="w-full h-11 text-muted-foreground">
-          <LogOut className="w-4 h-4 mr-2" />
-          {confirmLeave ? tr("Tap again to leave the convoy") : tr("Leave convoy")}
-        </Button>
+/**
+ * The passenger's buttons in banks swiped sideways (one bank a screen's width, snapping), with a
+ * row of labelled pips under them that also move between banks.
+ */
+function ControlBanks({ banks, labels }: { banks: ReactNode[]; labels: string[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const onScroll = () => {
+    const el = box.current;
+    if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+  };
+  const go = (i: number) => {
+    const el = box.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  return (
+    <div data-tip="pillion-banks" className="min-h-0 flex-1 flex flex-col gap-1.5">
+      <div ref={box} onScroll={onScroll} data-no-swipe className="min-h-0 flex-1 flex overflow-x-auto snap-x snap-mandatory scrollbar-none overscroll-x-contain">
+        {banks.map((b, i) => (
+          <div key={i} className="h-full w-full shrink-0 snap-start snap-always px-0.5" aria-hidden={i !== at} {...(i !== at ? ({ inert: '' } as Record<string, string>) : {})}>
+            {b}
+          </div>
+        ))}
       </div>
-
+      <div className="flex justify-center gap-1" role="tablist" aria-label={tr("Buttons")}>
+        {labels.map((l, i) => (
+          <button
+            key={l}
+            type="button"
+            role="tab"
+            aria-selected={at === i}
+            onClick={() => go(i)}
+            className={cn('tall-hit h-6 px-2.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors', at === i ? 'bg-accent text-accent-foreground' : 'text-muted-foreground')}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

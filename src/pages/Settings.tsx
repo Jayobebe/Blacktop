@@ -1264,7 +1264,7 @@ export default function Settings() {
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
                     {(settings.navVoiceStyle ?? 'standard') === 'rally'
-                      ? tr("Radio voice plus rally corner calls from the route: 1 is the tightest bend, 6 nearly flat.")
+                      ? tr("Pace notes only, called early: every corner and junction as left or right 1 (tightest) to 6 (nearly flat), joined when they come together. No road names.")
                       : (settings.navVoiceStyle ?? 'standard') === 'cockpit'
                         ? tr("Short, clipped prompts with a radio click before and after.")
                         : tr("Your phone's normal voice.")}

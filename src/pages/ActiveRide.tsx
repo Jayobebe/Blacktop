@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { useActiveRide, recordLean, recordG, useRideHistory, useSoloRoute, clearSoloRoute, flyReceipt } from '@/features/ride';
+import { useActiveRide, recordLean, recordG, zeroMaxLean, useRideHistory, useSoloRoute, clearSoloRoute, flyReceipt } from '@/features/ride';
 import { RideWrapUp } from '@/features/ride/components/RideWrapUp';
 import { isGuest } from '@/features/guest/lib/guest';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
@@ -264,6 +264,11 @@ export default function ActiveRide() {
     if (leanOnRef.current) recordLean(lean);
   }, []);
   const leanAngle = useLeanAngle(leanSensorOn && rideState.isActive, gaugeMs, onLean);
+  // Zeroing the lean bar: the sensor's level and the ride's max start again; the bar's "max 0°" says it took.
+  const zeroLean = () => {
+    leanAngle.calibrate();
+    zeroMaxLean();
+  };
   if (!canLean) leanForGRef.current = null;
 
   // G-force sensor - shared by the live gauge AND auto-rescue crash detection,
@@ -1472,14 +1477,8 @@ export default function ActiveRide() {
                         maxLean={Math.max(rideState.maxLeanLeft, rideState.maxLeanRight)}
                         hideMax={peaksHidden}
                         threshold={settings.leanAngleThreshold}
-                        onReset={() => {
-                          leanAngle.calibrate();
-                          toast.success(tr("Lean sensor zeroed"), { duration: 1500 });
-                        }}
+                        onReset={zeroLean}
                       />
-                      {leanAngle.isCalibrated && (
-                        <p className="text-[10px] text-muted-foreground/60 text-center mt-0.5">{tr("zeroed")}</p>
-                      )}
                     </div>
                   )}
 
@@ -1498,14 +1497,8 @@ export default function ActiveRide() {
                 maxLean={Math.max(rideState.maxLeanLeft, rideState.maxLeanRight)}
                         hideMax={peaksHidden}
                 threshold={settings.leanAngleThreshold}
-                onReset={() => {
-                  leanAngle.calibrate();
-                  toast.success(tr("Lean sensor zeroed"), { duration: 1500 });
-                }}
+                onReset={zeroLean}
               />
-              {leanAngle.isCalibrated && (
-                <p className="text-[10px] text-muted-foreground/60 text-center mt-0.5">{tr("zeroed")}</p>
-              )}
             </div>
           )}
 

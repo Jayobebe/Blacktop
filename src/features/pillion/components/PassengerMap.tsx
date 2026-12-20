@@ -78,7 +78,19 @@ function accentColour() {
  * (convoy/lib/routeRequest); the leader picks Twisty or Direct, or not, and the
  * answer comes back as a toast.
  */
-export default function PassengerMap({ onClose }: { onClose: () => void }) {
+export default function PassengerMap({
+  expanded = true,
+  onExpand,
+  onClose,
+  route = null,
+}: {
+  /** Full screen; otherwise it sits in the passenger screen's top third and a tap opens it. */
+  expanded?: boolean;
+  onExpand?: () => void;
+  onClose: () => void;
+  /** The convoy's route still to ride, [lng, lat], drawn under the bike's trail. */
+  route?: [number, number][] | null;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const mapLook = useMapLook(map);
@@ -298,6 +310,34 @@ export default function PassengerMap({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  // The convoy's route still to ride, under the bike's trail.
+  useEffect(() => {
+    if (!map) return;
+    const data = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: route ?? [] } };
+    return whenStyleReady(map, () => {
+      const src = map.getSource('passenger-route') as maplibregl.GeoJSONSource | undefined;
+      if (src) {
+        src.setData(data);
+        return;
+      }
+      map.addSource('passenger-route', { type: 'geojson', data });
+      map.addLayer(
+        { id: 'passenger-route', type: 'line', source: 'passenger-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } },
+        map.getLayer('passenger-trail') ? 'passenger-trail' : undefined,
+      );
+    });
+  }, [map, route]);
+
+  // Opened or put back in its slot: the map fills its new box, and anything half done goes.
+  useEffect(() => {
+    if (!expanded) {
+      setSearching(false);
+      setPick(null);
+    }
+    const t = window.setTimeout(() => map?.resize(), 0);
+    return () => window.clearTimeout(t);
+  }, [expanded, map]);
+
   // The place picked: a pin on it, and the camera on it until Back or Request.
   useEffect(() => {
     if (!map || !pick) return;
@@ -325,6 +365,7 @@ export default function PassengerMap({ onClose }: { onClose: () => void }) {
 
   // Android's back button closes the top dialog by sending Escape (NativeBridge).
   useEffect(() => {
+    if (!expanded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // A place or the search up: Back takes that away first.
@@ -334,7 +375,7 @@ export default function PassengerMap({ onClose }: { onClose: () => void }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, pick, searching]);
+  }, [onClose, pick, searching, expanded]);
 
   const speedUnit = getSpeedLabel(settings.speedUnit);
   const riders = convoy.members.length;
@@ -357,13 +398,36 @@ export default function PassengerMap({ onClose }: { onClose: () => void }) {
   const shownDistance = followed ? followed.distanceDriven ?? 0 : distance;
 
   return (
-    <div role="dialog" data-state="open" aria-label={tr("Map")} className="fixed inset-0 z-[150] bg-background map-shell passenger-map">
+    <div
+      role={expanded ? 'dialog' : undefined}
+      data-state={expanded ? 'open' : undefined}
+      aria-label={tr("Map")}
+      className={cn('bg-background map-shell passenger-map', expanded ? 'fixed inset-0 z-[150]' : 'relative h-full w-full overflow-hidden rounded-3xl border border-border/60')}
+    >
       {/* MapLibre makes its container position: relative, so the map sits in a box that fills this one. */}
       <div className="absolute inset-0">
         <div ref={box} className="h-full w-full" />
         {mapLook.day === 'crt' && <div aria-hidden className="map-scanlines" />}
       </div>
 
+      {/* In its slot: the bike's live speed in a small card, and a tap anywhere opens it full screen. */}
+      {!expanded && (
+        <>
+          {shownSpeed != null && (
+            <div className="pointer-events-none absolute top-2 left-2 z-10 rounded-xl frost-accent border px-2.5 py-1.5 text-white">
+              <p className="font-mono font-bold leading-none text-2xl">
+                {formatSpeed(shownSpeed, settings.speedUnit)}
+                <span className="text-[10px] font-semibold text-white/70 ml-1">{speedUnit}</span>
+              </p>
+            </div>
+          )}
+          <button type="button" data-tip="pillion-map" onClick={onExpand} aria-label={tr("Open the map")} className="absolute inset-0 z-20" />
+          <p className="pointer-events-none absolute bottom-1 right-2 z-10 text-[8px] text-white/45">{tr("© OpenStreetMap, OpenFreeMap")}</p>
+        </>
+      )}
+
+      {expanded && (
+      <>
       {/* Edge shade so the corners read over any map, as on the spectator screen. */}
       <div
         aria-hidden
@@ -514,6 +578,8 @@ export default function PassengerMap({ onClose }: { onClose: () => void }) {
       <p className="absolute bottom-[calc(0.15rem+var(--safe-bottom))] left-1/2 -translate-x-1/2 z-10 text-[9px] text-white/40 pointer-events-none whitespace-nowrap">
         {tr("Map © OpenStreetMap contributors, OpenFreeMap")}
       </p>
+      </>
+      )}
     </div>
   );
 }

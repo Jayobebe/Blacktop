@@ -16,7 +16,7 @@ import {
 } from '../lib/navigation';
 import { tr } from '@/lib/i18n';
 import { speak, stopSpeaking, setVoiceStyle, type VoiceStyle } from '../lib/speech';
-import { buildPacenotes } from '../lib/pacenotes';
+import { buildPacenotes, callLead } from '../lib/pacenotes';
 import { warmPilotVoice } from '@/lib/pilotVoice';
 import { OFF_ROUTE_M, RerouteWatch } from '../lib/rerouteRules';
 
@@ -182,22 +182,23 @@ export function useTurnByTurn({ route, userLocation, speedMph, active, voice, vo
     if (!activeRef.current) return;
     const v = Math.max(0, speedMph) * 0.44704;
 
-    // Rally corner calls: each bend once, ~5 s ahead, skipped near a junction
-    // (the turn prompt covers it) and when a call was missed well behind.
-    if (styleRef.current === 'rally' && pacenotes.length) {
-      const lead = Math.min(250, Math.max(70, v * 5));
+    // Rally: pace notes are the only directions. Every corner, junctions included, is called once,
+    // about 12 s ahead (lib/pacenotes callLead), with corners close together joined ("left 6 into
+    // right 3"); no road names, no distances, no "turn left onto …". Only arriving is said in words.
+    const rally = styleRef.current === 'rally';
+    if (rally) {
+      const lead = callLead(v);
       let k = noteIdxRef.current;
-      while (k < pacenotes.length && pacenotes[k].along < along - 10) k++;
+      while (k < pacenotes.length && pacenotes[k].end < along) k++;
       if (k < pacenotes.length && pacenotes[k].along - along <= lead) {
-        const note = pacenotes[k];
-        const nearTurn = p.next && p.next.type !== 'arrive' && Math.abs(p.next.along - note.along) < 50;
-        if (!nearTurn) say(note.text);
+        say(pacenotes[k].text);
         k++;
       }
       noteIdxRef.current = k;
     }
 
     if (!p.next) return;
+    if (rally && p.next.type !== 'arrive') return;
     const m = p.next;
     const d = p.distanceToNext;
     const far = Math.min(2000, Math.max(300, v * 30));

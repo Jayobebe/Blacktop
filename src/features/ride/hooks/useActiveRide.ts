@@ -1107,6 +1107,15 @@ export function recordLean(currentLean: number) {
   else if (currentLean !== rideState.currentLean) quietly({ currentLean });
 }
 
+/**
+ * The lean bar zeroed: what it read before was off by the mount's tilt, so the ride's max lean
+ * starts again, and the bar's "max 0°" is how the rider sees it took (no toast, nothing moves).
+ */
+export function zeroMaxLean() {
+  if (!rideState.isActive) return;
+  setRideState((prev) => ({ ...prev, maxLeanLeft: 0, maxLeanRight: 0 }));
+}
+
 /** The G, at 10Hz at most (useGForce's `onSample`). */
 export function recordG(g: number) {
   if (!rideState.isActive || isPaused) return;

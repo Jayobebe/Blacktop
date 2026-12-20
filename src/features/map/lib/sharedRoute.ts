@@ -133,14 +133,17 @@ export function sliceRouteFrom(route: RouteResult, at: Stop, joinM = JOIN_M): Ro
 
 // ── The convoy's shared routes ───────────────────────────────────────────
 
-/** A convoy mate's route for these stops, cut to start where this rider is; null to ask the server. */
+/**
+ * A convoy mate's route for these stops, cut to start where this rider is; null to ask the server.
+ * `prefs` '*' takes any (a passenger: the route their rider's phone rides, whatever its vehicle).
+ */
 export function findSharedRoute(stops: Stop[], prefs: string): RouteResult | null {
   if (!publish || stops.length < 2) return null;
   const plan = planKey(stops);
   const now = Date.now();
   shared = shared.filter((s) => now - s.at < KEEP_MS);
   for (const s of [...shared].reverse()) {
-    if (s.plan !== plan || s.prefs !== prefs) continue;
+    if (s.plan !== plan || (prefs !== '*' && s.prefs !== prefs)) continue;
     const cut = sliceRouteFrom(s.route, stops[0]);
     if (cut) return cut;
   }
@@ -200,6 +203,12 @@ export function waitForSharedRoute(stops: Stop[], prefs: string, ms = WAIT_MS): 
     const timer = setTimeout(() => done(null), ms);
     arrivals.add(check);
   });
+}
+
+/** Told whenever a convoy mate's route arrives (the passenger's pace notes pick it up). */
+export function onSharedRoute(fn: () => void): () => void {
+  arrivals.add(fn);
+  return () => arrivals.delete(fn);
 }
 
 function cleanLegs(raw: unknown): RouteLeg[] | null {
