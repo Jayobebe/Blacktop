@@ -25,6 +25,8 @@ import { getRideSnapshot } from '@/features/ride/hooks/useActiveRide';
 import { keepPeakTelemetry } from '@/features/ride/lib/telemetryPrivacy';
 import { isDemoModeActive } from '@/lib/demoMode';
 import { tr } from '@/lib/i18n';
+import { shareOrigin } from '@/lib/platform';
+import { getGuest, guestReceiptOf, setGuestReceipt } from '@/features/guest/lib/guest';
 import { onConvoyMessage, sendConvoyMessage } from './reactions';
 
 // ── The QR ───────────────────────────────────────────────────────────────────
@@ -36,8 +38,14 @@ const word = (() => {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_');
 })();
 
-/** A convoy QR: the code first (all an older app reads), then whose phone it was on. */
-export const convoyQr = (code: string, userId: string | null | undefined) => (userId ? `${code}.${userId}.${word}` : code);
+/**
+ * A convoy QR: a link to join (`/join?code=ABC123&r=<account>.<word>`), so a phone's own camera
+ * opens it (the app where it's installed, a guest ride for someone new: features/guest), and the
+ * in-app scanners read it too. `r` says whose phone it was on, for a passenger. Until 2026-12-20
+ * it was `ABC123.<account>.<word>`, which only the app could read; that's still read.
+ */
+export const convoyQr = (code: string, userId: string | null | undefined) =>
+  `${shareOrigin()}/join?code=${encodeURIComponent(code)}${userId ? `&r=${encodeURIComponent(`${userId}.${word}`)}` : ''}`;
 
 export interface ScannedRider {
   userId: string;
@@ -45,7 +53,17 @@ export interface ScannedRider {
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readConvoyQr(text: string): { code: string; rider: ScannedRider | null } | null {
-  const [head, id, w] = text.trim().split('.');
+  let raw = text.trim();
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      if (!/^\/join(-convoy)?\/?$/.test(url.pathname)) return null;
+      raw = [url.searchParams.get('code') ?? '', url.searchParams.get('r') ?? ''].filter(Boolean).join('.');
+    } catch {
+      return null;
+    }
+  }
+  const [head, id, w] = raw.split('.');
   const code = head.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   if (code.length !== 6) return null;
   return { code, rider: id && UUID.test(id) && /^[\w-]{6,24}$/.test(w ?? '') ? { userId: id.toLowerCase(), word: w } : null };
@@ -271,6 +289,11 @@ export function savePassengerRide(): RideSession | null {
     starred: true, // as convoy rides are
     passenger: { rider: c.rider.name, vehicle: c.vehicle, peaks: c.maxSpeed != null, photo: c.photo },
   };
+  // A guest keeps nothing: the receipt is shown at the end and the ride goes.
+  if (getGuest()) {
+    setGuestReceipt(guestReceiptOf(ride));
+    return null;
+  }
   return writeRidesMakingRoom([ride, ...readRides()], ride.id) ? ride : null;
 }
 function safeUnpack(text: string): GpsPoint[] {

@@ -11,6 +11,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType 
 import { PushBridge, PushNudge } from "@/features/notifications";
 import { endWarp, installWarpNavigation, warpActive } from "@/lib/warp";
 import { CrewStatsPublisher } from "@/features/crew/CrewStatsPublisher";
+import { useGuest } from "@/features/guest/lib/guest";
 import { MaintenanceNotifier } from "@/features/garage";
 import { EnterpriseSync } from "@/features/enterprise/components/EnterpriseSync";
 import { useProfile } from "@/features/profile";
@@ -151,6 +152,8 @@ function SwitchBackLink() {
   return <Navigate to={`/arcade/switchback${search}${hash}`} replace />;
 }
 const DeviceCheck = lazyPage(() => import("./pages/DeviceCheck"));
+const GuestJoin = lazyPage(() => import("./pages/GuestJoin"));
+const GuestHome = lazyPage(() => import("./pages/GuestHome"));
 const Setup = lazyPage(() => import("./pages/Setup"));
 const EnterpriseLink = lazyPage(() => import("./pages/EnterpriseLink"));
 const EnterpriseWelcome = lazyPage(() => import("./pages/EnterpriseWelcome"));
@@ -273,6 +276,7 @@ function BackdropHost({ mapOpen }: { mapOpen: boolean }) {
 
 function AppRoutes() {
   const { hasProfile, isLoading } = useProfile();
+  const guest = useGuest();
   useSettings(); // Initialize accent color on app load
 
   // Burn trips: drop unstarred rides past the chosen window (no-op when off).
@@ -293,6 +297,27 @@ function AppRoutes() {
     return <AppBootSkeleton />;
   }
 
+  // A guest (features/guest): joined a convoy from its QR with no profile. The lobby, the ride, and an end screen.
+  if (!hasProfile && guest) {
+    return (
+      <PageTransition>
+      <Suspense fallback={null}>
+      <Routes>
+        <Route path="/join" element={<JoinLink />} />
+        <Route path="/join-convoy" element={<GuestJoin />} />
+        <Route path="/lobby" element={<Lobby />} />
+        <Route path="/ride" element={<ActiveRide />} />
+        <Route path="/pillion" element={<PillionRide />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="*" element={<GuestHome />} />
+      </Routes>
+      <RouteReady />
+      </Suspense>
+      </PageTransition>
+    );
+  }
+
   if (!hasProfile) {
     return (
       <PageTransition>
@@ -306,6 +331,9 @@ function AppRoutes() {
         <Route path="/enterprise" element={<EnterpriseWelcome />} />
         <Route path="/enterprise/demo/:tier" element={<EnterpriseDemo />} />
         <Route path="/sale/:id" element={<SalePage />} />
+        {/* A convoy's QR opened by a phone's own camera, with no profile here: join the ride as a guest. */}
+        <Route path="/join" element={<JoinLink />} />
+        <Route path="/join-convoy" element={<GuestJoin />} />
         <Route path="*" element={<Onboarding />} />
       </Routes>
       <RouteReady />

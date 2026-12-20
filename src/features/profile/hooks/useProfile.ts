@@ -1,3 +1,4 @@
+import { isGuest, useGuest } from '@/features/guest/lib/guest';
 import { takeBackCountry } from '@/lib/profileCountry';
 import { takeBackMyHazards } from '@/features/hazards/lib/myHazards';
 import { useSyncExternalStore } from 'react';
@@ -101,6 +102,11 @@ async function validateProfile(userId: string) {
   }
   // A newer check (or a profile being created) owns the result.
   if (seq !== validateSeq || creating) return;
+  // A guest's sign-in has a name for the convoy, but no profile on this phone (features/guest).
+  if (isGuest()) {
+    setState({ isValidSession: false, isLoading: false });
+    return;
+  }
 
   if (failed) {
     // Offline launch or a server blip: don't throw a rider back to onboarding.
@@ -301,9 +307,13 @@ export function useProfile() {
   const hasProfile = s.profile.name.trim().length > 0 && s.isValidSession;
 
   const { enabled: demoEnabled } = useDemoMode();
+  // A guest rides under the name they gave (rescue calls, voice, their pin), with no profile here.
+  const guest = useGuest();
   const effectiveProfile: UserProfile = demoEnabled
     ? { ...s.profile, name: DEMO_NAME }
-    : s.profile;
+    : guest && !hasProfile
+      ? { ...s.profile, name: guest.name }
+      : s.profile;
 
   return {
     profile: effectiveProfile,

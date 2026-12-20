@@ -23,8 +23,17 @@ const asked = () => {
   }
 };
 
+const guest = () => {
+  try {
+    return !!localStorage.getItem('blacktop_guest');
+  } catch {
+    return false;
+  }
+};
+
 export function offerPushNudge(why: PushNudgeReason) {
-  if (reason || asked()) return;
+  // A guest's phone keeps nothing after the ride: nothing to be notified about.
+  if (reason || asked() || guest()) return;
   reason = why;
   emit();
 }

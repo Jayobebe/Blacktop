@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useActiveRide, recordLean, recordG, useRideHistory, useSoloRoute, clearSoloRoute, flyReceipt } from '@/features/ride';
 import { RideWrapUp } from '@/features/ride/components/RideWrapUp';
+import { isGuest } from '@/features/guest/lib/guest';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useConvoyState, useRegroupListener, getConvoySnapshot, ConvoyQrButton } from '@/features/convoy';
 import { useProximity, useConvoyMergeSync, announceMergeToConvoy, type ConvoyActions } from '@/features/proximity';
@@ -933,7 +934,8 @@ export default function ActiveRide() {
       });
       setSavedRideId(rideId);
     } else {
-      toast.info(tr("{0} too short, not saved", [terms.Ride]));
+      // A guest's ride is never saved: its receipt waits on the guest's end screen.
+      if (!isGuest()) toast.info(tr("{0} too short, not saved", [terms.Ride]));
       navigate('/');
     }
 

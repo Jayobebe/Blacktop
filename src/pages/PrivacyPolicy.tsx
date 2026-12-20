@@ -266,6 +266,13 @@ export default function PrivacyPolicy() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Riding as a guest")}</h2>
+          <p className="text-muted-foreground">
+            {tr("Someone without Blacktop can join a convoy from its QR without setting up. They get an anonymous ID on our server with the name they give, which the convoy sees, and take part in the ride like any member. Nothing of the ride is kept on their phone or our server: at the end they can save the receipt, and Done deletes the ID, the name and everything Blacktop put on the phone.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Third parties")}</h2>
           <ul className="space-y-1.5 text-muted-foreground list-disc pl-5">
             <li><span className="text-foreground">{tr("Lovable Cloud")}</span>{" "}{tr("— hosts the realtime convoy backend")}</li>

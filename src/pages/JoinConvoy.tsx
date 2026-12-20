@@ -113,6 +113,19 @@ export default function JoinConvoy() {
     setShowScanner(false);
   };
 
+  // A convoy QR opened by the phone's own camera (or a shared link) joins straight away, under
+  // this rider's own profile; `r` says whose phone it was on, for a passenger.
+  const linkJoined = useRef(false);
+  useEffect(() => {
+    if (linkJoined.current || locked) return;
+    const read = readConvoyQr([params.get('code') ?? '', params.get('r') ?? ''].filter(Boolean).join('.'));
+    if (!read) return;
+    linkJoined.current = true;
+    scannedRef.current = read;
+    void handleJoin(read.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {

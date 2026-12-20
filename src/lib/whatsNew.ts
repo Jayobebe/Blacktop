@@ -43,6 +43,14 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-20',
+      version: '1.52',
+      lines: [
+        { icon: 'convoy', text: tr("Friends without Blacktop can ride with your convoy: they scan its QR with their phone's camera, pick a name and join. Nothing of theirs is kept after.") },
+        { icon: 'crew', text: tr("Mates who scan your crew QR are on your crew's boards straight away, before their first ride.") },
+      ],
+    },
+    {
       id: '2026-12-03h',
       version: '1.51',
       lines: [

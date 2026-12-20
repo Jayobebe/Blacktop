@@ -1,3 +1,4 @@
+import { isGuest, setGuestReceipt, guestReceiptOf } from '@/features/guest/lib/guest';
 import { takePendingTrackReceipt } from '@/lib/trackReceipt';
 import { takeTripLeg, getTrip } from '../lib/trips';
 import { mergeGVector, type GMax } from '@/lib/gForceVector';
@@ -1341,8 +1342,13 @@ export function useActiveRide(convoyId?: string | null) {
         // Track Day: 3 Speed Demon per dog tag collected on the board.
         earnedBadges: track?.badges?.length ? track.badges : undefined,
       };
-      const didSaveRide = addRideRef.current(ride);
-      if (didSaveRide) {
+      // A guest (features/guest) keeps nothing: the receipt is shown at the end, the ride goes.
+      const guest = isGuest();
+      if (guest) setGuestReceipt(guestReceiptOf(ride));
+      const didSaveRide = guest || addRideRef.current(ride);
+      if (guest) {
+        // Nothing saved, nothing to say.
+      } else if (didSaveRide) {
         savedRideId = rideId;
       } else {
         toast.error(tr("Ride could not be saved"), {

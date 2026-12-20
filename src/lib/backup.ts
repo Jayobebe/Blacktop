@@ -25,6 +25,8 @@
 import { renameBackupKeys } from './renamedKeys';
 const PREFIXES = ['blacktop', 'bt.', 'bt-'];
 const LEFT_OUT = new Set([
+  // A guest ride (features/guest): of the moment, and gone when it is done.
+  'blacktop_guest',
   // Sale packs belong to the account (the server has them), and so does the owner mark.
   'blacktop_sale_packs',
   'bt.app_owner',
