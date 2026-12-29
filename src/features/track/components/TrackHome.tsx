@@ -1,6 +1,6 @@
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { Footprints, History, Pencil, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
+import { Footprints, GraduationCap, History, Pencil, QrCode, ScanLine, Star, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
@@ -17,6 +17,7 @@ import { TrackSearch } from './TrackSearch';
 import { TrackMinimap } from './TrackMinimap';
 import { TrackQrScanner } from './TrackQrScanner';
 import { TrackBoard } from './TrackBoard';
+import { canLearn, learnKey, useLearnt } from '../lib/circuitNotes';
 import { hasBoard } from '../lib/trackRecords';
 import { useServerCap } from '@/lib/serverCaps';
 import { tr } from '@/lib/i18n';
@@ -82,6 +83,15 @@ export function TrackHome({
       setLoadingCircuit(null);
     }
   };
+
+  // Back from learning a track: it's still the one picked.
+  useEffect(() => {
+    const back = learning && tracks.find((t) => t.id === learning);
+    learning = null;
+    if (back) onSelect(back);
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Opened for a circuit (a Track Day on the calendar): picked if it's already one of theirs, else its layout to place.
   const [params, setParams] = useSearchParams();
@@ -171,6 +181,12 @@ export function TrackHome({
                 : tr("This shows a QR for your racer to scan. It sends them this track and links your two phones."),
           },
         ]}
+      />
+      <PageTips
+        page="track-learn"
+        scroll
+        when={!scanning && !!current}
+        tips={[{ target: '[data-tip="track-learn"]', text: tr("New here? Learn the corners as pace note cards before you go out, then test yourself.") }]}
       />
 
       <TrackSearch tracks={tracks} onPickTrack={pick} onPickCircuit={importCircuit} loadingId={loadingCircuit} />
@@ -272,6 +288,9 @@ export function TrackHome({
   );
 }
 
+/** The track being learnt (pages/TrackLearn), so Back finds it picked. */
+let learning: string | null = null;
+
 const km = (m: number | null) => (m == null ? null : metresText(m, 2));
 
 /** One horizontally scrolling row of track cards, like the card vault's shelves. */
@@ -361,6 +380,8 @@ export function SelectedTrack({
   onClose: () => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const navigate = useNavigate();
+  const learnt = useLearnt(learnKey(track));
   useEffect(() => {
     if (!confirmDelete) return;
     const t = setTimeout(() => setConfirmDelete(false), 3000);
@@ -394,6 +415,15 @@ export function SelectedTrack({
       <Button data-tip="track-primary" className="w-full h-14 text-lg font-bold gap-2" onClick={() => primary.onClick(track)}>
         {primary.icon}{" "}{primary.label}
       </Button>
+      {canLearn(track) && (
+        <Button data-tip="track-learn" variant="outline" className="w-full h-12 gap-2" onClick={() => {
+          learning = track.id;
+          navigate(`/track/learn?track=${encodeURIComponent(track.id)}`);
+        }}>
+          <GraduationCap className="w-5 h-5" /> {tr("Learn the track")}
+          {learnt && <span className="font-mono text-xs text-muted-foreground">{tr("{0} of {1}", [learnt.best, learnt.of])}</span>}
+        </Button>
+      )}
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1 gap-1" onClick={onEdit}>
           <Pencil className="w-4 h-4" />{" "}{tr("Edit lines")}

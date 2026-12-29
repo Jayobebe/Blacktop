@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Library, MapPin, Search, Star, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, GraduationCap, Library, MapPin, Search, Star, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { LatLng, TrackDef } from '../types';
@@ -83,6 +84,10 @@ export function TrackSearch({
     setOpen(false);
   };
 
+  /** Its corners as pace note cards, with nothing to place or save first. */
+  const navigate = useNavigate();
+  const learn = (c: LibraryCircuit) => navigate(`/track/learn?circuit=${c.id}`);
+
   return (
     <div ref={boxRef} className="relative">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
@@ -134,6 +139,7 @@ export function TrackSearch({
                       name={c.name}
                       detail={[kart(c), km(c.length), away, saved(c)].filter(Boolean).join(' · ')}
                       busy={loadingId === c.id}
+                      onLearn={() => learn(c)}
                       onClick={() => pickCircuit(c)}
                     />
                   );
@@ -154,6 +160,7 @@ export function TrackSearch({
                           name={layoutLabel(v, c)}
                           detail={[km(c.length), saved(c)].filter(Boolean).join(' · ')}
                           busy={loadingId === c.id}
+                          onLearn={() => learn(c)}
                           nested
                           onClick={() => pickCircuit(c)}
                         />
@@ -198,6 +205,7 @@ function Row({
   busy,
   nested,
   expanded,
+  onLearn,
   onClick,
 }: {
   name: string;
@@ -207,9 +215,11 @@ function Row({
   nested?: boolean;
   /** A venue: whether its layouts are showing (adds the chevron). */
   expanded?: boolean;
+  /** A circuit from the library: straight to its pace notes. */
+  onLearn?: () => void;
   onClick: () => void;
 }) {
-  return (
+  const row = (
     <button
       onClick={onClick}
       disabled={busy}
@@ -223,5 +233,14 @@ function Row({
       {busy && <PixelLoader className="w-4 h-4 shrink-0" />}
       {expanded !== undefined && <ChevronDown className={cn('w-4 h-4 shrink-0 text-accent transition-transform', expanded && 'rotate-180')} />}
     </button>
+  );
+  if (!onLearn) return row;
+  return (
+    <div className="flex items-stretch">
+      <div className="flex-1 min-w-0">{row}</div>
+      <button type="button" onClick={onLearn} className="w-12 shrink-0 flex items-center justify-center text-accent hover:bg-muted/40" aria-label={tr("Learn {0}", [name])}>
+        <GraduationCap className="w-5 h-5" />
+      </button>
+    </div>
   );
 }

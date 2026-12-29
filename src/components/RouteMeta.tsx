@@ -77,6 +77,7 @@ function metaFor(path: string): Meta {
     [/^\/arcade\/petrol-head/, 'Petrol Head'],
     [/^\/arcade\/(gridlock|derez-legacy)/, 'Gridlock'],
     [/^\/arcade$/, 'Arcade'],
+    [/^\/track\/learn/, 'Learn the track'],
     [/^\/track/, 'Track Day'],
     [/^\/create-convoy$/, 'Start convoy'],
     [/^\/join-convoy$|^\/join$/, 'Join convoy'],

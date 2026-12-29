@@ -142,6 +142,7 @@ const Speedshop = lazyPage(() => import("./pages/Speedshop"));
 const Install = lazyPage(() => import("./pages/Install"));
 const PlanRoute = lazyPage(() => import("./pages/PlanRoute"));
 const YourRoads = lazyPage(() => import("./pages/YourRoads"));
+const TrackLearn = lazyPage(() => import("./pages/TrackLearn"));
 const TripDetail = lazyPage(() => import("./pages/TripDetail"));
 const CalendarPage = lazyPage(() => import("./pages/Calendar"));
 const StoragePage = lazyPage(() => import("./pages/Storage"));
@@ -370,6 +371,7 @@ function AppRoutes() {
       <Route path="/ride" element={<ActiveRide />} />
       <Route path="/pillion" element={<PillionRide />} />
       <Route path="/track" element={<Track />} />
+      <Route path="/track/learn" element={<TrackLearn />} />
       <Route path="/rescue" element={<RescueLocation />} />
       <Route path="/speedshop" element={<Speedshop />} />
       <Route path="/demo" element={<DemoTour />} />

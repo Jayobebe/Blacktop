@@ -210,6 +210,7 @@ function Packing({ item }: { item: TrackItem }) {
       </ul>
       <div className="mt-2 flex gap-1.5">
         <Small onClick={() => navigate(item.circuitId ? `/track?circuit=${item.circuitId}` : '/track')}>{tr("Track Day")}</Small>
+        {item.circuitId && <Small onClick={() => navigate(`/track/learn?circuit=${item.circuitId}`)}>{tr("Learn the track")}</Small>}
         <Small danger onClick={() => removeCalendarItem(item.id)}><Trash2 className="w-3.5 h-3.5" />{tr("Remove")}</Small>
       </div>
     </div>

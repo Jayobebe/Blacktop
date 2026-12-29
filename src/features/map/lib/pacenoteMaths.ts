@@ -205,8 +205,7 @@ export interface CornerChain {
   shapeTo: number;
 }
 
-export function chainCorners(nav: NavRoute | null): CornerChain[] {
-  const corners = buildCorners(nav);
+export function chainCorners(nav: NavRoute | null, corners = buildCorners(nav)): CornerChain[] {
   if (!nav) return [];
   const out: CornerChain[] = [];
   for (let k = 0; k < corners.length; ) {

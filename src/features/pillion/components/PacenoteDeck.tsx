@@ -81,7 +81,7 @@ export function CornerDrawing({ note, along, className }: { note: Pacenote; alon
 function CornerLine({ c, first }: { c: Corner; first: boolean }) {
   const Icon = c.dir === 'left' ? CornerUpLeft : CornerUpRight;
   return (
-    <p className={cn('note-line flex items-center gap-2 font-bold leading-[1.2]', !first && 'note-line-next text-white/85')}>
+    <p className={cn('note-line flex items-center gap-2 font-bold leading-[1.2]', !first && 'note-line-next text-white/85', c.tightens && 'note-line-long')}>
       <Icon className="shrink-0 text-accent w-[1.05em] h-[1.05em]" strokeWidth={3} />
       <span className="min-w-0 line-clamp-2 pb-[0.12em]">{cornerLabel(c)}</span>
     </p>
@@ -89,9 +89,8 @@ function CornerLine({ c, first }: { c: Corner; first: boolean }) {
 }
 
 /** One card. Its shape follows the room it has (`.note-card` in index.css): the words beside the drawing, or under it when it's tall. */
-function NoteCard({ note, along, speed, top }: { note: Pacenote; along: number; speed: number; top: boolean }) {
+function NoteCard({ note, along, speed, top, lead = callLead(speed) }: { note: Pacenote; along: number; speed: number; top: boolean; lead?: number }) {
   const distance = Math.max(0, note.along - along);
-  const lead = callLead(speed);
   const call = top && distance <= lead;
   return (
     <div className={cn('note-card h-full w-full rounded-3xl frost-accent border overflow-hidden shadow-2xl relative', call && 'note-call')}>
@@ -137,9 +136,11 @@ const BEHIND = (depth: number) => `translateY(${depth * 10}px) scale(${1 - depth
  * itself once the bike is past that corner, and the passenger can throw cards away themselves
  * (either way, like dealing) to look further ahead and call them out; Back to now brings the stack
  * back. The card leaving is a copy laid over the stack, so the one under it is already the top card
- * and rises as it goes; a drag moves the cards directly, not through React.
+ * and rises as it goes; a drag moves the cards directly, not through React. Learning a circuit
+ * (pages/TrackLearn) deals the same cards: `lead` is its own distance to call at, and `onThrow` moves
+ * its lap on to the next card instead of reading ahead.
  */
-export function PacenoteDeck({ data, leaderName }: { data: PassengerNotes; leaderName: string | null }) {
+export function PacenoteDeck({ data, leaderName, lead, onThrow }: { data: PassengerNotes; leaderName: string | null; lead?: number; onThrow?: (next: number) => void }) {
   const { notes, current, along, speed, status } = data;
   // How far the passenger has read ahead; the top card is never behind the bike.
   const [shown, setShown] = useState(0);
@@ -220,7 +221,8 @@ export function PacenoteDeck({ data, leaderName }: { data: PassengerNotes; leade
     settle();
     if (!go) return;
     thrown.current = { from: css, dir: Math.sign(dx) || 1 };
-    setShown(top + 1);
+    if (onThrow) onThrow(top + 1);
+    else setShown(top + 1);
   };
 
   if (status !== 'ready' || !notes.length) {
@@ -263,7 +265,7 @@ export function PacenoteDeck({ data, leaderName }: { data: PassengerNotes; leade
               aria-label={isTop ? note.text : undefined}
               aria-hidden={!isTop}
             >
-              <NoteCard note={note} along={along} speed={speed} top={isTop} />
+              <NoteCard note={note} along={along} speed={speed} top={isTop} lead={lead} />
             </div>
           );
         })

@@ -1828,6 +1828,10 @@ html.thermal .badge-face { transition: none; }
     aspect-ratio: auto;
   }
 }
+/* "Left 5 tightens 3": twice the words, so smaller, or the last of them was cut off. */
+.note-corners .note-corner .note-line.note-line-long {
+  font-size: min(1.75rem, 7cqw, 15cqh);
+}
 @media (prefers-reduced-motion: reduce) {
   .note-slot {
     transition: none;

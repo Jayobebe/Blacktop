@@ -30,6 +30,11 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29g',
+      version: '1.60',
+      lines: [{ icon: 'route', text: tr("Learn a circuit before you ride it: pace note cards for every corner, a lap to play them to, and a test at the end. In Track Day, on the track you pick.") }],
+    },
+    {
       id: '2026-12-29f',
       version: '1.59',
       lines: [{ icon: 'route', text: tr("Your roads: every road you've ridden on one map, coloured by how bendy it is, with good ones near you still to ride. It's in Ride history.") }],
