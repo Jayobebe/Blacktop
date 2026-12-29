@@ -34,10 +34,17 @@ test('a lap or part of the results lost on the way to the pit crew is asked for 
   server.say(topic, 'm', { type: 'state', snap: snap(true, [1]) });
   await expect(page.getByText('1:00.100').first()).toBeVisible();
 
+  const fix = (n: number) =>
+    server.say(topic, 'm', { type: 'tele', tele: { t: Date.now(), now: Date.now(), lat: 52.001, lng: -1, v: 30, lap: n, d: 100, lapStartT: Date.now() - 4000, delta: null } });
+  // Fixes keep coming, as from a real phone: five seconds of quiet makes the crew's phone ask by itself.
+  for (let i = 0; i < 7; i++) {
+    fix(2);
+    await page.waitForTimeout(800);
+  }
+
   // Lap 2 never came: the next fix says lap 3, so the crew asks for everything.
-  await page.waitForTimeout(5500);
   const before = said('hello').length;
-  server.say(topic, 'm', { type: 'tele', tele: { t: Date.now(), now: Date.now(), lat: 52.001, lng: -1, v: 30, lap: 3, d: 100, lapStartT: Date.now() - 4000, delta: null } });
+  fix(3);
   await expect.poll(() => said('hello').length, { timeout: 4000 }).toBeGreaterThan(before);
   server.say(topic, 'm', { type: 'state', snap: snap(true, [1, 2]) });
   await expect(page.getByText('1:00.200').first()).toBeVisible();
