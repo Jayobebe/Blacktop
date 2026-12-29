@@ -1,6 +1,7 @@
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useEffect } from 'react';
 import { tr } from '@/lib/i18n';
+import { rainSettingChanged } from '@/lib/mapToolbar';
 
 export type SpeedUnit = 'mph' | 'kph';
 export type DistanceUnit = 'miles' | 'km';
@@ -310,6 +311,7 @@ export function useSettings() {
   }, [settings.accentColor, settings.secondaryAccentColor, settings.thermalMode]);
 
   const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    rainSettingChanged({ [key]: value });
     setSettings((prev) => ({
       ...prev,
       [key]: value,
@@ -317,6 +319,7 @@ export function useSettings() {
   };
 
   const updateSettings = (patch: Partial<AppSettings>) => {
+    rainSettingChanged(patch);
     setSettings((prev) => ({
       ...prev,
       ...patch,

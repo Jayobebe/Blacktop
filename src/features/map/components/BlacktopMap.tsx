@@ -97,6 +97,7 @@ import { RiderPins } from "@/lib/riderPins";
 import { formatDistance, formatDuration, formatSpeed, getDistanceLabel, getSpeedLabel } from "@/lib/format";
 import { windText } from "@/lib/units";
 import { cn } from "@/lib/utils";
+import { setMapToolbar, useMapToolbar } from "@/lib/mapToolbar";
 import { isThermal } from "@/lib/thermal";
 import { chooseRouteTrip } from "@/features/ride/lib/trips";
 import { switchLegs, playLegs, inOutCubic, type Cam } from "../lib/switchCamera";
@@ -117,6 +118,7 @@ import {
   Map as MapIcon,
   Satellite,
   Box,
+  CloudRain,
   AlertTriangle,
   Repeat,
   Download,
@@ -451,8 +453,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   const [contextLost, setContextLost] = useState(false);
   const [showSaveUI, setShowSaveUI] = useState(false);
   const [saveName, setSaveName] = useState("");
-  const [basemap, setBasemap] = useState<"dark" | "satellite">("dark");
-  const [threeD, setThreeD] = useState(false);
+  // Remembered from ride to ride (lib/mapToolbar).
+  const { basemap, threeD, rain: rainShown } = useMapToolbar();
   /** The right-hand column's place for the rescue R (a MapLibre control the button is portaled into). */
   const [rescueSlot, setRescueSlot] = useState<HTMLDivElement | null>(null);
   const { settings } = useSettings();
@@ -627,8 +629,9 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     lastActivityAtRef.current = Date.now();
 
     const check = setInterval(() => {
-      // Navigating on the home map counts as using it.
-      if (guidingRef.current) lastInteractionAtRef.current = Date.now();
+      // Navigating on the home map counts as using it. (Never the interaction clock: until 2026-12-29 that let the
+      // camera off the rider for five seconds, every 30 s of guidance without a ride.)
+      if (guidingRef.current) lastActivityAtRef.current = Date.now();
       if (Date.now() - Math.max(lastInteractionAtRef.current, lastActivityAtRef.current) >= HOME_MAP_INACTIVITY_MS) {
         toast.info(tr("Map closed due to inactivity"));
         closeBlacktopMap();
@@ -968,7 +971,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   // Turn-by-turn guidance on (declared up here for the GPS watch below).
   const [guiding, setGuiding] = useState(false);
   // Rain radar: lighter while guiding.
-  useRadarOverlay(map, displaySpeed, settings.weatherOverlayEnabled, guiding, isVisible !== false);
+  useRadarOverlay(map, displaySpeed, settings.weatherOverlayEnabled && rainShown, guiding, isVisible !== false);
   // The wind as arrows over the view, like the radar (Settings → Navigation).
   useRoadRatings(map, settings.roadRatingsEnabled && roadRatingsThere, isVisible !== false, guiding);
   useWindOverlay(map, settings.windOverlayEnabled, isVisible !== false, guiding);
@@ -2761,9 +2764,15 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   // When a route is set, forecast the precipitation the rider will actually hit
   // (per point, at their ETA for that point). If it's heavy, offer a detour.
   const weatherCheckedForRef = useRef<string | null>(null);
+  const weatherRouting = settings.weatherRoutingEnabled && rainShown;
   useEffect(() => {
     if (!route || !destination) return;
-    if (!settings.weatherRoutingEnabled) return;
+    if (!weatherRouting) {
+      // Switched off: an answer on its way is dropped, and switching it back on asks again.
+      weatherCheckedForRef.current = null;
+      toast.dismiss("route-rain");
+      return;
+    }
     const key = `${destination.lat.toFixed(3)},${destination.lng.toFixed(3)}`;
     if (weatherCheckedForRef.current === key || weatherVia) return;
     weatherCheckedForRef.current = key;
@@ -2778,6 +2787,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       const minsIn = Math.round((worst.etaMs - Date.now()) / 60000);
       toast.warning(minsIn > 0 ? tr("Heavy rain on your route in ~{0} min", [minsIn]) : tr("Heavy rain on your route"), {
         description: tr("{0} mm/h forecast where you'll be. Want a route around it?", [worst.mm.toFixed(1)]),
+        id: "route-rain",
         duration: 12000,
         action: {
           label: tr("Dry route"),
@@ -2804,7 +2814,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         },
       });
     })();
-  }, [route, destination, weatherVia, isSolo, soloRoute.stops, settings.weatherRoutingEnabled]);
+  }, [route, destination, weatherVia, isSolo, soloRoute.stops, weatherRouting]);
 
   // A new destination invalidates any weather detour.
   useEffect(() => {
@@ -3444,6 +3454,14 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           ]}
         />
       )}
+      {/* Its own set, for riders with rain on. */}
+      {isVisible && (settings.weatherOverlayEnabled || settings.weatherRoutingEnabled) && (
+        <PageTips
+          page="map-rain"
+          when={!rideState.isActive && !guiding && showSearchBar && !droppingCard && !showLoopPlanner && !showOfflinePacks}
+          tips={[{ target: '[data-tip="map-rain"]', text: tr("Tap the cloud to turn the rain radar and weather routing off or on. The map remembers what you pick here.") }]}
+        />
+      )}
       {/* Its own set, the first time a place's card is up. */}
       {isVisible && (
         <PageTips
@@ -3690,7 +3708,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         <div className="flex flex-row flex-wrap landscape:flex-nowrap items-center max-w-[calc(100vw-5rem)] landscape:max-w-none rounded-xl overflow-hidden border border-border shadow-lg bg-card/95 backdrop-blur">
           <button
             type="button"
-            onClick={() => setBasemap("dark")}
+            onClick={() => setMapToolbar({ basemap: "dark" })}
             aria-pressed={basemap === "dark"}
             aria-label={tr("Dark map")}
             data-tip="map-dark"
@@ -3704,7 +3722,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           <div className="w-px h-6 landscape:h-5 bg-border" />
           <button
             type="button"
-            onClick={() => setBasemap("satellite")}
+            onClick={() => setMapToolbar({ basemap: "satellite" })}
             aria-pressed={basemap === "satellite"}
             aria-label={tr("Satellite view")}
             data-tip="map-satellite"
@@ -3718,7 +3736,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           <div className="w-px h-6 landscape:h-5 bg-border" />
           <button
             type="button"
-            onClick={() => setThreeD((v) => !v)}
+            onClick={() => setMapToolbar({ threeD: !threeD })}
             aria-pressed={threeD}
             aria-label={tr("3D terrain and buildings")}
             data-tip="map-3d"
@@ -3730,6 +3748,25 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
             <Box className="w-4 h-4 landscape:w-3.5 landscape:h-3.5" />
           </button>
           <div className="w-px h-6 landscape:h-5 bg-border" />
+          {/* The radar and weather routing at once, for riders who have either on in Settings. */}
+          {(settings.weatherOverlayEnabled || settings.weatherRoutingEnabled) && (
+            <>
+              <button
+                type="button"
+                onClick={() => setMapToolbar({ rain: !rainShown })}
+                aria-pressed={rainShown}
+                aria-label={tr("Rain")}
+                data-tip="map-rain"
+                className={cn(
+                  "w-9 h-9 landscape:w-8 landscape:h-8 flex items-center justify-center transition-colors",
+                  rainShown ? "bg-accent text-accent-foreground" : "text-foreground/80 hover:bg-secondary",
+                )}
+              >
+                <CloudRain className="w-4 h-4 landscape:w-3.5 landscape:h-3.5" />
+              </button>
+              <div className="w-px h-6 landscape:h-5 bg-border" />
+            </>
+          )}
           <button
             type="button"
             onClick={() => {

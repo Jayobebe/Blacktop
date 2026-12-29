@@ -55,6 +55,9 @@ test('the route is gone behind the pin while riding it', async ({ page, signedIn
   });
   await page.addInitScript(() => {
     localStorage.setItem('blacktop_saved_routes', JSON.stringify([{ id: 'r1', name: 'North', from: { lat: 53.74, lng: -2.95, name: 'Home' }, via: [], to: { lat: 53.92, lng: -2.95, name: 'Garstang' }, distanceMeters: 20000, durationSeconds: 1200, createdAt: new Date().toISOString() }]));
+    // The home map's idle check, every 3 s instead of 30: while guiding it let go of the rider each time (to 2026-12-29).
+    const every = window.setInterval.bind(window);
+    window.setInterval = ((f: TimerHandler, ms?: number, ...a: unknown[]) => every(f, ms === 30_000 ? 3000 : ms, ...a)) as typeof window.setInterval;
     let t0 = 0;
     const watching: (((p: unknown) => void) | null)[] = [];
     const fix = () => ({ timestamp: Date.now(), coords: { latitude: 53.74 + (t0 ? ((Date.now() - t0) / 1000) * (20 / 111_320) : 0), longitude: -2.95, accuracy: 5, speed: t0 ? 20 : 0, heading: 0, altitude: null, altitudeAccuracy: null } });
@@ -88,6 +91,13 @@ test('the route is gone behind the pin while riding it', async ({ page, signedIn
       return rows.size / img.height;
     }, shot.toString('base64'));
   };
+  // The camera has the rider: the pin stays where it is on the screen.
+  await expect.poll(async () => Math.abs((await pin.boundingBox())!.y - 610), { timeout: 20_000 }).toBeLessThan(40);
+  const seat = (await pin.boundingBox())!.y;
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(500);
+    expect(Math.abs((await pin.boundingBox())!.y - seat)).toBeLessThan(12);
+  }
   if (process.env.SHOTS) await page.screenshot({ path: info.outputPath('guided.png') });
   // The road ahead is lit all the way; behind, from the pin's own edge, not at all, however often it's looked at.
   expect(await lit(-110, -45)).toBeGreaterThan(0.9);

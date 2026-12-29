@@ -1,3 +1,4 @@
+import { useMapToolbar } from '@/lib/mapToolbar';
 import { useEffect, useState } from 'react';
 import { CloudRain, Route, Waves } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,7 @@ function formatDuration(seconds: number) {
  */
 export function RouteOptions({ start, stops, destination, mode, onModeChange, onTwistyVia }: Props) {
   const { settings, updateSetting } = useSettings();
+  const { rain: rainShown } = useMapToolbar();
   const useMiles = settings.distanceUnit === 'miles';
   const [plan, setPlan] = useState<RoutePlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,7 +128,7 @@ export function RouteOptions({ start, stops, destination, mode, onModeChange, on
           </div>
         </div>
         <Switch
-          checked={settings.weatherRoutingEnabled}
+          checked={settings.weatherRoutingEnabled && rainShown}
           onCheckedChange={(v) => updateSetting('weatherRoutingEnabled', v)}
           aria-label={tr("Weather routing")}
         />

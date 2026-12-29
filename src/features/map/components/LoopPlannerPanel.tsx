@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { mapToolbar, setMapToolbar } from '@/lib/mapToolbar';
 import { Repeat, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSettings } from '@/features/settings';
@@ -30,9 +31,11 @@ interface Props {
 export function LoopPlannerPanel({ userLocation, onApply, onClose }: Props) {
   const { settings } = useSettings();
   const useMiles = settings.distanceUnit === 'miles';
-  const [vibe, setVibe] = useState<LoopVibe>('curvy');
+  // The last style and length asked for (lib/mapToolbar).
+  const last = mapToolbar();
+  const [vibe, setVibe] = useState<LoopVibe>(() => VIBES.find((v) => v.id === last.loopVibe)?.id ?? 'curvy');
   // Stored in the rider's own unit; converted to km for the request.
-  const [length, setLength] = useState(useMiles ? 40 : 60);
+  const [length, setLength] = useState(last.loopLength?.miles === useMiles ? last.loopLength.n : useMiles ? 40 : 60);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,7 +79,10 @@ export function LoopPlannerPanel({ userLocation, onApply, onClose }: Props) {
           <button
             key={v.id}
             type="button"
-            onClick={() => setVibe(v.id)}
+            onClick={() => {
+              setVibe(v.id);
+              setMapToolbar({ loopVibe: v.id });
+            }}
             aria-pressed={vibe === v.id}
             className={cn(
               'rounded-lg border px-2 py-2 text-left transition-colors',
@@ -99,7 +105,11 @@ export function LoopPlannerPanel({ userLocation, onApply, onClose }: Props) {
         max={max}
         step={5}
         value={length}
-        onChange={(e) => setLength(Number(e.target.value))}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          setLength(n);
+          setMapToolbar({ loopLength: { n, miles: useMiles } });
+        }}
         className="w-full accent-[hsl(var(--accent))] mb-4"
       />
 

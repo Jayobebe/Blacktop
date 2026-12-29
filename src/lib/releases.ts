@@ -37,6 +37,8 @@ export function releases(): Release[] {
         { icon: 'route', text: tr("Ride it again: open any ride in History and make it a route, for another day or for your crew.") },
         { icon: 'map', text: tr("The route disappears right at your pin as you ride it, and flyover labels stay off the road ahead.") },
         { icon: 'convoy', text: tr("On every live map, the rest of your convoy are now solid pins with their names beside them.") },
+        { icon: 'map', text: tr("The map's toolbar has a rain button for the radar and weather routing, and remembers what you chose there for the next ride.") },
+        { icon: 'map', text: tr("With directions on and no ride started, the map no longer lets go of your pin every half a minute.") },
       ],
     },
     {

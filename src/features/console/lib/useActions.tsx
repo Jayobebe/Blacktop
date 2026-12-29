@@ -1,4 +1,5 @@
 import { hasServerCap } from '@/lib/serverCaps';
+import { useMapToolbar } from '@/lib/mapToolbar';
 import { useCheckCountries } from '@/features/garage/hooks/useCheckCountries';
 import { checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import type { ComponentType } from 'react';
@@ -97,6 +98,7 @@ export type ToggleKey = {
 export function useActions(): ConsoleAction[] {
   const navigate = useConsoleNavigate();
   const { settings, updateSetting } = useSettings();
+  const { rain: rainShown } = useMapToolbar();
   const exp = useExperience();
   const { startRide, rideState } = useActiveRide();
   const garage = useGarage();
@@ -288,7 +290,8 @@ export function useActions(): ConsoleAction[] {
   // ── Settings: switches, each a tap away here instead of a dig through Settings ──
   const toggle = (key: ToggleKey, label: string, Icon: ConsoleAction['Icon'], show = true) => {
     if (!show) return;
-    const on = settings[key] === true;
+    // Rain paused by the map's own button reads as off, and a tap brings it back.
+    const on = settings[key] === true && (rainShown || (key !== 'weatherOverlayEnabled' && key !== 'weatherRoutingEnabled'));
     out.push({ id: `toggle.${key}`, group: 'settings', label, caption: onOff(on), on, Icon, run: () => updateSetting(key, !on) });
   };
   toggle('weatherOverlayEnabled', tr("Rain radar"), CloudRain);
