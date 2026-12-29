@@ -124,11 +124,11 @@ export function stretchesOf(line: LngLat[], weight: number, rating: (p: LngLat) 
   return out;
 }
 
-/** Every stretch worth riding in a tile. */
-export function readTile(data: ArrayBuffer, t: TileId, rating: (p: LngLat) => number | null): Stretch[] {
+/** A tile's roads that could be worth riding, as the tile has them: often in pieces. */
+export function readLines(data: ArrayBuffer, t: TileId): Array<{ line: LngLat[]; weight: number }> {
   const layer = new VectorTile(new PbfReader(new Uint8Array(data))).layers.transportation;
   if (!layer) return [];
-  const out: Stretch[] = [];
+  const out: Array<{ line: LngLat[]; weight: number }> = [];
   const n = 2 ** t.z;
   for (let i = 0; i < layer.length; i++) {
     const f = layer.feature(i);
@@ -143,11 +143,15 @@ export function readTile(data: ArrayBuffer, t: TileId, rating: (p: LngLat) => nu
         const y = (t.y + p.y / layer.extent) / n;
         line.push([x * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI]);
       }
-      if (line.length > 2) out.push(...stretchesOf(line, weight, rating));
+      if (line.length > 1) out.push({ line, weight });
     }
   }
   return out;
 }
+
+/** Every stretch worth riding in a tile. */
+export const readTile = (data: ArrayBuffer, t: TileId, rating: (p: LngLat) => number | null): Stretch[] =>
+  readLines(data, t).flatMap(({ line, weight }) => (line.length > 2 ? stretchesOf(line, weight, rating) : []));
 
 /** Looks a point's rating up in the squares known (its own and the ones touching it). */
 export function ratingLookup(rated: RatedSquare[]): (p: LngLat) => number | null {

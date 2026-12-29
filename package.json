@@ -40,6 +40,7 @@
     "rescue:check": "esbuild scripts/check-rescue.ts --bundle --platform=node --format=esm --external:react --outfile=node_modules/.cache/rescue-check.mjs --log-level=warning && node node_modules/.cache/rescue-check.mjs",
     "climbs:check": "esbuild scripts/check-climbs.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/climbs-check.mjs --log-level=warning && node node_modules/.cache/climbs-check.mjs",
     "reroute:check": "esbuild scripts/check-reroute.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/reroute-check.mjs --log-level=warning && node node_modules/.cache/reroute-check.mjs",
+    "roads:check": "esbuild scripts/check-roads.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/roads-check.mjs --log-level=warning && node node_modules/.cache/roads-check.mjs",
     "corners:check": "esbuild scripts/check-corners.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/corners-check.mjs --log-level=warning && node node_modules/.cache/corners-check.mjs",
     "pacenotes:check": "esbuild scripts/check-pacenotes.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/pacenotes-check.mjs --log-level=warning && node node_modules/.cache/pacenotes-check.mjs"
   },

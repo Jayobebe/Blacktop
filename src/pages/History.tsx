@@ -15,11 +15,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, User, UserRound, Clock, Route, Pencil, Star, Flame, ChevronDown, Trophy, Timer, Zap, Disc3 as BikeIcon } from 'lucide-react';
+import { Map as MapIcon, Users, User, UserRound, Clock, Route, Pencil, Star, Flame, ChevronDown, Trophy, Timer, Zap, Disc3 as BikeIcon } from 'lucide-react';
 import { formatDuration, formatDistance, formatDate, formatSpeed, getDistanceLabel, getSpeedLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useExperience } from '@/features/experience';
-import { PageHeader } from '@/components/PageHeader';
+import { HeaderButton, PageHeader } from '@/components/PageHeader';
 import { tr } from '@/lib/i18n';
 import { PageTips } from '@/features/guide';
 import { PEAK_HIDDEN, usePeaksHidden } from '@/features/ride';
@@ -100,6 +100,10 @@ export default function History() {
         subtitle={tr("{0} recorded", [`${rides.length} ${rides.length === 1 ? terms.ride : terms.rides}`])}
         backTo="/"
         right={
+          <>
+          <HeaderButton data-tip="history-roads" onClick={() => navigate('/roads')} aria-label={tr("Your roads")}>
+            <MapIcon className="w-5 h-5 text-accent" />
+          </HeaderButton>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -129,6 +133,7 @@ export default function History() {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+          </>
         }
       />
 
@@ -148,6 +153,11 @@ export default function History() {
         ]}
       />
 
+      <PageTips
+        page="history-roads"
+        when={!editingRideId}
+        tips={[{ target: '[data-tip="history-roads"]', text: tr("Every road you've ridden, on one map, and good ones near you still to ride.") }]}
+      />
       <PageTips
         page="history-trips"
         when={!editingRideId}

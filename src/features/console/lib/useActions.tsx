@@ -352,6 +352,7 @@ export function useActions(): ConsoleAction[] {
   go('switchback', tr("SwitchBack"), Swords, '/arcade/switchback', gate(['blacktopWorldEnabled', 'collectiblesEnabled'], tr("Blacktop World") + ' + ' + tr("Collecting")));
   go('arcade', tr("Arcade"), Gamepad2, '/arcade', worldGate);
   go('settings', tr("Settings"), SettingsIcon, '/settings');
+  go('roads', tr("Your roads"), MapIcon, '/roads');
   go('storage', tr("Storage"), HardDrive, '/storage');
   go('calendar', tr("Blacktop Calendar"), CalendarDays, '/calendar');
   go('wrapped', tr("This week's Wrapped"), Sparkles, '/wrapped/week');

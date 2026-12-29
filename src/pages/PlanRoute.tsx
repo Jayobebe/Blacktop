@@ -208,6 +208,16 @@ function Planner() {
     };
   }, []);
 
+  // A road picked on Your roads: its two ends and its bends, from wherever the start is.
+  useEffect(() => {
+    const road = (location.state as { road?: { name: string; legs: SavedRouteEnd[] } } | null)?.road;
+    if (editing || !road) return;
+    setLegs(road.legs);
+    setName(road.name);
+    setNamed(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // A plan a friend sent: filled in, to look over and save.
   useEffect(() => {
     if (editing || location.hash.length < 8) return;

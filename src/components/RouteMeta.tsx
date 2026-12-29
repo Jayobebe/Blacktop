@@ -93,6 +93,7 @@ function metaFor(path: string): Meta {
     [/^\/device-check$/, 'Device check'],
     [/^\/install$/, 'Install Blacktop'],
     [/^\/routes\/new$/, 'Plan a route'],
+    [/^\/roads$/, 'Your roads'],
     [/^\/trip\//, 'Trip'],
     [/^\/wrapped\//, 'Wrapped'],
     [/^\/calendar$/, 'Blacktop Calendar'],

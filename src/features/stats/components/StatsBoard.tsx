@@ -199,8 +199,8 @@ export function StatsBoard() {
           wide={widen('places')}
           label={tr("Places")}
           fact={tr("{0} towns so far. You pass through {1} most.", [life.places.length, life.places[0].name])}
-          to="/history"
-          toLabel={tr("Ride history")}
+          to="/roads"
+          toLabel={tr("Your roads")}
         >
           <Arrive>{(t) => <RoadSign rows={life.places.slice(0, 5).map((p) => ({ label: p.name, text: `${p.rides}×` }))} t={t} />}</Arrive>
         </InstrumentCard>

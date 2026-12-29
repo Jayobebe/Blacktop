@@ -141,6 +141,7 @@ const RescueLocation = lazyPage(() => import("./pages/RescueLocation"));
 const Speedshop = lazyPage(() => import("./pages/Speedshop"));
 const Install = lazyPage(() => import("./pages/Install"));
 const PlanRoute = lazyPage(() => import("./pages/PlanRoute"));
+const YourRoads = lazyPage(() => import("./pages/YourRoads"));
 const TripDetail = lazyPage(() => import("./pages/TripDetail"));
 const CalendarPage = lazyPage(() => import("./pages/Calendar"));
 const StoragePage = lazyPage(() => import("./pages/Storage"));
@@ -404,6 +405,7 @@ function AppRoutes() {
       <Route path="/settings" element={<Settings />} />
       <Route path="/install" element={<Install />} />
       <Route path="/routes/new" element={<PlanRoute />} />
+      <Route path="/roads" element={<YourRoads />} />
       <Route path="/trip/:id" element={<TripDetail />} />
       <Route path="/calendar" element={<CalendarPage />} />
       <Route path="/storage" element={<StoragePage />} />

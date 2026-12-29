@@ -4,7 +4,7 @@
  * or fail it: past the time allowed, or with no tiles, the planner guesses as it used to.
  */
 import { hasServerCap } from '@/lib/serverCaps';
-import { corridorBox, hintsBetween, hintsRound, loopBox, stretchesIn, type Box, type LngLat, type RatedSquare, type TileId } from './bendyRoads';
+import { corridorBox, hintsBetween, hintsRound, loopBox, ratingLookup, readLines, stretchesIn, tilesFor, type Box, type LngLat, type RatedSquare, type TileId } from './bendyRoads';
 import { ratedCells } from './roadRatings';
 
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
@@ -22,7 +22,7 @@ function tileTemplate(): Promise<string | null> {
   return template;
 }
 
-async function loadTile(t: TileId): Promise<ArrayBuffer | null> {
+export async function loadTile(t: TileId): Promise<ArrayBuffer | null> {
   const url = await tileTemplate();
   if (!url) return null;
   const res = await fetch(url.replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)));
@@ -48,6 +48,20 @@ function within(work: Promise<PlanHints>): Promise<PlanHints> {
 }
 
 const pack = (hints: LngLat[][], rated: RatedSquare[]): PlanHints => ({ ...(hints.length ? { hints } : {}), ...(rated.length ? { rated } : {}) });
+
+/** The roads in a box from the map's tiles, in the pieces they come in (Your roads), and riders' ratings there; null when no tile could be had. */
+export async function roadsIn(box: Box): Promise<{ lines: Array<{ line: LngLat[]; weight: number }>; rating: (p: LngLat) => number | null } | null> {
+  const [rated, parts] = await Promise.all([
+    ratedIn(box),
+    Promise.all(
+      tilesFor(box, 30).map(async (t) => {
+        const data = await loadTile(t).catch(() => null);
+        return data ? readLines(data, t) : null;
+      }),
+    ),
+  ]);
+  return parts.some(Boolean) ? { lines: parts.flatMap((p) => p ?? []), rating: ratingLookup(rated) } : null;
+}
 
 /** For a way through these stops (the planner bends the first hop; one with stops on the way is left to it). */
 export function twistyHints(stops: { lat: number; lng: number }[]): Promise<PlanHints> {

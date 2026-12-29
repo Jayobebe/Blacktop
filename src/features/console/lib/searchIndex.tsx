@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import {
-  BarChart3, Bell, BookOpen, Bike, CalendarDays, Car, ClipboardList, FileText, Flag, Gamepad2, Gauge, Globe2, HardDrive, Megaphone,
+  Map as MapIcon, BarChart3, Bell, BookOpen, Bike, CalendarDays, Car, ClipboardList, FileText, Flag, Gamepad2, Gauge, Globe2, HardDrive, Megaphone,
   Play, Receipt, Route, Settings as SettingsIcon, ShieldCheck, ShoppingBag, Sparkles, Swords, Timer, Trophy, Users, Wrench, Zap,
   type LucideProps,
   Ghost,
@@ -174,6 +174,7 @@ export function useSearchEverything(query: string): SearchHit[] {
       { id: 'logbook', label: tr("Logbook"), path: `/garage?logbook=stats${bikeQ}`, Icon: BookOpen, words: 'notes history', show: !!bike },
       { id: 'ledger', label: tr("Ledger"), path: `/garage?logbook=ledger${bikeQ}`, Icon: Receipt, words: 'costs parts money tyres', show: !!bike },
       { id: 'handover', label: tr("Hand-over"), path: `/garage?logbook=handover${bikeQ}`, Icon: Receipt, words: 'sell sale pack change of keeper', show: !!bike },
+      { id: 'roads', label: tr("Your roads"), path: '/roads', Icon: MapIcon, words: 'bendy twisty ridden new near map best' },
       { id: 'history', label: tr("History"), path: '/history', Icon: Receipt, words: 'rides receipts' },
       { id: 'stats', label: tr("Stats"), path: '/stats', Icon: BarChart3, words: 'badges totals instruments' },
       { id: 'wrapped-week', label: tr("This week's Wrapped"), path: '/wrapped/week', Icon: Sparkles, words: 'wrapped summary' },

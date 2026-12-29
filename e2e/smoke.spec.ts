@@ -34,6 +34,7 @@ test.describe('signed in', () => {
     ['/create-convoy', /.+/],
     ['/join-convoy', /.+/],
     ['/routes/new', /.+/],
+    ['/roads', /your roads/i],
     ['/crew/leaderboard', /leaderboard/i],
     ['/privacy', /privacy/i],
     ['/terms', /terms/i],
