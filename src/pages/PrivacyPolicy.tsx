@@ -268,7 +268,8 @@ export default function PrivacyPolicy() {
         <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Passengers")}</h2>
           <p className="text-muted-foreground">
-            {tr("If a passenger scans the QR on your phone, or you let them in, your phone sends them a copy of that ride while it's on: its line, distance and times, your vehicle's name and picture from the Garage, and its speeds unless your peaks are private. It goes over the convoy's live channel, which only the convoy's members can join, is kept on the passenger's phone, and isn't stored on our server.")}
+            {tr("If a passenger scans the QR on your phone, or you let them in, your phone sends them a copy of that ride while it's on: its line, distance and times, your vehicle's name and picture from the Garage, and its speeds unless your peaks are private. It goes over the convoy's live channel, which only the convoy's members can join, is kept on the passenger's phone, and isn't stored on our server.")}{' '}
+            {tr("With corner memory on and your peaks shared, it also sends which corners ahead you've ridden before, how many times, and whether they went smoothly, for the passenger's cards; those are never saved.")}
           </p>
         </section>
 

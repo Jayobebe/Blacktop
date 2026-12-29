@@ -5,6 +5,7 @@
 // store like the rest of the app; imports nothing heavy, so the eager ride
 // screen can read it.
 import { useSyncExternalStore } from 'react';
+import type { CornerMark } from './cornerNotes';
 
 export interface SharedTurn {
   type: string;
@@ -32,16 +33,25 @@ export interface NavShare {
   /** Metres to `next`. */
   distanceToNext: number | null;
   camera: SharedCamera | null;
+  /** What this phone remembers of the corners on the route (lib/cornerNotes), for the passenger's cards. */
+  marks: CornerMark[];
 }
 
-let state: NavShare = { route: null, along: null, next: null, distanceToNext: null, camera: null };
+const NO_MARKS: CornerMark[] = [];
+let state: NavShare = { route: null, along: null, next: null, distanceToNext: null, camera: null, marks: NO_MARKS };
 const listeners = new Set<() => void>();
 
 export function setNavShare(patch: Partial<NavShare>) {
   const next = { ...state, ...patch };
-  if (next.route === state.route && next.along === state.along && next.next === state.next && next.distanceToNext === state.distanceToNext && next.camera === state.camera) return;
+  if (next.route === state.route && next.along === state.along && next.next === state.next && next.distanceToNext === state.distanceToNext && next.camera === state.camera && next.marks === state.marks) return;
   state = next;
   listeners.forEach((l) => l());
+}
+
+export const navShare = () => state;
+export function onNavShare(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => void listeners.delete(cb);
 }
 
 export function useNavShare(): NavShare {

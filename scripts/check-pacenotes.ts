@@ -122,6 +122,16 @@ const list = (cs: Corner[]) => cs.map(say).join(', ');
   check('four linked corners: a call of three, then one', ch.length === 2 && ch[0].corners.length === 3 && ch[1].corners.length === 1, ch.map((c) => c.corners.length).join('+'));
 }
 
+// A bend that closes up says to what; an even one, and one that opens out, say nothing.
+{
+  const closing = buildCorners(road([{ straight: 200 }, { radius: 200, turn: 25 }, { radius: 50, turn: 80 }, { straight: 200 }]));
+  check('a bend that closes up tightens', closing.length === 1 && closing[0].tightens != null && closing[0].tightens <= 3, `${list(closing)} tightens ${closing[0]?.tightens}`);
+  const even = [40, 60, 100, 150, 200].map((radius) => buildCorners(road([{ straight: 200 }, { radius, turn: 80 }, { straight: 200 }]))[0]);
+  check('an even bend never does', even.every((c) => c && c.tightens == null), even.map((c) => c?.tightens ?? '-').join(' '));
+  const opening = buildCorners(road([{ straight: 200 }, { radius: 50, turn: 80 }, { radius: 200, turn: 25 }, { straight: 200 }]));
+  check('one that opens out does not', opening.every((c) => c.tightens == null), list(opening));
+}
+
 // Calls are early: 12 s at speed, never under 150 m or over 600 m.
 check('calls at 60 mph come ~320 m ahead', Math.abs(callLead(26.8) - 321.6) < 1, `${callLead(26.8)} m`);
 check('calls at walking pace still come 150 m ahead', callLead(1) === 150);

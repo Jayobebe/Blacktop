@@ -28,6 +28,8 @@ import { tr } from '@/lib/i18n';
 import { shareOrigin } from '@/lib/platform';
 import { getGuest, guestReceiptOf, setGuestReceipt } from '@/features/guest/lib/guest';
 import { onConvoyMessage, sendConvoyMessage } from './reactions';
+import { cleanMarks, MAX_MARKS, type CornerMark } from '@/features/map/lib/cornerNotes';
+import { navShare, onNavShare } from '@/features/map/lib/navShare';
 
 // ── The QR ───────────────────────────────────────────────────────────────────
 
@@ -197,6 +199,22 @@ async function smallPicture(src: string): Promise<string | null> {
   return null;
 }
 
+// What the rider's phone remembers of the corners ahead: on the cards, and nowhere after (never saved).
+let marks: CornerMark[] = [];
+const markListeners = new Set<() => void>();
+function setMarks(next: CornerMark[]) {
+  marks = next;
+  markListeners.forEach((l) => l());
+}
+export const useRiderMarks = () =>
+  useSyncExternalStore(
+    (l) => {
+      markListeners.add(l);
+      return () => markListeners.delete(l);
+    },
+    () => marks,
+  );
+
 const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : 0);
 
 /** The passenger screen: asks the rider's phone for the ride and keeps it as it comes. */
@@ -247,6 +265,10 @@ export function usePassengerCopy(convoyId: string | null, me: { id: string | nul
       const p = payload as { from?: string; to?: string; photo?: unknown };
       if (p.from === rider.userId && p.to === meRef.current.id && isPhoto(p.photo)) setCopy({ ...copy, photo: p.photo });
     });
+    const offMarks = onConvoyMessage('passenger-corners', (payload) => {
+      const p = payload as { from?: string; to?: unknown; marks?: unknown };
+      if (p.from === rider.userId && Array.isArray(p.to) && p.to.includes(meRef.current.id)) setMarks(cleanMarks(p.marks));
+    });
     const timer = window.setInterval(() => {
       if (Date.now() - copy.heardAt > ASK_MS * 2) void ask();
     }, ASK_MS);
@@ -259,6 +281,8 @@ export function usePassengerCopy(convoyId: string | null, me: { id: string | nul
     return () => {
       off();
       offPhoto();
+      offMarks();
+      setMarks([]);
       window.clearInterval(timer);
       window.clearTimeout(first);
       document.removeEventListener('visibilitychange', onVisible);
@@ -375,6 +399,17 @@ export function useCarryPassengers(convoyId: string | null, me: string | null, v
       const small = src ? await smallPicture(src) : null;
       if (small) void sendConvoyMessage('passenger-photo', { from: me, to: id, photo: small });
     };
+    // Rough or smooth says something of the riding, so it stays here with peaks private.
+    const sendMarks = (to: string[]) => {
+      const m = keepPeakTelemetry(false) ? navShare().marks : [];
+      if (to.length) void sendConvoyMessage('passenger-corners', { from: me, to, marks: m.slice(0, MAX_MARKS) });
+    };
+    let sentMarks = navShare().marks;
+    const offMarks = onNavShare(() => {
+      if (navShare().marks === sentMarks) return;
+      sentMarks = navShare().marks;
+      sendMarks([...carrying.keys()]);
+    });
     const off = onConvoyMessage('passenger-ask', (payload) => {
       const p = payload as { from?: string; name?: string; to?: string; word?: string | null; have?: number; startedAt?: string | null; photo?: boolean };
       if (p.to !== me || typeof p.from !== 'string' || p.from === me || !ref.current.memberIds.includes(p.from)) return;
@@ -386,10 +421,12 @@ export function useCarryPassengers(convoyId: string | null, me: string | null, v
       const letIn = () => {
         carrying.set(id, name);
         catchUp(id, have);
+        sendMarks([id]);
         if (!p.photo) void sendPhoto(id);
       };
       if (carrying.has(id)) {
         catchUp(id, have);
+        sendMarks([id]);
         // Asked again without it: it was lost on the way.
         if (!p.photo) void sendPhoto(id);
         return;
@@ -409,6 +446,7 @@ export function useCarryPassengers(convoyId: string | null, me: string | null, v
     const timer = window.setInterval(() => void sendSoFar(me, ref.current.vehicle), SEND_MS);
     return () => {
       off();
+      offMarks();
       window.clearInterval(timer);
     };
   }, [convoyId, me]);

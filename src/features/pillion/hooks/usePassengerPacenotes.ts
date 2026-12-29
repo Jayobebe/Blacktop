@@ -4,6 +4,8 @@ import { fetchRouteThroughStops, type RouteResult } from '@/features/map/lib/rou
 import { findSharedRoute, onSharedRoute, waitForSharedRoute } from '@/features/map/lib/sharedRoute';
 import { buildNavRoute, snapToRoute } from '@/features/map/lib/navigation';
 import { buildPacenotes, type Pacenote } from '@/features/map/lib/pacenotes';
+import { withMarks } from '@/features/map/lib/cornerNotes';
+import { useRiderMarks } from '../lib/passengerRide';
 import { noteLocationGranted } from '@/lib/locationGrant';
 
 /** This far off the line for three fixes, the passenger's notes are for a road they aren't on. */
@@ -115,7 +117,9 @@ export function usePassengerPacenotes(): PassengerNotes {
   );
 
   const nav = useMemo(() => (route ? buildNavRoute(route) : null), [route]);
-  const notes = useMemo(() => buildPacenotes(nav), [nav]);
+  const marks = useRiderMarks();
+  const plain = useMemo(() => buildPacenotes(nav), [nav]);
+  const notes = useMemo(() => withMarks(plain, marks), [plain, marks]);
 
   // Where the bike is on them; off the line for three fixes in a row, ask again.
   // (Before the screen is drawn: a new route counted from the old one's distance flashed the wrong card.)

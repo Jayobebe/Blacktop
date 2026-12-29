@@ -30,6 +30,11 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29e',
+      version: '1.58',
+      lines: [{ icon: 'route', text: tr("Corner memory: Blacktop remembers the corners you've ridden and how smooth you were, never how fast. The rally voice warns you where it was rough last time, and calls bends that tighten.") }],
+    },
+    {
       id: '2026-12-29d',
       version: '1.57',
       lines: [

@@ -1274,6 +1274,22 @@ export default function Settings() {
 
               {pilotVoiceWorksIn(here) && <PilotVoiceSetting />}
 
+              <div className="flex items-center justify-between gap-3" data-tip="settings-corners">
+                <div className="pr-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Spline className="w-4 h-4 text-accent" />
+                    <p className="text-[10px] text-accent uppercase tracking-widest font-semibold">{tr("Corner memory")}</p>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {tr("Remembers the corners you've ridden and how smooth you were, never how fast. The rally voice warns you where it was rough last time, your passenger sees it on their cards, and each ride's corner report says how you did against your usual. Worked out on this phone from your rides.")}
+                  </p>
+                </div>
+                <Switch
+                  checked={settings.cornerMemory}
+                  onCheckedChange={(v) => updateSetting('cornerMemory', v)}
+                />
+              </div>
+
               <div className="flex items-center justify-between gap-3">
                 <div className="pr-2">
                   <div className="flex items-center gap-2 mb-1">

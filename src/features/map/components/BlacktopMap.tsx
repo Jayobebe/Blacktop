@@ -2725,6 +2725,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     active: guiding,
     voice: settings.navVoiceEnabled,
     voiceStyle: settings.navVoiceStyle ?? 'standard',
+    rememberCorners: settings.cornerMemory,
     unit: settings.distanceUnit,
     stops: navStops,
     onOffRoute: () => setRerouteTick((t) => t + 1),
@@ -2746,7 +2747,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       along: guiding && navProgressNow ? Math.round(navProgressNow.along / 10) * 10 : null,
     });
   }, [guiding, turnByTurn.arrived, navProgressNow]);
-  useEffect(() => () => setNavShare({ route: null, along: null, next: null, distanceToNext: null, camera: null }), []);
+  useEffect(() => () => setNavShare({ route: null, along: null, next: null, distanceToNext: null, camera: null, marks: [] }), []);
   // A convoy's next stop can be a shaping point (twisty leg): reaching it isn't an arrival.
   const arrivedAtDestination = turnByTurn.arrived && finalStopName != null;
 

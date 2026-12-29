@@ -13,6 +13,11 @@ export interface Corner {
   end: number;
   dir: Dir;
   sev: Severity;
+  /** Its middle, [lng, lat], and the way the road runs going in: what corner memory knows it by. */
+  at: [number, number];
+  heading: number;
+  /** It closes up on the way round, to this. */
+  tightens?: number;
   /** A turn at a junction (from the route's manoeuvres), not a bend in the road. */
   junction: boolean;
   /** Keep left / right at a fork, where there's barely a turn. */
@@ -75,8 +80,10 @@ function junctionSeverity(angle: number): Severity {
   return 6;
 }
 
+type Bare = Omit<Corner, 'at' | 'heading'>;
+
 /** The bends in the road's own shape. */
-function shapeBends(nav: NavRoute): Corner[] {
+function shapeBends(nav: NavRoute): Bare[] {
   const hint = { i: 0 };
   const pts: [number, number][] = [];
   for (let d = 0; d <= nav.length; d += STEP_M) pts.push(pointAt(nav, d, hint));
@@ -85,7 +92,7 @@ function shapeBends(nav: NavRoute): Corner[] {
   const turn: number[] = [];
   for (let i = 1; i < brg.length; i++) turn.push(delta(brg[i - 1], brg[i]));
 
-  const bends: Corner[] = [];
+  const bends: Bare[] = [];
   let i = 0;
   while (i < turn.length) {
     // A 6 (260 m radius) turns about 2.2 degrees every 10 m: anything less is straight.
@@ -110,18 +117,36 @@ function shapeBends(nav: NavRoute): Corner[] {
     const len = Math.max(STEP_M, (end - i) * STEP_M);
     if (arc >= 25) {
       const sev = severity(len / toRad(arc), arc);
-      if (sev != null) bends.push({ along: i * STEP_M, end: end * STEP_M, dir: sign > 0 ? 'right' : 'left', sev, junction: false });
+      if (sev != null) {
+        const bend: Bare = { along: i * STEP_M, end: end * STEP_M, dir: sign > 0 ? 'right' : 'left', sev, junction: false };
+        const tighter = closesTo(turn.slice(i, end), sev);
+        if (tighter != null) bend.tightens = tighter;
+        bends.push(bend);
+      }
     }
     i = Math.max(j, i + 1);
   }
   return bends;
 }
 
+/** The number a bend closes up to in its second half, when that's two numbers or more tighter than it opens. */
+function closesTo(turns: number[], sev: Severity): number | null {
+  const half = turns.length >> 1;
+  if (half < 3 || sev === 'hairpin') return null;
+  const number = (part: number[]) => {
+    const arc = part.reduce((a, t) => a + Math.abs(t), 0);
+    const s = severity((part.length * STEP_M) / toRad(Math.max(1, arc)), 0);
+    return s == null ? 7 : (s as number);
+  };
+  const [opens, closes] = [number(turns.slice(0, half)), number(turns.slice(-half))];
+  return opens - closes >= 2 && closes < (sev as number) ? closes : null;
+}
+
 const TURN_TYPES = new Set(['turn', 'end of road', 'fork', 'on ramp', 'off ramp', 'merge', 'continue', 'new name']);
 
 /** The turns at junctions, from the route's manoeuvres, measured on the line itself. */
-function junctionTurns(nav: NavRoute): Corner[] {
-  const out: Corner[] = [];
+function junctionTurns(nav: NavRoute): Bare[] {
+  const out: Bare[] = [];
   const hint = { i: 0 };
   for (const m of nav.maneuvers) {
     if (m.type === 'depart' || m.type === 'arrive') continue;
@@ -150,7 +175,12 @@ export function buildCorners(nav: NavRoute | null): Corner[] {
   if (!nav || nav.coords.length < 3 || nav.length < STEP_M * 4) return [];
   const turns = junctionTurns(nav);
   const bends = shapeBends(nav).filter((b) => !turns.some((t) => b.end > t.along - JUNCTION_M && b.along < t.end + JUNCTION_M));
-  return [...turns, ...bends].sort((a, b) => a.along - b.along);
+  return [...turns, ...bends]
+    .sort((a, b) => a.along - b.along)
+    .map((c) => {
+      const hint = { i: 0 };
+      return { ...c, heading: bearing(pointAt(nav, c.along - 15, hint), pointAt(nav, c.along + 5, hint)), at: pointAt(nav, (c.along + c.end) / 2, hint) };
+    });
 }
 
 function shapeOf(nav: NavRoute, from: number, to: number) {

@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CornerUpRight, ChevronDown, Spline } from 'lucide-react';
 import { useSettings } from '@/features/settings';
 import { useServerCap } from '@/lib/serverCaps';
 import { speedText } from '@/lib/units';
 import { openBlacktopMap } from '@/features/map/hooks/useMapOverlay';
 import { analyseCorners } from '../lib/cornerScoring';
+import { againstUsual, type Past } from '../lib/cornerMemory';
+import { PageTips } from '@/features/guide';
 import type { RideSession } from '@/types/blacktop';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
@@ -20,10 +22,33 @@ function toneFor(score: number) {
   return 'text-destructive';
 }
 
+function PastLine({ past }: { past: Past }) {
+  const times = past.times === 1 ? tr("Ridden once before") : tr("Ridden {0} times before", [past.times]);
+  return (
+    <span className={cn('block truncate text-[11px]', past.change === 'smoother' ? 'text-emerald-400' : past.change === 'rougher' ? 'text-warning' : '')}>
+      {past.change === 'smoother' ? tr("{0} · smoother than your usual", [times]) : past.change === 'rougher' ? tr("{0} · rougher than your usual", [times]) : times}
+    </span>
+  );
+}
+
 export function CornerReportCard({ ride }: Props) {
   const report = useMemo(() => analyseCorners(ride), [ride]);
   const [expanded, setExpanded] = useState(false);
-  const { updateSetting } = useSettings();
+  const { settings, updateSetting } = useSettings();
+  // How each corner went against the times before it (corner memory).
+  const [past, setPast] = useState<Map<number, Past>>(new Map());
+  useEffect(() => {
+    setPast(new Map());
+    if (!settings.cornerMemory || ride.track) return;
+    let off = false;
+    void againstUsual(ride, report.corners)
+      .then((p) => !off && setPast(p))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [ride, report, settings.cornerMemory]);
+  const smoother = [...past.values()].filter((p) => p.change === 'smoother').length;
   const ratings = useServerCap('roadRatings');
 
   if (!report.count) return null;
@@ -52,6 +77,16 @@ export function CornerReportCard({ ride }: Props) {
         </div>
       </div>
 
+      {past.size > 0 && (
+        <p className="px-4 pb-2 text-xs text-muted-foreground" data-tip="corner-memory">
+          {past.size === 1 ? tr("You've ridden 1 of these corners before.") : tr("You've ridden {0} of these corners before.", [past.size])}
+          {smoother > 0 && <span className="text-emerald-400"> {smoother === 1 ? tr("1 was smoother than your usual.") : tr("{0} were smoother than your usual.", [smoother])}</span>}
+        </p>
+      )}
+      {past.size > 0 && (
+        <PageTips page="corner-memory" tips={[{ target: '[data-tip="corner-memory"]', text: tr("Blacktop remembers the corners you've ridden and how smooth you were. The rally voice warns you where it was rough last time.") }]} />
+      )}
+
       <ul className="px-3 pb-2 space-y-1.5">
         {shown.map((c) => (
           <li
@@ -61,8 +96,11 @@ export function CornerReportCard({ ride }: Props) {
             <span className="text-[10px] uppercase tracking-widest text-muted-foreground w-10">
               {c.direction === 'left' ? tr("Left") : tr("Right")}
             </span>
-            <span className="flex-1 text-xs text-muted-foreground truncate">
+            <span className="flex-1 min-w-0 text-xs text-muted-foreground">
+              <span className="block truncate">
               {[`${c.arc}°`, tr("{0} at the apex", [speedText(c.apexSpeed)]), c.maxLean ? tr("{0}° lean", [c.maxLean]) : null].filter(Boolean).join(' · ')}
+              </span>
+              {past.has(c.index) && <PastLine past={past.get(c.index)!} />}
             </span>
             <span className={cn('text-sm font-bold tabular-nums', toneFor(c.score))}>{c.score}</span>
           </li>

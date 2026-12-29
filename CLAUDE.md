@@ -36,6 +36,7 @@ npm run laps:check        # Track Day timing: made-up laps of real circuits, lap
 npm run rescue:check      # a rescue call through made-up signal: never said to have gone when it hasn't
 npm run check             # types and every check above, a few at a time (not i18n, store or e2e)
 npm run pacenotes:check   # rally pace notes: made-up roads' bends, junctions, hairpins and linked corners
+npm run corners:check     # corner memory: made-up rides over one road, how smooth (never how fast), the same corners found again
 npm run pins:check        # other riders' pins: made-up rides heard every few seconds, drawn without surging or stalling
 npm run replay:check      # convoy replay and Ride it again: made-up convoys laid on the road, who led, splits, ends left out
 npm run e2e               # smoke tests: the production build in a phone-sized Chromium, Supabase played locally
@@ -127,6 +128,10 @@ Settings → Navigation → Road Closures (`roadClosuresEnabled`, on). The road 
 ### Pace notes (`map/lib/pacenoteMaths.ts`, `map/lib/pacenotes.ts`)
 
 The rally voice style (Settings → Navigation, `navVoiceStyle: 'rally'`) gives pace notes only: no road names, distances or "turn left onto …", only "Rerouting" and arriving in words. `buildCorners` finds every corner on the guided route: bends in the line (resampled every 10 m, a 6 is up to 260 m radius, so anything turning 2 degrees in 10 m counts) and turns at junctions from the route's manoeuvres, measured on the line (a square turn is a 2; a fork with barely a turn is keep left / right; a roundabout by its exit), a bend within 45 m of a junction being that junction. `chainCorners` joins corners less than 90 m apart into one call, three at most ("Left 6 into right 3"). Each call is made once, about 12 s ahead (`callLead`: 150 to 600 m). The same notes are the passenger's cards. `pacenoteMaths` imports nothing, so `npm run pacenotes:check` runs it in Node: run it after any change there. Not tried on a real road.
+
+### Corner memory (`ride/lib/cornerMemory.ts`, `cornerMemoryMaths.ts`, `map/lib/cornerNotes.ts`)
+
+Settings → Navigation → Corner memory (`cornerMemory`, on). What the phone remembers of corners already ridden, worked out from the rides on it in the background the first time something asks (`cornerMemory()`), kept only while the app is open: no storage of its own, so a deleted or burned ride takes its corners with it, and nothing goes to the server. How smooth, never how fast: `smoothness` marks down braking once turned in, on and off the throttle and lean corrected again, each as a share of the rider's own speed there, so the same line at half the pace scores the same (the check holds it to that: keep it so). A corner is known by the middle of its turning (45 m), the way it's ridden and which way it turns; junctions, Track Day laps and passenger rides aren't remembered. The rally voice adds "Rough last time." (last time and usually), the corner report says how each corner went against the rider's usual, and a carried passenger's cards show the same: the rider's phone sends just the marks for the route ahead (`passenger-corners`, `CornerMark`; none with peaks private; checked by `cleanMarks`, never saved). Pace notes also call a bend that closes up by two numbers or more ("Left 5 tightens 3", from the road's own line). Demo mode's report shows made-up ones. `npm run corners:check`, `e2e/corner-memory.spec.ts`. Not tried on a real road.
 
 ### Climbs (`lib/elevation.ts`, `lib/climbs.ts`, `hooks/useRouteProfile.ts`)
 

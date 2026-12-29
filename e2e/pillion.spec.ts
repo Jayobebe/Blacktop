@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, expectHealthy } from './fixtures';
 import { fakeRealtime, newRealtime } from './realtime';
+import { LAT0, LNG0, M_LAT, M_LNG, road } from './made-road';
 
 /**
  * The passenger screen in thirds: the map, the pace notes for the road ahead as cards, and the
@@ -12,44 +13,6 @@ const ME = '00000000-0000-4000-8000-000000000e2e';
 const SAM = '00000000-0000-4000-8000-00000000005a';
 const CONVOY = '00000000-0000-4000-8000-0000000000c0';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-const LAT0 = 53.74;
-const LNG0 = -2.95;
-const M_LAT = 111_320;
-const M_LNG = M_LAT * Math.cos((LAT0 * Math.PI) / 180);
-
-type Piece = { straight: number } | { radius: number; turn: number } | { junction: number };
-/** A road drawn by a pen from the start, north first: straights, bends and a turn at a junction. */
-function road(pieces: Piece[]) {
-  let x = 0;
-  let y = 0;
-  let h = 0;
-  const pts: [number, number][] = [[LNG0, LAT0]];
-  const steps: object[] = [{ type: 'depart', modifier: null, exit: null, location: [LNG0, LAT0], name: '', ref: '', rotary: '', distance: 0, duration: 0 }];
-  const at = () => [LNG0 + x / M_LNG, LAT0 + y / M_LAT] as [number, number];
-  const step = (d: number) => {
-    x += Math.sin((h * Math.PI) / 180) * d;
-    y += Math.cos((h * Math.PI) / 180) * d;
-    pts.push(at());
-  };
-  for (const p of pieces) {
-    if ('straight' in p) for (let d = 0; d < p.straight; d += 10) step(10);
-    else if ('radius' in p) {
-      const arc = (Math.abs(p.turn) * Math.PI * p.radius) / 180;
-      const n = Math.ceil(arc / 4);
-      for (let i = 0; i < n; i++) {
-        h += p.turn / n / 2;
-        step(arc / n);
-        h += p.turn / n / 2;
-      }
-    } else {
-      steps.push({ type: 'turn', modifier: p.junction > 0 ? 'right' : 'left', exit: null, location: at(), name: 'Mill Lane', ref: '', rotary: '', distance: 0, duration: 0 });
-      h += p.junction;
-    }
-  }
-  steps.push({ type: 'arrive', modifier: null, exit: null, location: pts[pts.length - 1], name: '', ref: '', rotary: '', distance: 0, duration: 0 });
-  return { coordinates: pts, steps };
-}
-
 const ROUTE = road([
   { straight: 250 }, { radius: 100, turn: -70 }, { straight: 40 }, { radius: 40, turn: 80 },
   { straight: 400 }, { junction: 90 }, { straight: 300 }, { radius: 15, turn: -170 }, { straight: 300 },
@@ -204,6 +167,10 @@ test('riding: a passed corner throws its own card away, and pins move steadily',
       };
       look();
     });
+    // What Sam's phone remembers of these corners, on their passenger's card.
+    const [lng, lat] = await page.evaluate(() => { const at = (window as unknown as { spot: (d: number) => { lat: number; lng: number } }).spot(311); return [at.lng, at.lat]; });
+    server.say(`reactions-${CONVOY}`, 'passenger-corners', { from: SAM, to: [ME], marks: [[lat, lng, 0, 6, 1], ['bad'], [lat, lng, 5, 1, 1]] });
+    await expect(top.getByText('Rough last time')).toBeVisible();
     await page.waitForTimeout(9000);
     await page.screenshot({ path: info.outputPath('riding-portrait.png') });
     await page.setViewportSize({ width: 844, height: 390 });

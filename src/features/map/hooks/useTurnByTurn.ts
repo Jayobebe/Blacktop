@@ -17,6 +17,9 @@ import {
 import { tr } from '@/lib/i18n';
 import { speak, stopSpeaking, setVoiceStyle, type VoiceStyle } from '../lib/speech';
 import { buildPacenotes, callLead } from '../lib/pacenotes';
+import { marksFor, spokenNote, withMarks, type CornerMark } from '../lib/cornerNotes';
+import { setNavShare } from '../lib/navShare';
+import { cornerMemory } from '@/features/ride/lib/cornerMemory';
 import { warmPilotVoice } from '@/lib/pilotVoice';
 import { OFF_ROUTE_M, RerouteWatch } from '../lib/rerouteRules';
 
@@ -33,6 +36,8 @@ interface Options {
   voice: boolean;
   /** Standard, radio (cockpit), or radio plus rally corner calls. */
   voiceStyle?: VoiceStyle;
+  /** Corner memory (Settings → Navigation). */
+  rememberCorners?: boolean;
   unit: DistanceUnit;
   /** The rider's heading while moving (degrees), or null: for telling a rider riding the route backwards. */
   heading?: () => number | null;
@@ -54,13 +59,29 @@ export interface TurnByTurn {
   describe: (m: NavManeuver) => string;
 }
 
-export function useTurnByTurn({ route, userLocation, speedMph, active, voice, voiceStyle = 'standard', unit, heading, stops, onOffRoute, onStopReached }: Options): TurnByTurn {
+export function useTurnByTurn({ route, userLocation, speedMph, active, voice, voiceStyle = 'standard', rememberCorners = false, unit, heading, stops, onOffRoute, onStopReached }: Options): TurnByTurn {
   const viaKey = stops.map((s) => (s == null ? '1' : '0')).join('');
   const nav = useMemo(
     () => (route ? buildNavRoute(route, viaKey.split('').map((c) => c === '1')) : null),
     [route, viaKey],
   );
-  const pacenotes = useMemo(() => buildPacenotes(nav), [nav]);
+  const plain = useMemo(() => buildPacenotes(nav), [nav]);
+  // What this phone remembers of the corners on it: said with the call, and sent to a passenger's cards.
+  const [marks, setMarks] = useState<CornerMark[]>([]);
+  const remembering = active && rememberCorners;
+  useEffect(() => {
+    setMarks([]);
+    if (!remembering || !plain.length) return;
+    let off = false;
+    void cornerMemory()
+      .then((m) => !off && setMarks(marksFor(plain, m)))
+      .catch(() => {}); // the calls go out without it
+    return () => {
+      off = true;
+    };
+  }, [plain, remembering]);
+  useEffect(() => setNavShare({ marks }), [marks]);
+  const pacenotes = useMemo(() => withMarks(plain, marks), [plain, marks]);
   const styleRef = useRef(voiceStyle);
   useEffect(() => {
     styleRef.current = voiceStyle;
@@ -191,7 +212,7 @@ export function useTurnByTurn({ route, userLocation, speedMph, active, voice, vo
       let k = noteIdxRef.current;
       while (k < pacenotes.length && pacenotes[k].end < along) k++;
       if (k < pacenotes.length && pacenotes[k].along - along <= lead) {
-        say(pacenotes[k].text);
+        say(spokenNote(pacenotes[k]));
         k++;
       }
       noteIdxRef.current = k;

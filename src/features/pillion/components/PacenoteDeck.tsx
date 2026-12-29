@@ -104,6 +104,11 @@ function NoteCard({ note, along, speed, top }: { note: Pacenote; along: number; 
             </div>
           ))}
         </div>
+        {note.known && (
+          <p className={cn('text-xs font-semibold', note.known.mood === 'rough' ? 'text-warning' : note.known.mood === 'smooth' ? 'text-emerald-400' : 'text-muted-foreground')}>
+            {note.known.mood === 'rough' ? tr("Rough last time") : note.known.mood === 'smooth' ? tr("Smooth every time") : note.known.times === 1 ? tr("Ridden once") : tr("Ridden {0} times", [note.known.times])}
+          </p>
+        )}
         <p className={cn('font-mono text-sm short:text-xs', call ? 'text-accent font-bold' : 'text-muted-foreground')}>
           {distance < 30 ? tr("Now") : call ? tr("Call it: {0}", [metresText(distance, 1)]) : tr("In {0}", [metresText(distance, 1)])}
         </p>
@@ -151,7 +156,8 @@ export function PacenoteDeck({ data, leaderName }: { data: PassengerNotes; leade
   const lastNotes = useRef(notes);
   const lastTop = useRef(top);
   useLayoutEffect(() => {
-    const sameRoute = lastNotes.current === notes;
+    // (The rider's corner memory arriving re-makes the notes, not the route.)
+    const sameRoute = lastNotes.current === notes || lastNotes.current[0]?.shape === notes[0]?.shape;
     const was = lastTop.current;
     lastNotes.current = notes;
     lastTop.current = top;

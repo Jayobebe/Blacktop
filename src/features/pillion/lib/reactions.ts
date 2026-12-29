@@ -33,7 +33,7 @@ interface Reaction {
 }
 
 /** Other small convoy messages that ride on the same channel (passengerRide); heard wherever the listener is mounted. */
-const EVENTS = ['passenger-ask', 'passenger-ride', 'passenger-photo'] as const;
+const EVENTS = ['passenger-ask', 'passenger-ride', 'passenger-photo', 'passenger-corners'] as const;
 type ConvoyEvent = (typeof EVENTS)[number];
 const heard = new Map<ConvoyEvent, Set<(payload: unknown) => void>>();
 

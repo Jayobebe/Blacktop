@@ -61,6 +61,8 @@ export interface AppSettings {
   windWarnings: boolean | null;
   /** Steep descents (and, for riders who pedal, climbs) ahead while guiding (map/lib/climbWarning). Null (untouched): on except for a car (`climbWarningsOn`). */
   climbWarnings: boolean | null;
+  /** What the phone remembers of corners already ridden, in the rally voice, a passenger's cards and the corner report (ride/lib/cornerMemory). */
+  cornerMemory: boolean;
   /** The wind on the Blacktop map as arrows, like the rain radar (map/hooks/useWindOverlay). */
   windOverlayEnabled: boolean;
   /** Riders' road ratings on the Blacktop map (map/hooks/useRoadRatings). */
@@ -207,6 +209,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   weatherRoutingEnabled: false,
   windWarnings: null,
   climbWarnings: null,
+  cornerMemory: true,
   windOverlayEnabled: false,
   roadRatingsEnabled: false,
   roadClosuresEnabled: true,

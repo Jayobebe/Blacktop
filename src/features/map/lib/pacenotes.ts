@@ -12,6 +12,8 @@ export { callLead, type Corner } from './pacenoteMaths';
 
 export interface Pacenote extends CornerChain {
   text: string;
+  /** What the rider's phone remembers of it (lib/cornerNotes). */
+  known?: { times: number; mood: 'rough' | 'smooth' | null };
 }
 
 export function cornerLabel(c: Corner, lower = false): string {
@@ -19,6 +21,7 @@ export function cornerLabel(c: Corner, lower = false): string {
   if (c.roundabout !== undefined) s = c.roundabout ? tr("Roundabout, exit {0}", [c.roundabout]) : tr("Roundabout");
   else if (c.keep) s = c.dir === 'left' ? tr("Keep left") : tr("Keep right");
   else if (c.sev === 'hairpin') s = c.dir === 'left' ? tr("Hairpin left") : tr("Hairpin right");
+  else if (c.tightens) s = c.dir === 'left' ? tr("Left {0} tightens {1}", [c.sev, c.tightens]) : tr("Right {0} tightens {1}", [c.sev, c.tightens]);
   else s = c.dir === 'left' ? tr("Left {0}", [c.sev]) : tr("Right {0}", [c.sev]);
   return lower ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 }

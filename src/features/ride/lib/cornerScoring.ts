@@ -1,4 +1,5 @@
 import type { GpsPoint, RideSession } from '@/types/blacktop';
+import { smoothness } from './cornerMemoryMaths';
 
 /**
  * Corner scoring — derives individual corners from a ride's GPS trace and
@@ -27,6 +28,10 @@ export interface Corner {
   /** The middle of it, for road ratings (map/lib/roadRatings). */
   lat: number;
   lng: number;
+  /** The way the road ran going in, degrees. */
+  heading: number;
+  /** How smooth, 0 to 100, whatever the speed (cornerMemoryMaths); null with too few fixes to say. */
+  smooth: number | null;
 }
 
 export interface CornerReport {
@@ -117,6 +122,8 @@ export function analyseCorners(ride: Pick<RideSession, 'gpsPoints' | 'distance' 
     let length = 0;
     const startSeg = i;
     let j = i;
+    // How much of the turn is done by the end of each segment, from startSeg on.
+    const done: number[] = [];
     // Grow while the turn keeps going the same way (small wobbles tolerated).
     // A long straight also ends it, so two same-way bends aren't one corner.
     let straightRun = 0;
@@ -126,6 +133,7 @@ export function analyseCorners(ride: Pick<RideSession, 'gpsPoints' | 'distance' 
       if (Math.sign(d) !== sign && Math.abs(d) > 6) break;
       arc += Math.abs(d) * (Math.sign(d) === sign ? 1 : 0);
       length += segs[j].len;
+      done.push(arc);
       j++;
       if (Math.abs(d) >= 2) {
         straightRun = 0;
@@ -145,6 +153,11 @@ export function analyseCorners(ride: Pick<RideSession, 'gpsPoints' | 'distance' 
       const entrySpeed = speeds[0] ?? 0;
       const exitSpeed = speeds[speeds.length - 1] ?? 0;
       const apexSpeed = Math.min(...speeds);
+      // The turning itself, without the road before and after that the slice takes in: where a tenth of it is
+      // done to where nine tenths are, and its middle where half is.
+      const segAt = (share: number) => segs[Math.min(j, startSeg + Math.max(0, done.findIndex((a) => a >= arc * share)))];
+      const middle = pts[segAt(0.5).to];
+      const turning = pts.slice(segAt(0.1).from, segAt(0.9).to + 1);
       const maxLean = Math.max(0, ...slice.map((p) => Math.abs(p.leanAngle ?? 0)));
 
       if (Math.max(...speeds) >= MIN_SPEED_MPH) {
@@ -160,8 +173,10 @@ export function analyseCorners(ride: Pick<RideSession, 'gpsPoints' | 'distance' 
           maxLean: Math.round(maxLean),
           score: scoreCorner({ arc, radius, entrySpeed, apexSpeed, exitSpeed, maxLean }),
           atSec: Math.max(0, Math.round((slice[0].timestamp - startTs) / 1000)),
-          lat: slice[slice.length >> 1].lat,
-          lng: slice[slice.length >> 1].lng,
+          lat: middle.lat,
+          lng: middle.lng,
+          heading: Math.round(segAt(0.1).brg),
+          smooth: smoothness(turning.map((p) => Math.max(0, p.speed || 0)), turning.map((p) => p.leanAngle ?? 0)),
         });
         totalArc += arc;
       }
