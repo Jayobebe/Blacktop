@@ -144,6 +144,8 @@ function toMemberInfo(m: MemberRow, leaderId: string | null | undefined, convoyI
     stationaryTime: live?.stationaryTime ?? 0,
     currentLat: live?.currentLat ?? null,
     currentLng: live?.currentLng ?? null,
+    heading: live?.heading ?? null,
+    heardAt: live?.heardAt ?? 0,
   };
 }
 

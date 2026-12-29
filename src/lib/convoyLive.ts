@@ -18,6 +18,10 @@ export interface LiveStats {
   stationaryTime: number;
   currentLat: number | null;
   currentLng: number | null;
+  /** The way they're going (degrees from north), so other phones can carry their pin on between updates. */
+  heading?: number | null;
+  /** When this phone heard it (ms). */
+  heardAt?: number;
 }
 
 interface Wire {
@@ -28,6 +32,8 @@ interface Wire {
   w: number;
   lat: number | null;
   lng: number | null;
+  /** Heading; not sent by apps before 2026-12-29. */
+  h?: number | null;
 }
 
 /** A channel dropped and picked straight up again (ride screen to lobby) is the same one. */
@@ -82,6 +88,8 @@ function take(p: Partial<Wire> | null | undefined) {
     // A rider who has lost GPS stays where they were last.
     currentLat: lat !== null && lng !== null ? lat : (before?.currentLat ?? null),
     currentLng: lat !== null && lng !== null ? lng : (before?.currentLng ?? null),
+    heading: typeof p.h === 'number' && Number.isFinite(p.h) ? ((p.h % 360) + 360) % 360 : null,
+    heardAt: Date.now(),
   };
   heard.set(p.u, stats);
   onStats?.(p.u, stats);
@@ -138,7 +146,7 @@ export function holdConvoyLive(convoyId: string): () => void {
 /** This rider's own figures, to the convoy (and to this phone's own member list). */
 export function sendConvoyLive(convoyId: string, userId: string, s: LiveStats) {
   if (channelConvoy !== convoyId || !channel) return;
-  const payload: Wire = { u: userId, s: s.currentSpeed, t: s.topSpeed, d: s.distanceDriven, w: s.stationaryTime, lat: s.currentLat, lng: s.currentLng };
+  const payload: Wire = { u: userId, s: s.currentSpeed, t: s.topSpeed, d: s.distanceDriven, w: s.stationaryTime, lat: s.currentLat, lng: s.currentLng, h: s.heading ?? null };
   take(payload);
   // Not joined, the client would post it over HTTP instead: the next one is seconds away.
   if (joined) void channel.send({ type: 'broadcast', event: 'stats', payload });

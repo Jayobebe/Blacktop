@@ -55,6 +55,10 @@ export interface ConvoyMemberInfo {
   stationaryTime?: number; // seconds at 0 speed
   currentLat?: number | null;
   currentLng?: number | null;
+  /** The way they're going, degrees from north; null when stopped or their app doesn't say. */
+  heading?: number | null;
+  /** When this phone heard it (ms), so the same update isn't taken for a new one. */
+  heardAt?: number;
   maxLean?: number; // deepest lean angle this ride (degrees)
   maxGForce?: number; // peak total G magnitude this ride
   cornerScore?: number; // corner report score this ride (0-100)

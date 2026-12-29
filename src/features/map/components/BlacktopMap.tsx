@@ -150,6 +150,7 @@ import { resolveWhat3WordsResult, W3W_RESULT_PREFIX } from '@/lib/what3words';
 import { noteLocationGranted } from '@/lib/locationGrant';
 import { ParkedSpotPin } from './ParkedSpotPin';
 import { glideMarker } from '@/lib/markerGlide';
+import { LivePins, memberSpot } from '@/lib/livePins';
 import { contrastText } from '@/lib/contrastText';
 import { PixelLoader } from '@/components/PixelLoader';
 
@@ -1251,6 +1252,20 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     /** Nothing under `dead`: noise in the GPS speed isn't braking. */
     const past = (v: number, dead: number) => Math.sign(v) * Math.max(0, Math.abs(v) - dead);
     const BLEND_MS = 900;
+    // A finger on the map (or the wheel turning) has the camera: moving it every frame resets MapLibre's
+    // gestures, so until 2026-12-29 a rider on the move couldn't drag the map at all.
+    const fingers = new Set<number>();
+    let wheelAt = 0;
+    const canvasBox = map.getCanvasContainer();
+    const onDown = (e: PointerEvent) => void fingers.add(e.pointerId);
+    const onUp = (e: PointerEvent) => {
+      if (fingers.delete(e.pointerId)) kickFollowRef.current();
+    };
+    const onWheel = () => (wheelAt = Date.now());
+    canvasBox.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    canvasBox.addEventListener("wheel", onWheel, { passive: true });
     const turn = (a: number, b: number) => ((((b - a) % 360) + 540) % 360) - 180;
     const frame = (now: number) => {
       raf = 0;
@@ -1275,6 +1290,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         !returnStopRef.current &&
         t - lastInteractionAtRef.current >= LOCATE_RESUME_DELAY_MS &&
         !(freePanRef.current && !destinationRef.current) &&
+        !fingers.size &&
+        t - wheelAt > 250 &&
         !map.isMoving(); // another camera move (or a hand) has it; the loop glides back once it ends
       if (!canFollow) {
         following = false;
@@ -1397,6 +1414,10 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     map.on("moveend", onResize);
     return () => {
       cancelAnimationFrame(raf);
+      canvasBox.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      canvasBox.removeEventListener("wheel", onWheel);
       map.setCenterClampedToGround(true);
       map.off("resize", onTurned);
       map.off("moveend", onResize);
@@ -1479,6 +1500,10 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   }, [map, destination, accentColor]);
 
   // ── Convoy member markers ──────────────────────────────────────────────────
+  // Carried on between their updates (lib/livePins), along the route being guided when they're on it.
+  const [livePins] = useState(() => new LivePins());
+  useEffect(() => livePins.setActive(isVisible !== false), [livePins, isVisible]);
+  useEffect(() => livePins.setRoute(route ? (route.geometry.coordinates as [number, number][]) : null), [livePins, route]);
   useEffect(() => {
     if (!map) return;
 
@@ -1498,6 +1523,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     memberMarkersRef.current.forEach((entry, userId) => {
       if (!visibleIds.has(userId)) {
         entry.marker.remove();
+        livePins.drop(userId);
         memberMarkersRef.current.delete(userId);
       }
     });
@@ -1514,18 +1540,17 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           .addTo(map);
         entry = { marker, el };
         memberMarkersRef.current.set(member.userId, entry);
-      } else {
-        // Positions arrive every few seconds: glide between them rather than hop.
-        glideMarker(entry.marker, member.currentLng, member.currentLat);
       }
+      livePins.heard(member.userId, entry.marker, memberSpot(member));
 
       applyMemberMarkerStyle(entry.el, member.name, colorStyles, isSpeaking);
     });
-  }, [map, convoyMembers, mapPresentUserIds, speakingUsers, user?.id]);
+  }, [map, convoyMembers, mapPresentUserIds, speakingUsers, user?.id, livePins]);
 
   useEffect(() => {
     const markers = memberMarkersRef.current;
     return () => {
+      livePins.stop();
       markers.forEach((entry) => entry.marker.remove());
       markers.clear();
     };

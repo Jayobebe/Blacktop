@@ -16,8 +16,8 @@ import { getMemberColorStyles } from '@/lib/memberColors';
 import { isThermal } from '@/lib/thermal';
 import { tr } from '@/lib/i18n';
 import { PEAK_HIDDEN } from '@/features/ride';
-import { glideMarker } from '@/lib/markerGlide';
-import { END_EVENT, LIVE_EVENT, RIDER_EVENT, SEND_EVERY_MS, SLOW_EVERY_MS, spectateChannelName, type LiveRide } from '@/features/spectate/lib/live';
+import { FollowCam, LivePins, easeBearing } from '@/lib/livePins';
+import { END_EVENT, LIVE_EVENT, RIDER_EVENT, spectateChannelName, type LiveRide } from '@/features/spectate/lib/live';
 import { PageTips } from '@/features/guide';
 import { RiderSwitch } from '@/features/spectate/components/RiderSwitch';
 
@@ -26,6 +26,11 @@ const QUIET_MS = 20_000;
 const TRAIL_MAX = 900;
 /** The leader's ride from an older app, which doesn't say who sent it. */
 const LEADER = 'leader';
+
+/** An update as the pins take it (lib/livePins); a paused rider isn't carried on. */
+const spotOf = (r: LiveRide) => ({ lat: r.lat, lng: r.lng, speed: r.paused ? 0 : r.speed * 0.44704, heading: r.heading, at: r.at });
+/** The followed rider's arrow, among the pins. */
+const FOCUS = 'focus';
 
 /** Who each convoy's spectator was following, so coming back carries on with the same rider. */
 const lastFollowing = new Map<string, string>();
@@ -80,6 +85,22 @@ export default function Spectate() {
   const focusRef = useRef(focusKey);
   focusRef.current = focusKey;
 
+  // Every rider carried on between their updates; the followed one's arrow turns with them and the camera rides along.
+  const camRef = useRef<FollowCam | null>(null);
+  const turnRef = useRef(0);
+  const [livePins] = useState(
+    () =>
+      new LivePins((_t, dt) => {
+        const at = livePins.at(FOCUS);
+        if (!at || !markerRef.current) return false;
+        const heading = livePins.heading(FOCUS);
+        if (heading != null) turnRef.current = easeBearing(turnRef.current, heading, dt || 0.016, 0.3);
+        markerRef.current.setRotation(turnRef.current);
+        markerRef.current.getElement().classList.toggle('spectate-marker-dir', heading != null);
+        return followRef.current ? !!camRef.current?.step(at, heading, dt) : false;
+      }),
+  );
+
   // The map.
   useEffect(() => {
     if (!box.current) return;
@@ -95,11 +116,15 @@ export default function Spectate() {
           style,
           center: [0, 20],
           zoom: 2,
+          pitch: 45,
           pixelRatio: MAP_PIXEL_RATIO,
           attributionControl: false,
           fadeDuration: isThermal() ? 0 : 300,
         });
         mapRef.current = map;
+        camRef.current = new FollowCam(map);
+        map.touchZoomRotate.enable({ around: 'center' });
+        map.scrollZoom.enable({ around: 'center' });
         const stop = (e: { originalEvent?: unknown }) => {
           if (!e.originalEvent) return;
           followRef.current = false;
@@ -122,6 +147,9 @@ export default function Spectate() {
       });
     return () => {
       cancelled = true;
+      livePins.stop();
+      camRef.current?.remove();
+      camRef.current = null;
       markerRef.current?.remove();
       markerRef.current = null;
       pins.forEach((p) => p.marker.remove());
@@ -136,7 +164,9 @@ export default function Spectate() {
     if (!id || !user?.id) return;
     const ch = supabase.channel(spectateChannelName(id), { config: { broadcast: { self: false }, presence: { key: user.id } } });
     channelRef.current = ch;
-    const take = (payload: LiveRide, key: string) => {
+    const take = (sent: LiveRide, key: string) => {
+      // By this phone's clock: theirs may be minutes out.
+      const payload = { ...sent, at: Date.now() };
       setRiders((r) => ({ ...r, [key]: payload }));
       const trail = trails.current.get(key) ?? [];
       const last = trail[trail.length - 1];
@@ -193,6 +223,7 @@ export default function Spectate() {
     for (const [key, p] of pins) {
       if (!riders[key] || key === focusKey) {
         p.marker.remove();
+        livePins.drop(key);
         pins.delete(key);
       }
     }
@@ -207,9 +238,8 @@ export default function Spectate() {
         outer.addEventListener('click', () => setFocus(key));
         pin = { el, marker: new maplibregl.Marker({ element: outer }).setLngLat([r.lng, r.lat]).addTo(map) };
         pins.set(key, pin);
-      } else {
-        glideMarker(pin.marker, r.lng, r.lat, SLOW_EVERY_MS - 300);
       }
+      livePins.heard(key, pin.marker, spotOf(r));
       const c = getMemberColorStyles(r.color);
       pin.el.textContent = (r.name.trim()[0] || '?').toUpperCase();
       pin.el.style.backgroundColor = c.bg;
@@ -217,7 +247,7 @@ export default function Spectate() {
       pin.el.style.color = c.text;
       pin.el.setAttribute('aria-label', tr("Follow {0}", [r.name || tr("Rider")]));
     }
-  }, [riders, focusKey]);
+  }, [riders, focusKey, livePins]);
 
   // The rider being followed: the arrow, their trail and the follow camera.
   const lastFocus = useRef<string | null>(null);
@@ -235,30 +265,19 @@ export default function Spectate() {
       el.innerHTML = '<span></span>';
       markerRef.current = new maplibregl.Marker({ element: el, rotationAlignment: 'map' }).setLngLat(at).addTo(map);
       map.jumpTo({ center: at, zoom: 15.5 });
-    } else if (switched) {
-      markerRef.current.setLngLat(at);
-    } else {
-      // Updates come every 2 s: glide in step with the camera rather than hop.
-      glideMarker(markerRef.current, at[0], at[1], SEND_EVERY_MS - 200, 'linear');
     }
-    markerRef.current.setRotation(live.heading ?? 0);
-    markerRef.current.getElement().classList.toggle('spectate-marker-dir', live.heading != null);
+    if (switched) {
+      livePins.drop(FOCUS);
+      camRef.current?.letGo();
+      turnRef.current = live.heading ?? 0;
+    }
+    livePins.heard(FOCUS, markerRef.current, spotOf(live));
     if (switched && !followRef.current) {
       // Moving to someone else brings the map back to following.
       followRef.current = true;
       setFollow(true);
     }
-    if (followRef.current) {
-      map.easeTo({
-        center: at,
-        ...(live.heading != null ? { bearing: live.heading } : {}),
-        pitch: 45,
-        duration: isThermal() ? 0 : switched ? 700 : SEND_EVERY_MS - 200,
-        easing: switched ? undefined : (t) => t,
-        essential: true,
-      });
-    }
-  }, [live, focusKey]);
+  }, [live, focusKey, livePins]);
 
   const step = (by: number) => {
     if (order.length < 2 || !focusKey) return;
@@ -396,6 +415,7 @@ export default function Spectate() {
             followRef.current = true;
             setFollow(true);
             mapRef.current?.easeTo({ center: [live.lng, live.lat], zoom: 15.5, bearing: live.heading ?? 0, pitch: 45, duration: 600 });
+            livePins.kick();
           }}
           className="absolute right-[calc(1rem+var(--safe-right))] top-1/2 h-12 px-4 rounded-2xl frost-accent flex items-center gap-2 text-sm font-semibold touch-target"
         >

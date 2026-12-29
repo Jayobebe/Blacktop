@@ -173,11 +173,11 @@ export default function PillionRide() {
   const tipsFree = !confirmRescue && !showMap && rescueRequests.length === 0;
 
   const voiceBank = (
-    <div className="h-full flex items-center gap-3">
+    <div className="h-full flex items-center gap-3 landscape:flex-col landscape:justify-center landscape:text-center">
       <button
         onClick={handleVoice}
         className={cn(
-          'h-full max-h-24 aspect-square rounded-2xl flex items-center justify-center transition-all touch-target shrink-0',
+          'h-full max-h-24 landscape:h-24 aspect-square rounded-2xl flex items-center justify-center transition-all touch-target shrink-0',
           isConnected && !isMuted
             ? 'bg-ptt-active shadow-glow'
             : isConnected
@@ -192,12 +192,12 @@ export default function PillionRide() {
           <MicOff className={cn('w-10 h-10', isConnected ? 'text-accent' : 'text-muted-foreground')} />
         )}
       </button>
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className="min-w-0 flex-1 landscape:flex-none space-y-2">
         <p className="text-sm font-semibold">
           {!isConnected ? tr("Tap to join voice") : isMuted ? tr("Muted · tap to talk") : tr("Live · tap to mute")}
         </p>
         {others.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 landscape:justify-center">
             {others.map((m) => (
               <span
                 key={m.userId}
@@ -232,10 +232,10 @@ export default function PillionRide() {
       <Button onClick={() => react(WAVE)} className="w-full h-12 text-base font-semibold shrink-0">
         <span className="text-xl mr-2">{WAVE}</span>{" "}{tr("Wave")}
       </Button>
-      <div className="min-h-0 flex-1 grid grid-cols-4 gap-2">{REACTIONS.slice(0, 4).map(reactionButton)}</div>
+      <div className="min-h-0 flex-1 grid grid-cols-4 landscape:grid-cols-2 gap-2">{REACTIONS.slice(0, 4).map(reactionButton)}</div>
     </div>
   );
-  const moreBank = <div className="h-full grid grid-cols-4 grid-rows-[minmax(3rem,7rem)] content-center gap-2">{REACTIONS.slice(4).map(reactionButton)}</div>;
+  const moreBank = <div className="h-full grid grid-cols-4 landscape:grid-cols-2 auto-rows-[minmax(3rem,7rem)] landscape:auto-rows-fr content-center landscape:content-stretch gap-2">{REACTIONS.slice(4).map(reactionButton)}</div>;
 
   const rideBank = (
     <div className="h-full flex flex-col gap-2">
@@ -273,7 +273,7 @@ export default function PillionRide() {
   );
 
   return (
-    <div className="h-dvh max-h-dvh overflow-hidden flex flex-col p-3 gap-2 safe-top safe-bottom">
+    <div className="h-dvh max-h-dvh overflow-hidden flex flex-col p-3 gap-2 safe-top safe-bottom short:gap-0">
       <RescueAlert
         requests={rescueRequests}
         isLeader={false}
@@ -292,17 +292,21 @@ export default function PillionRide() {
           { target: '[data-tip="pillion-banks"]', text: tr("Swipe sideways for more: voice, waves and reactions, and who you're riding with.") },
         ]}
       />
+      <PageTips page="pillion-call" when={tipsFree} tips={[{ target: '.note-call', text: tr("When a card lights up, it's time to call it out.") }]} />
       <PageTips
         page="pillion-with"
         when={tipsFree}
         tips={[{ target: '[data-tip="pillion-with"]', text: tr("This ride goes in your History too, on yellow paper with the vehicle you rode in. It never counts as your own riding.") }]}
       />
 
+      {/* A phone on its side, or a very small one, has no height to spare for a title: whose convoy it is goes on the map. */}
+      <div className="short:hidden [@media(max-height:620px)]:hidden">
       <PageHeader
-        title={tr("Pillion")}
+        title={tr("Passenger")}
         subtitle={`${leader ? tr("{0}'s convoy", [leader.name]) : tr("Convoy")} · ${convoy.members.length === 1 ? tr("1 rider") : tr("{0} riders", [convoy.members.length])}`}
         backTo={false}
       />
+      </div>
 
       {/* Thirds: the map, the pace notes, the buttons (side by side in landscape). */}
       <div className="min-h-0 flex-1 flex flex-col landscape:flex-row gap-2">
@@ -310,14 +314,14 @@ export default function PillionRide() {
           fallback={
             <>
               <div className="min-h-0 flex-1 rounded-3xl border border-border/60 bg-card" />
-              <div className="min-h-0 flex-1 pt-1 pb-5"><div className="h-full rounded-3xl frost border border-border/60" /></div>
+              <div className="min-h-0 flex-1 landscape:flex-[1.15] pt-1 pb-5 short:pt-0"><div className="h-full rounded-3xl frost border border-border/60" /></div>
             </>
           }
         >
           <PassengerPanels mapOpen={showMap} onOpenMap={() => setShowMap(true)} onCloseMap={() => setShowMap(false)} leaderName={leader && leader.userId !== userId ? leader.name : null} />
         </Suspense>
 
-        <div className="min-h-0 flex-1 flex flex-col gap-2">
+        <div className="min-h-0 flex-1 flex flex-col gap-2 landscape:flex-none landscape:w-[15rem] [@media(max-height:620px)_and_(orientation:portrait)]:flex-[1.45]">
           <ControlBanks banks={REACTIONS.length > 4 ? [voiceBank, reactBank, moreBank, rideBank] : [voiceBank, reactBank, rideBank]} labels={REACTIONS.length > 4 ? [tr("Voice"), tr("Reactions"), tr("More"), tr("Ride")] : [tr("Voice"), tr("Reactions"), tr("Ride")]} />
           {/* Rescue is never swiped away. */}
           <HoldRescueButton
@@ -325,7 +329,7 @@ export default function PillionRide() {
             onTap={hasPendingRescue ? handleRescue : undefined}
             fill="bg-[hsl(var(--burn)/0.25)]"
             className={cn(
-              'w-full h-14 shrink-0 rounded-2xl text-base font-semibold border-2 bg-transparent',
+              'w-full h-14 shrink-0 rounded-2xl text-base landscape:px-2 landscape:text-sm font-semibold border-2 bg-transparent',
               hasPendingRescue
                 ? 'border-[hsl(var(--burn))] text-[hsl(var(--burn))] animate-pulse'
                 : 'border-[hsl(var(--burn)/0.7)] text-[hsl(var(--burn))]',
@@ -356,6 +360,21 @@ function ControlBanks({ banks, labels }: { banks: ReactNode[]; labels: string[] 
     const el = box.current;
     if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
   };
+  // Turning the phone changes a bank's width: stay on the one that was showing, never between two.
+  const atRef = useRef(at);
+  atRef.current = at;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      el.scrollLeft = atRef.current * width;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const go = (i: number) => {
     const el = box.current;
     if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });

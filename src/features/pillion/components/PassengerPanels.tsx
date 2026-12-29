@@ -23,10 +23,10 @@ export default function PassengerPanels({
   const line = useMemo(() => notes.line, [notes.line]);
   return (
     <>
-      <div className="min-h-0 flex-1 landscape:h-full">
+      <div className="min-h-0 min-w-0 flex-1 landscape:h-full">
         <PassengerMap expanded={mapOpen} onExpand={onOpenMap} onClose={onCloseMap} route={line} />
       </div>
-      <div data-tip="pillion-notes" className="min-h-0 flex-1 landscape:h-full pt-1 pb-5">
+      <div data-tip="pillion-notes" className="min-h-0 min-w-0 flex-1 landscape:flex-[1.15] landscape:h-full pt-1 pb-5 short:pt-0">
         <PacenoteDeck data={notes} leaderName={leaderName} />
       </div>
     </>

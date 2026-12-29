@@ -22,7 +22,8 @@ import { getMemberColorStyles } from '@/lib/memberColors';
 import { formatDistance, formatSpeed, getDistanceLabel, getSpeedLabel } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { glideMarker } from '@/lib/markerGlide';
+import { FollowCam, LivePins, easeBearing, memberSpot, stillMotion } from '@/lib/livePins';
+import { RiderTrack } from '@/features/map/lib/riderTrack';
 import { PEAK_HIDDEN, usePeaksHidden } from '@/features/ride';
 import { RiderSwitch } from '@/features/spectate/components/RiderSwitch';
 import { MapSearchBar } from '@/features/map/components/MapSearchBar';
@@ -139,6 +140,42 @@ export default function PassengerMap({
     };
   }, [map]);
 
+  // One loop moves every pin and the camera (lib/livePins): the bike from this phone's own fixes, the
+  // others carried on between their updates, along the convoy's route when they're on it.
+  const cam = useRef<FollowCam | null>(null);
+  const bikeRef = useRef<{ marker: maplibregl.Marker; track: RiderTrack; turn: number } | null>(null);
+  const [livePins] = useState(
+    () =>
+      new LivePins((t, dt) => {
+        const b = bikeRef.current;
+        let busy = false;
+        let bikeAt: { lat: number; lng: number } | null = null;
+        if (b?.track.hasFix) {
+          bikeAt = stillMotion() ? b.track.latest! : b.track.step(t);
+          const facing = b.track.heading;
+          if (facing != null) b.turn = easeBearing(b.turn, facing, dt || 0.016, 0.3);
+          b.marker.setLngLat([bikeAt.lng, bikeAt.lat]).setRotation(b.turn);
+          b.marker.getElement().classList.toggle('spectate-marker-dir', facing != null);
+          busy = !stillMotion() && !b.track.settled(t);
+        }
+        if (pickRef.current || Date.now() - touchedAtRef.current < HOLD_AFTER_TOUCH_MS) {
+          cam.current?.letGo();
+          return busy;
+        }
+        const who = focusRef.current;
+        const at = who === BIKE ? bikeAt : (livePins.at(who) ?? bikeAt);
+        const heading = who === BIKE || !livePins.at(who) ? (b?.track.heading ?? null) : livePins.heading(who);
+        return (at && cam.current?.step(at, heading, dt)) || busy;
+      }),
+  );
+  useEffect(() => livePins.setRoute(route), [livePins, route]);
+  // Left alone after a pan, or following someone else: the camera takes over again even with nothing moving.
+  useEffect(() => {
+    livePins.kick();
+    const t = window.setInterval(livePins.kick, 1000);
+    return () => window.clearInterval(t);
+  }, [livePins, focus]);
+
   // Every other rider in the convoy, as on a rider's map: their first letter in their colour, glowing while they talk.
   useEffect(() => {
     if (!map) return;
@@ -150,6 +187,7 @@ export default function PassengerMap({
     pins.current.forEach((p, id) => {
       if (!keep.has(id)) {
         p.marker.remove();
+        livePins.drop(id);
         pins.current.delete(id);
       }
     });
@@ -164,9 +202,8 @@ export default function PassengerMap({
         box.addEventListener('click', () => setFocus(m.userId));
         p = { el, marker: new maplibregl.Marker({ element: box }).setLngLat([m.currentLng, m.currentLat]).addTo(map) };
         pins.current.set(m.userId, p);
-      } else {
-        glideMarker(p.marker, m.currentLng, m.currentLat);
       }
+      livePins.heard(m.userId, p.marker, memberSpot(m));
       const c = getMemberColorStyles(m.accentColor);
       const talking = speaking.has(m.userId);
       p.el.textContent = (m.name.trim()[0] || '?').toUpperCase();
@@ -177,12 +214,7 @@ export default function PassengerMap({
       p.el.style.boxShadow = followed ? '0 0 0 3px white, 0 0 0 6px rgb(0 0 0 / 0.5)' : talking ? c.glow : 'none';
       p.el.style.transform = followed || talking ? 'scale(1.15)' : 'scale(1)';
     }
-    // Following a rider: the camera goes with their updates (every few seconds), gliding at their pace.
-    const target = shown.find((m) => m.userId === focus);
-    if (target && Date.now() - touchedAtRef.current >= HOLD_AFTER_TOUCH_MS) {
-      map.easeTo({ center: [target.currentLng, target.currentLat], duration: isThermal() ? 0 : 1200, essential: true });
-    }
-  }, [map, members, speaking, user?.id, focus]);
+  }, [map, members, speaking, user?.id, focus, livePins]);
 
   useEffect(() => {
     const all = pins.current;
@@ -196,12 +228,9 @@ export default function PassengerMap({
   useEffect(() => {
     if (!box.current) return;
     let map: maplibregl.Map | null = null;
-    let bike: maplibregl.Marker | null = null;
     let cancelled = false;
     let watchId: number | null = null;
-    let touchedAt = 0;
     let last: { lat: number; lng: number } | null = null;
-    let lastFixAt = 0;
     const trail: [number, number][] = [];
     const start = getLastView();
 
@@ -221,11 +250,12 @@ export default function PassengerMap({
           fadeDuration: isThermal() ? 0 : 300,
         });
         setMap(map);
+        cam.current = new FollowCam(map);
         // Zooming keeps the bike in the middle, so it never takes the map off the follow.
         map.touchZoomRotate.enable({ around: 'center' });
         map.scrollZoom.enable({ around: 'center' });
         const hold = (e: { originalEvent?: unknown }) => {
-          if (e.originalEvent) touchedAt = touchedAtRef.current = Date.now();
+          if (e.originalEvent) touchedAtRef.current = Date.now();
         };
         map.on('dragstart', hold);
         map.on('rotatestart', hold);
@@ -249,47 +279,34 @@ export default function PassengerMap({
             setHere(here);
             const mps = pos.coords.speed;
             const moving = (mps ?? 0) >= HEADING_SPEED;
-            const heading = pos.coords.heading;
-            const facing = moving && heading != null && Number.isFinite(heading) ? heading : null;
             if (mps != null && Number.isFinite(mps)) {
               const mph = mps * MS_TO_MPH;
               setSpeed(mph);
               setMaxSpeed((m) => Math.max(m, mph));
             }
-            const gap = lastFixAt ? Math.min(2000, Math.max(250, Date.now() - lastFixAt)) : 1000;
-            lastFixAt = Date.now();
             const first = !last;
+            if (!bikeRef.current) {
+              const el = document.createElement('div');
+              el.className = 'spectate-marker';
+              el.innerHTML = '<span></span>';
+              const marker = new maplibregl.Marker({ element: el, rotationAlignment: 'map', subpixelPositioning: true }).setLngLat([here.lng, here.lat]).addTo(map);
+              bikeRef.current = { marker, track: new RiderTrack(), turn: pos.coords.heading ?? 0 };
+              // Far from where the map opened: there at once, not a glide across the country.
+              if (!pickRef.current && focusRef.current === BIKE) map.jumpTo({ center: [here.lng, here.lat], ...(map.getZoom() < 12 ? { zoom: 15.5 } : {}) });
+            }
+            bikeRef.current.track.fix(here.lat, here.lng, Date.now(), mps, pos.coords.heading, pos.coords.accuracy);
+            livePins.kick();
             if (!first && !moving && last && metres(last, here) < MIN_MOVE_M) return;
             if (last) setDistance((d) => d + metres(last!, here) * M_TO_MI);
             last = here;
 
-            // The bike: the spectate arrow, gliding over the gap between fixes, and its trail.
+            // The bike's trail.
             trail.push([here.lng, here.lat]);
             if (trail.length > TRAIL_MAX) trail.shift();
             (map.getSource('passenger-trail') as maplibregl.GeoJSONSource | undefined)?.setData({
               type: 'Feature',
               properties: {},
               geometry: { type: 'LineString', coordinates: trail },
-            });
-            if (!bike) {
-              const el = document.createElement('div');
-              el.className = 'spectate-marker';
-              el.innerHTML = '<span></span>';
-              bike = new maplibregl.Marker({ element: el, rotationAlignment: 'map' }).setLngLat([here.lng, here.lat]).addTo(map);
-            } else {
-              glideMarker(bike, here.lng, here.lat, gap, 'linear');
-            }
-            if (facing != null) bike.setRotation(facing);
-            bike.getElement().classList.toggle('spectate-marker-dir', facing != null);
-
-            if (Date.now() - touchedAt < HOLD_AFTER_TOUCH_MS || focusRef.current !== BIKE || pickRef.current) return;
-            map.easeTo({
-              center: [here.lng, here.lat],
-              ...(first && map.getZoom() < 12 ? { zoom: 15.5 } : {}),
-              ...(facing != null ? { bearing: facing } : {}),
-              duration: first || isThermal() ? 0 : gap,
-              easing: (t) => t,
-              essential: true,
             });
             saveLastView({ ...here, zoom: map.getZoom() });
           },
@@ -303,7 +320,11 @@ export default function PassengerMap({
     return () => {
       cancelled = true;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-      bike?.remove();
+      livePins.stop();
+      cam.current?.remove();
+      cam.current = null;
+      bikeRef.current?.marker.remove();
+      bikeRef.current = null;
       map?.remove();
       map = null;
       setMap(null);
@@ -420,6 +441,9 @@ export default function PassengerMap({
                 <span className="text-[10px] font-semibold text-white/70 ml-1">{speedUnit}</span>
               </p>
             </div>
+          )}
+          {leader && (
+            <p className="pointer-events-none absolute top-2 right-2 z-10 hidden max-w-[55%] truncate rounded-lg bg-black/55 px-2 py-1 text-[11px] font-semibold text-white/90 short:block [@media(max-height:620px)]:block">{tr("{0}'s convoy", [leader.name])}</p>
           )}
           <button type="button" data-tip="pillion-map" onClick={onExpand} aria-label={tr("Open the map")} className="absolute inset-0 z-20" />
           <p className="pointer-events-none absolute bottom-1 right-2 z-10 text-[8px] text-white/45">{tr("© OpenStreetMap, OpenFreeMap")}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useConvoyState } from '@/features/convoy';
 import { fetchRouteThroughStops, type RouteResult } from '@/features/map/lib/routing';
 import { findSharedRoute, onSharedRoute, waitForSharedRoute } from '@/features/map/lib/sharedRoute';
@@ -118,8 +118,9 @@ export function usePassengerPacenotes(): PassengerNotes {
   const notes = useMemo(() => buildPacenotes(nav), [nav]);
 
   // Where the bike is on them; off the line for three fixes in a row, ask again.
+  // (Before the screen is drawn: a new route counted from the old one's distance flashed the wrong card.)
   const [along, setAlong] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!nav || !fix) return;
     const snap = snapToRoute(nav, fix, hintRef.current);
     if (snap.offset < OFF_M) {

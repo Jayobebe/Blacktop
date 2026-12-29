@@ -691,6 +691,19 @@ let stillHereAt = 0;
 let stillHereConvoy: string | null = null;
 let releaseConvoyLive: (() => void) | null = null;
 
+/** The way the ride is going (degrees from north), over its last few metres; null barely moving. */
+function rideHeading(): number | null {
+  const pts = rideState.gpsPoints;
+  const here = pts[pts.length - 1];
+  if (!here || rideState.currentSpeed < 6) return null;
+  for (let i = pts.length - 2; i >= Math.max(0, pts.length - 6); i--) {
+    const n = (here.lat - pts[i].lat) * 111_320;
+    const e = (here.lng - pts[i].lng) * 111_320 * Math.cos((here.lat * Math.PI) / 180);
+    if (Math.hypot(e, n) >= 8) return Math.round(((Math.atan2(e, n) * 180) / Math.PI + 360) % 360);
+  }
+  return null;
+}
+
 async function syncConvoyStats() {
   const convoyId = currentConvoyId;
   if (!convoyId || !rideState.isActive) return;
@@ -702,6 +715,7 @@ async function syncConvoyStats() {
     stationaryTime: Math.round(stationaryTimeSeconds),
     currentLat: lastPosition?.lat ?? null,
     currentLng: lastPosition?.lng ?? null,
+    heading: rideHeading(),
   };
 
   const user = await sessionUser();

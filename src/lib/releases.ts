@@ -30,6 +30,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29c',
+      version: '1.56',
+      lines: [
+        { icon: 'convoy', text: tr("Other riders' pins move smoothly, along the road with them: on the map, the passenger screen and when you spectate.") },
+        { icon: 'phone', text: tr("The passenger screen fits a phone on its side, and each card lights up when it's time to call the corner.") },
+        { icon: 'map', text: tr("You can drag the map while you're moving.") },
+      ],
+    },
+    {
       id: '2026-12-29b',
       version: '1.55',
       lines: [

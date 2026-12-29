@@ -8,6 +8,8 @@ import { useMapLook } from '@/features/map/hooks/useMapLook';
 import { getMemberColorStyles } from '@/lib/memberColors';
 import { addHazardLayer, setHazardData, useHazards } from '@/features/hazards';
 import { isThermal } from '@/lib/thermal';
+import { RemoteTrack } from '@/lib/remoteTrack';
+import { stillMotion } from '@/lib/livePins';
 import { getLastView } from '@/features/map/lib/lastView';
 
 export interface MiniMapMember {
@@ -16,6 +18,10 @@ export interface MiniMapMember {
   accentColor?: string | null;
   lat: number;
   lng: number;
+  /** m/s, degrees and when it was heard, to carry them on between updates (lib/remoteTrack). */
+  speed?: number | null;
+  heading?: number | null;
+  at: number;
 }
 
 interface Props {
@@ -31,8 +37,6 @@ interface Props {
 }
 
 const ROUTE = 'mini-route';
-/** Other riders' pins glide to each new position over this long (updates come every few seconds). */const GLIDE_MS = 2500;/** Where a gliding pin is now, easing out from where it was to where the rider is. */function pinAt(p: { lng: number; lat: number; fromLng: number; fromLat: number; t0: number }, now: number): [number, number] {  const t = p.t0 ? Math.min(1, (now - p.t0) / GLIDE_MS) : 1;  const k = 1 - (1 - t) * (1 - t);  return [p.fromLng + (p.lng - p.fromLng) * k, p.fromLat + (p.lat - p.fromLat) * k];}
-
 /**
  * The ride screen's mini map (inside RideDial): the Blacktop dark map in a
  * circle, centred on the rider and turned to face the way they're going, with
@@ -45,8 +49,8 @@ export default function RideMiniMap({ position, heading, zoom, route, members, a
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const mapLook = useMapLook(map);
-  // lng / lat is where a rider is; from* and t0 let the pin glide there from where it was (GLIDE_MS).
-  const pins = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; lng: number; lat: number; fromLng: number; fromLat: number; t0: number }>());
+  // Each rider carried on between their updates, as on the big map.
+  const pins = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; track: RemoteTrack; at: { lng: number; lat: number } }>());
   const glideRaf = useRef(0);
   const start = useRef({ position, zoom });
 
@@ -125,7 +129,9 @@ export default function RideMiniMap({ position, heading, zoom, route, members, a
       center: [position.lng, position.lat],
       zoom,
       ...(heading != null ? { bearing: heading } : {}),
-      duration: isThermal() ? 0 : 700,
+      // Steady from one fix to the next (a second apart): eased in and out it pulsed.
+      duration: isThermal() ? 0 : 1000,
+      easing: (t) => t,
       essential: true,
     });
   }, [map, active, position?.lat, position?.lng, heading, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,34 +151,32 @@ export default function RideMiniMap({ position, heading, zoom, route, members, a
       if (!p) {
         const el = document.createElement('div');
         el.className = 'flex h-5 w-5 items-center justify-center rounded-full border-2 text-[9px] font-bold';
-        p = { el, lng: m.lng, lat: m.lat, fromLng: m.lng, fromLat: m.lat, t0: 0, marker: new maplibregl.Marker({ element: el }).setLngLat([m.lng, m.lat]).addTo(map) };
+        p = { el, track: new RemoteTrack(), at: m, marker: new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat([m.lng, m.lat]).addTo(map) };
         pins.current.set(m.userId, p);
-      } else if (p.lng !== m.lng || p.lat !== m.lat) {
-        const now = pinAt(p, performance.now());
-        p.fromLng = now[0];
-        p.fromLat = now[1];
-        p.t0 = performance.now();
-        p.lng = m.lng;
-        p.lat = m.lat;
       }
+      p.track.setRoute(route);
+      p.track.heard(m);
       const c = getMemberColorStyles(m.accentColor ?? undefined);
       p.el.textContent = (m.name.trim()[0] || '?').toUpperCase();
       p.el.style.backgroundColor = c.bg;
       p.el.style.borderColor = c.border;
       p.el.style.color = c.text;
     }
-    placePins();
-    // Glide the pins to their new places over the next few seconds, the map moving or not.
+    // Moved every frame until they're all still; with the dial turned over, just put in place.
     cancelAnimationFrame(glideRaf.current);
-    if (!isThermal() && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      const until = performance.now() + GLIDE_MS;
-      const step = () => {
-        placeRef.current();
-        if (performance.now() < until) glideRaf.current = requestAnimationFrame(step);
-      };
-      glideRaf.current = requestAnimationFrame(step);
-    }
-  }, [map, members]); // eslint-disable-line react-hooks/exhaustive-deps
+    const still = !active || stillMotion();
+    const step = () => {
+      const now = Date.now();
+      let busy = false;
+      pins.current.forEach((p) => {
+        p.at = (still ? p.track.latest : p.track.step(now)) ?? p.at;
+        if (!still && !p.track.settled(now)) busy = true;
+      });
+      placeRef.current();
+      if (busy) glideRaf.current = requestAnimationFrame(step);
+    };
+    step();
+  }, [map, members, active, route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cancelAnimationFrame(glideRaf.current), []);
 
   // A rider outside the circle sits on its rim, faded, in their direction (a radar), not lost off the edge.
@@ -182,9 +186,8 @@ export default function RideMiniMap({ position, heading, zoom, route, members, a
     const cx = box.clientWidth / 2;
     const cy = box.clientHeight / 2;
     const rim = Math.min(cx, cy) - 11;
-    const now = performance.now();
     pins.current.forEach((p) => {
-      const at = pinAt(p, now);
+      const at: [number, number] = [p.at.lng, p.at.lat];
       const pt = map.project(at);
       const dx = pt.x - cx;
       const dy = pt.y - cy;

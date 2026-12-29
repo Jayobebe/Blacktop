@@ -57,6 +57,7 @@ import { GpsStatus, GForceSample } from '@/types/blacktop';
 import { Button } from '@/components/ui/button';
 import { Square, Mic, MicOff, PhoneOff, Phone, Map as MapIcon, Users, Crown, User, Signal, SignalLow, SignalMedium, SignalHigh, Pause, Play, VolumeX, Eye } from 'lucide-react';
 import { formatDuration, formatDistance, formatSpeed, getSpeedLabel, getDistanceLabel } from '@/lib/format';
+import { memberSpot } from '@/lib/livePins';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { getMemberColorStyles } from '@/lib/memberColors';
@@ -1086,7 +1087,7 @@ export default function ActiveRide() {
       position={lastGps ? { lat: lastGps.lat, lng: lastGps.lng } : null}
       members={convoy.members
         .filter((m) => m.userId !== user?.id && Number.isFinite(m.currentLat) && Number.isFinite(m.currentLng))
-        .map((m) => ({ userId: m.userId, name: m.name, accentColor: m.accentColor, lat: m.currentLat as number, lng: m.currentLng as number }))}
+        .map((m) => ({ userId: m.userId, name: m.name, accentColor: m.accentColor, ...memberSpot(m) }))}
       accent={accentColor}
       distanceUnit={settings.distanceUnit}
       rescueAt={rescueRequests.find((r) => r.userId !== user?.id) ?? null}
