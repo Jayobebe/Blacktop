@@ -8,7 +8,7 @@
 import { tr } from '@/lib/i18n';
 import { costName, moneyText, partName } from '@/features/garage/lib/ledger';
 import { kindInfo } from '@/features/binder/lib/kinds';
-import { officialCheckUrl, registerName, type SalePackData } from './pack';
+import { officialCheckUrl, registerName, storyLine, type SalePackData } from './pack';
 
 // A4 at 150 dots an inch.
 const W = 1240;
@@ -279,7 +279,7 @@ export async function makeBrochure(d: SalePackData, url: string, qr: HTMLCanvasE
       title: tr("Parts fitted"),
       rows: d.parts.map((pt) => ({
         left: pt.name || partName(pt.kind),
-        sub: pt.replacedAt ? tr("{0} · fitted {1}, replaced {2}", [partName(pt.kind), day(pt.fittedAt), day(pt.replacedAt)]) : tr("{0} · fitted {1}", [partName(pt.kind), day(pt.fittedAt)]),
+        sub: [pt.replacedAt ? tr("{0} · fitted {1}, replaced {2}", [partName(pt.kind), day(pt.fittedAt), day(pt.replacedAt)]) : tr("{0} · fitted {1}", [partName(pt.kind), day(pt.fittedAt)]), storyLine(pt.story, dist)].filter(Boolean).join(' · '),
         right: dist(pt.fittedKm),
       })),
     });

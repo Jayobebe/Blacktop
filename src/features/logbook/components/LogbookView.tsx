@@ -35,6 +35,8 @@ import { keepPeakTelemetry, PEAK_HIDDEN, usePeaksHidden } from '@/features/ride'
 import { PageTips } from '@/features/guide';
 import { Page, PageTitle, Row, fmtDate } from './BookPage';
 import { useLedgerBook } from './LedgerPages';
+import { partsWithPast } from '@/features/garage/lib/partStory';
+import { readStoryRides } from '@/features/garage/hooks/useStoryRides';
 import { getLedger, vehicleLedger } from '@/features/garage/lib/ledger';
 import { Switch } from '@/components/ui/switch';
 import { removeOwner } from '@/features/binder/lib/binderStore';
@@ -466,7 +468,9 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
   }, [handover?.phase]);
   useEffect(() => () => cancelRef.current?.(), []);
 
-  const beginHandover = () => {
+  const beginHandover = async () => {
+    // What each part has done goes with it: the rides it did it on don't.
+    const storyRides = await readStoryRides(bike.id);
     const prev = getInheritedLog(bike.id);
     // Public Road Privacy: peaks don't leave the phone, not even to the next owner (they read "--").
     const sharePeaks = keepPeakTelemetry(false);
@@ -497,7 +501,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
       ledger: (() => {
         const v = vehicleLedger(getLedger(), bike.id);
         const fills = v.fills.map((f) => ({ ...f, shared: undefined, ...(withCosts ? {} : { paid: 0 }) }));
-        return { power: v.power, tank: v.tank, fills, costs: withCosts ? v.costs.map((c) => ({ ...c, photo: undefined })) : [], parts: v.parts };
+        return { power: v.power, tank: v.tank, fills, costs: withCosts ? v.costs.map((c) => ({ ...c, photo: undefined })) : [], parts: partsWithPast(v, storyRides, stats.odometerKm) };
       })(),
       fromName: myName,
       handedOverAt: Date.now(),
@@ -548,6 +552,11 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
         tips={[
           { target: '[data-tip="logbook-marks"]', text: tr("Tap a sticky note to jump to a section. The ledger keeps fill-ups, costs and parts: pause a ride at the pump and it asks what you put in.") },
         ]}
+      />
+      <PageTips
+        page="logbook-part"
+        when={!handover && !noteOpen && !saleOpen}
+        tips={[{ target: '[data-tip="logbook-part"]', text: tr("Tap a part to see what it's been through: distance, corners each way and track days.") }]}
       />
       <PageTips
         page="logbook-sale"

@@ -31,7 +31,9 @@ import { kmText } from '@/lib/units';
 import { useHomeCountry } from '@/lib/riderCountry';
 import { useSettings } from '@/features/settings';
 import { serviceStatus, type Bike } from '@/features/garage';
-import { ledgerCurrency, ledgerSums, moneyText, useLedger, vehicleLedger } from '@/features/garage/lib/ledger';
+import { ledgerCurrency, ledgerSums, moneyText, useLedger, vehicleLedger, type Part } from '@/features/garage/lib/ledger';
+import { partStory, type StoryRide } from '@/features/garage/lib/partStory';
+import { readStoryRides } from '@/features/garage/hooks/useStoryRides';
 import { useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { docsFor, useBinder } from '@/features/binder/lib/binderStore';
 import { docName } from '@/features/binder/lib/kinds';
@@ -126,9 +128,13 @@ export function SalePackSheet({
   };
 
   const country = check?.country ?? home ?? '';
-  const build = (): SalePackData => {
+  const build = (storyRides: StoryRide[]): SalePackData => {
     const price = parseFloat(choices.price.replace(',', '.'));
     const sums = ledgerSums(vLedger, currency);
+    const storyOf = (p: Part) => {
+      const s = partStory(p, vLedger.parts, storyRides, odometerKm);
+      return { km: Math.round(s.km), corners: s.left + s.right, trackDays: s.trackDays };
+    };
     return {
       v: 1,
       title: bike.name.slice(0, 80),
@@ -158,7 +164,7 @@ export function SalePackSheet({
         : undefined,
       jobs: choices.jobs ? [...jobs].sort((a, b) => b.at - a.at).slice(0, 200).map((j) => ({ title: j.title.slice(0, 80), at: j.at, km: Math.round(j.km) })) : undefined,
       parts: choices.parts
-        ? vLedger.parts.slice(0, 80).map((p) => ({ kind: p.kind, name: p.name.slice(0, 60), fittedAt: p.fittedAt, fittedKm: Math.round(p.fittedKm), replacedAt: p.replacedAt, replacedKm: p.replacedKm != null ? Math.round(p.replacedKm) : undefined }))
+        ? vLedger.parts.slice(0, 80).map((p) => ({ kind: p.kind, name: p.name.slice(0, 60), fittedAt: p.fittedAt, fittedKm: Math.round(p.fittedKm), replacedAt: p.replacedAt, replacedKm: p.replacedKm != null ? Math.round(p.replacedKm) : undefined, story: choices.partStories ? storyOf(p) : undefined }))
         : undefined,
       costs: choices.costs && sums.costSpent > 0 ? { currency, total: Math.round(sums.costSpent), byCategory: sums.byCategory.map((c) => ({ key: c.key, amount: Math.round(c.amount) })) } : undefined,
       documents: choices.documents ? docs.slice(0, 20).map((d) => ({ kind: d.kind, name: docName(d, country || null).slice(0, 60), expires: d.expires })) : undefined,
@@ -171,7 +177,7 @@ export function SalePackSheet({
     if (demoBlocked()) return;
     setBusy('publish');
     try {
-      const data = build();
+      const data = build(choices.parts && choices.partStories ? await readStoryRides(bike.id) : []);
       const rest = JSON.stringify({ ...data, photos: [] }).length;
       data.photos = await fitPhotos(photos, rest, PACK_BUDGET);
       rememberChoices(bike.id, choices);
@@ -292,6 +298,7 @@ export function SalePackSheet({
     { key: 'services', label: tr("Service history"), hint: tr("{0} services tracked", [bike.maintenance.length]), show: bike.maintenance.length > 0 },
     { key: 'jobs', label: tr("Job records"), hint: tr("{0} in the logbook", [jobs.length]), show: jobs.length > 0 },
     { key: 'parts', label: tr("Parts fitted"), hint: tr("{0} in the ledger", [vLedger.parts.length]), show: vLedger.parts.length > 0 },
+    { key: 'partStories', label: tr("What the parts have done"), hint: tr("Distance, corners and track days for each"), show: vLedger.parts.length > 0 && choices.parts },
     { key: 'costs', label: tr("What it cost"), hint: tr("Totals by kind, no receipts"), show: vLedger.costs.length > 0 },
     { key: 'documents', label: tr("Documents"), hint: tr("Names and dates only, never numbers or photos"), show: docs.length > 0 },
     { key: 'plate', label: tr("Registration plate"), hint: plate ?? '', show: !!plate },

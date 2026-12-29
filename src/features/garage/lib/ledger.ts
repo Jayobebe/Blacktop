@@ -15,6 +15,7 @@ import { tr } from '@/lib/i18n';
 import { DEMO_BIKE_ID, isDemoModeActive, onDemoModeChange } from '@/lib/demoMode';
 import { getExperience } from '@/features/experience/lib/profile';
 import type { VehicleType } from '@/features/experience/lib/vehicles';
+import type { PartPast } from './partStory';
 
 export type Power = 'fuel' | 'electric' | 'none';
 export type FuelType = 'unleaded' | 'super' | 'diesel' | 'premium_diesel' | 'lpg' | 'home' | 'ac' | 'dc';
@@ -73,6 +74,8 @@ export interface Part {
   replacedKm?: number;
   /** Told once it passed 90 % (so it's said once). */
   warned?: boolean;
+  /** What it had done for the keepers before this one (lib/partStory), from a hand-over. */
+  before?: PartPast;
 }
 export interface VehicleLedger {
   power?: Power;
@@ -173,7 +176,13 @@ export function importVehicleLedger(bikeId: string, raw: unknown): void {
     .map((c) => ({ id: newId(), at: num(c.at), category: c.category, amount: num(c.amount), currency: txt(c.currency, 3) ?? 'GBP', note: txt(c.note, 60) }));
   const parts: Part[] = list<Part>(r.parts, 100)
     .filter((p) => p && PART_KINDS.includes(p.kind))
-    .map((p) => ({ id: newId(), kind: p.kind, name: txt(p.name, 50) ?? '', fittedAt: num(p.fittedAt), fittedKm: num(p.fittedKm), lifeKm: p.lifeKm ? num(p.lifeKm) : undefined, replacedAt: p.replacedAt ? num(p.replacedAt) : undefined, replacedKm: p.replacedKm ? num(p.replacedKm) : undefined }));
+    .map((p) => ({ id: newId(), kind: p.kind, name: txt(p.name, 50) ?? '', fittedAt: num(p.fittedAt), fittedKm: num(p.fittedKm), lifeKm: p.lifeKm ? num(p.lifeKm) : undefined, replacedAt: p.replacedAt ? num(p.replacedAt) : undefined, replacedKm: p.replacedKm ? num(p.replacedKm) : undefined, before: past(p.before) }));
+  const past = (x: unknown): PartPast | undefined => {
+    if (!x || typeof x !== 'object') return undefined;
+    const o = x as Partial<PartPast>;
+    const n = (v: unknown) => Math.max(0, Math.round(num(v)));
+    return { rides: n(o.rides), left: n(o.left), right: n(o.right), trackDays: n(o.trackDays), laps: n(o.laps) };
+  };
   const power = r.power === 'fuel' || r.power === 'electric' || r.power === 'none' ? r.power : undefined;
   updateVehicleLedger(bikeId, () => ({ power, tank: r.tank ? num(r.tank) : undefined, fills: fills.sort((a, b) => a.at - b.at), costs, parts }));
 }

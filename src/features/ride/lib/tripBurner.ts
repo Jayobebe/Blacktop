@@ -1,6 +1,7 @@
 import { dropTripRides } from './trips';
 import { isDemoModeActive } from '@/lib/demoMode';
 import { readRides, writeRides } from './rideStore';
+import { cornersOf } from './rideCorners';
 
 import { RideSession } from '@/types/blacktop';
 
@@ -36,6 +37,8 @@ export interface BurnedLogRide {
   /** The towns it passed through and the climbing, for Stats and Wrapped (none on lines burned before 2026-12-03). */
   places?: string[];
   climb?: { gain: number; loss: number; max: number; min: number; climbs: number };
+  /** Corners each way, for what its parts have been through (none on lines burned before 2026-12-29). */
+  corners?: { left: number; right: number };
 }
 
 export function readBurnedLog(): Record<string, BurnedLogRide[]> {
@@ -50,6 +53,7 @@ function toBurnedLog(r: RideSession): BurnedLogRide {
     track: r.track ? { trackName: r.track.trackName, laps: r.track.laps, bestLapMs: r.track.bestLapMs } : undefined,
     places: r.places?.length ? [...new Set(r.places.map((p) => p.name))] : undefined,
     climb: r.elevation ? { gain: r.elevation.gain, loss: r.elevation.loss, max: r.elevation.max, min: r.elevation.min, climbs: r.elevation.climbs } : undefined,
+    corners: cornersOf(r) ?? undefined,
   };
 }
 

@@ -23,6 +23,8 @@ import { useRideHistory, usePeaksHidden } from '@/features/ride';
 import { useTrips, legCount } from '@/features/ride/lib/trips';
 import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { useGarage, useBikeStats, serviceStatus } from '@/features/garage';
+import { partName, useLedger, vehicleLedger } from '@/features/garage/lib/ledger';
+import { wornBy } from '@/features/garage/lib/partStory';
 import { checkDates, inspectionName, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { getInheritedLog } from '@/features/logbook/lib/logbookStore';
 import { useSpectreCards } from '@/features/cards/hooks/useSpectreCards';
@@ -64,6 +66,8 @@ export interface CalEvent {
   record?: string;
   /** The vehicle whose sale pack this is. */
   sale?: string;
+  /** A part's own vehicle: the logbook's ledger has its story. */
+  partOf?: string;
   /** A date worked out (a service due by distance), not a fixed one. */
   estimate?: boolean;
 }
@@ -130,6 +134,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
   const peaksHidden = usePeaksHidden();
   const { activeBike, bikes } = useGarage();
   const bikeStats = useBikeStats(activeBike);
+  const ledger = useLedger();
   const { spectres } = useSpectreCards();
   const { items, log } = useCalendarStore();
   const { enabled: demo } = useDemoMode();
@@ -290,6 +295,11 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
         }
         if (item.lastServiceAt) push({ id: `serviced:${item.id}`, day: dayKey(item.lastServiceAt), at: item.lastServiceAt, kind: 'serviced', filter: 'vehicle', title: tr("{0} done", [item.name]), sub: activeBike.name, color: COLORS.done, icon: Check });
       }
+      // Parts with a life set: when they'll have done it, at the same pace.
+      for (const p of vehicleLedger(ledger, activeBike.id).parts) {
+        const at = wornBy(p, bikeStats.odometerKm, kmPerDay);
+        if (at) push({ id: `part:${p.id}`, day: dayKey(at), kind: 'service', filter: 'vehicle', title: tr("{0} worn", [partName(p.kind)]), sub: tr("Around then, at your pace ({0} to go)", [kmText(p.lifeKm! - (bikeStats.odometerKm - p.fittedKm))]), color: COLORS.reminder, icon: Wrench, partOf: activeBike.id, estimate: true });
+      }
       const book = getInheritedLog(activeBike.id);
       for (const n of book?.notes ?? []) {
         push({ id: `note:${n.id}`, day: dayKey(n.at), at: n.at, kind: 'logbook', filter: 'vehicle', title: n.text.length > 60 ? `${n.text.slice(0, 59)}…` : n.text, sub: tr("Logbook · {0}", [n.author]), color: COLORS.done, icon: BookOpen });
@@ -423,7 +433,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
 
     for (const list of byDay.values()) list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
     return { byDay, heat, rideWeeks };
-  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, spectres, items, log, crewEvents, demo, salePacks]);
+  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, ledger, spectres, items, log, crewEvents, demo, salePacks]);
 }
 
 function timeOf(day: string, time?: string): number {

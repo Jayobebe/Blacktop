@@ -114,6 +114,7 @@ function EventRow({ e }: { e: CalEvent }) {
   }
   if (e.sale) actions.push(<Small key="sale" onClick={() => navigate(`/garage?logbook=handover&bike=${encodeURIComponent(e.sale!)}`)}>{tr("Sale pack")}</Small>);
   if (e.kind === 'spectre') actions.push(<Small key="v" onClick={() => navigate('/world?vault=1')}>{tr("Vault")}</Small>);
+  if (e.partOf) actions.push(<Small key="part" onClick={() => navigate(`/garage?logbook=ledger&bike=${encodeURIComponent(e.partOf!)}`)}>{tr("Logbook")}</Small>);
   if (e.kind === 'serviced' || e.kind === 'logbook') actions.push(<Small key="g" onClick={() => navigate('/garage')}>{tr("Garage")}</Small>);
   if (e.kind === 'challenge' || e.kind === 'crewGoal') actions.push(<Small key="c" onClick={() => navigate('/crew/challenges')}>{tr("See board")}</Small>);
   if (e.kind === 'safety' && e.id.startsWith('drill-due')) actions.push(<Small key="drill" primary onClick={openRescueDrill}><ShieldCheck className="w-3.5 h-3.5" />{tr("Start the drill")}</Small>);

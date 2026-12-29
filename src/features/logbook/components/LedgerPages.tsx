@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Receipt, Wrench, Settings2, PenLine } from 'lucide-react';
+import { CalendarClock, ChevronRight, Receipt, Wrench, Settings2, PenLine } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -14,8 +14,12 @@ import type { Bike } from '@/features/garage';
 import { compressImageFile } from '@/features/garage/lib/compressImage';
 import {
   addCost, addPart, COST_CATEGORIES, costName, CURRENCIES, ledgerCurrency, ledgerSums, moneyText, PART_KINDS, partName, partWear,
-  powerOf, setLedgerPrefs, updateVehicleLedger, useLedger, vehicleLedger, type CostCategory, type PartKind, type Power,
+  powerOf, setLedgerPrefs, updateVehicleLedger, useLedger, vehicleLedger, type CostCategory, type Part, type PartKind, type Power,
 } from '@/features/garage/lib/ledger';
+import { odometerOn, partStory, type StoryRide } from '@/features/garage/lib/partStory';
+import { useStoryRides } from '@/features/garage/hooks/useStoryRides';
+import { useExperience, VEHICLES } from '@/features/experience';
+import { PartStoryCard } from './PartStoryCard';
 import { Page, PageButton, PageTitle, Row, fmtDate } from './BookPage';
 
 type PageFn = (n: number, side: 'l' | 'r') => React.ReactNode;
@@ -45,6 +49,13 @@ export function useLedgerBook(bike: Bike, odometerKm: number): { pages: PageFn[]
   const money = (n: number) => moneyText(n, currency);
   const [open, setOpen] = useState<null | 'cost' | 'part' | 'prefs'>(null);
   const [partKind, setPartKind] = useState<PartKind>('tyre_rear');
+  // A part's story: the one open, and the rides on this vehicle to tell it from (counted only once one is).
+  const [storyOf, setStoryOf] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Part | null>(null);
+  const told = v.parts.find((p) => p.id === storyOf) ?? null;
+  const { rides: storyRides, counting } = useStoryRides(bike.id, !!told);
+  const experience = useExperience();
+  const leans = bike.kind ? VEHICLES[bike.kind].canLean : experience.canLean;
   const blockedInDemo = () => {
     if (!demo) return false;
     toast(tr("The ledger is read-only in demo mode"));
@@ -124,7 +135,19 @@ export function useLedgerBook(bike: Bike, odometerKm: number): { pages: PageFn[]
             return (
               <div key={p.id} className={cn('text-[9px] leading-tight', old && 'opacity-60')}>
                 <div className="flex justify-between gap-1">
-                  <span className="font-bold truncate">{partName(p.kind)}</span>
+                  <button
+                    type="button"
+                    data-tip="logbook-part"
+                    onClick={() => {
+                      haptics.tick();
+                      setStoryOf(p.id);
+                    }}
+                    className="tall-hit min-w-0 flex items-center gap-0.5 font-bold underline decoration-dotted underline-offset-2"
+                    aria-label={tr("{0}: what it's been through", [partName(p.kind)])}
+                  >
+                    <span className="truncate">{partName(p.kind)}</span>
+                    <ChevronRight className="w-2.5 h-2.5 shrink-0" />
+                  </button>
                   {!old ? (
                     <button
                       type="button"
@@ -164,7 +187,28 @@ export function useLedgerBook(bike: Bike, odometerKm: number): { pages: PageFn[]
   const dialogs = (
     <>
       {open === 'cost' && <CostDialog bikeId={bike.id} currency={currency} onClose={() => setOpen(null)} />}
-      {open === 'part' && <PartDialog bikeId={bike.id} odometerKm={odometerKm} miles={miles} initialKind={partKind} onClose={() => setOpen(null)} />}
+      {open === 'part' && <PartDialog bikeId={bike.id} odometerKm={odometerKm} miles={miles} rides={storyRides} initialKind={partKind} onClose={() => setOpen(null)} />}
+      {editing && <PartDialog bikeId={bike.id} odometerKm={odometerKm} miles={miles} rides={storyRides} initialKind={editing.kind} part={editing} onClose={() => setEditing(null)} />}
+      <Dialog open={!!told && !editing} onOpenChange={(o) => !o && setStoryOf(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{tr("What it's been through")}</DialogTitle>
+            <DialogDescription>{bike.name}</DialogDescription>
+          </DialogHeader>
+          {told && <PartStoryCard part={told} story={partStory(told, v.parts, storyRides, odometerKm)} counting={counting} leans={leans} dist={distText} />}
+          {told && !told.replacedAt && (
+            <Button
+              variant="outline"
+              className="w-full h-12 gap-2"
+              onClick={() => {
+                if (!blockedInDemo()) setEditing(told);
+              }}
+            >
+              <CalendarClock className="w-4 h-4" /> {tr("Change when it was fitted")}
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={open === 'prefs'} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -279,14 +323,45 @@ function CostDialog({ bikeId, currency, onClose }: { bikeId: string; currency: s
   );
 }
 
-function PartDialog({ bikeId, odometerKm, miles, initialKind, onClose }: { bikeId: string; odometerKm: number; miles: boolean; initialKind: PartKind; onClose: () => void }) {
+const BOX_LABEL = 'block text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1';
+/** A day as a date box has it, on this phone's clock. */
+const dayBox = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * Fits a part, or puts right one already written in (`part`). One that's been on a while is given its day, and the
+ * odometer that day is worked out from the rides since (the rider can type their own): its story starts there.
+ */
+function PartDialog({ bikeId, odometerKm, miles, rides, initialKind, part, onClose }: { bikeId: string; odometerKm: number; miles: boolean; rides: StoryRide[]; initialKind: PartKind; part?: Part; onClose: () => void }) {
   const [kind, setKind] = useState<PartKind>(initialKind);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(part && part.name !== partName(part.kind) ? part.name : '');
   const toUser = (km: number) => Math.round(miles ? km / KM_PER_MI : km);
-  const [life, setLife] = useState(() => (DEFAULT_LIFE_KM[initialKind] ? String(toUser(DEFAULT_LIFE_KM[initialKind]!)) : ''));
+  const [life, setLife] = useState(() => {
+    const km = part ? part.lifeKm : DEFAULT_LIFE_KM[initialKind];
+    return km ? String(toUser(km)) : '';
+  });
+  const today = dayBox(Date.now());
+  const was = part ? dayBox(part.fittedAt) : today;
+  const [day, setDay] = useState(was);
+  const dayStart = new Date(`${day}T00:00:00`).getTime();
+  const [typed, setTyped] = useState<string | null>(null);
+  // The day left alone keeps the reading it had; another day's is today's less what's been ridden since.
+  const kmThen = day === was ? (part?.fittedKm ?? odometerKm) : day === today ? odometerKm : odometerOn(dayStart, rides, odometerKm);
   const save = () => {
     const l = parseFloat(life);
-    if (addPart(bikeId, { kind, name: name.trim() || partName(kind), fittedAt: Date.now(), fittedKm: odometerKm, lifeKm: l > 0 ? (miles ? l * KM_PER_MI : l) : undefined })) {
+    const reading = typed !== null && typed !== '' ? (miles ? Number(typed) * KM_PER_MI : Number(typed)) : kmThen;
+    const fitted = {
+      kind,
+      name: name.trim() || partName(kind),
+      fittedAt: day === was ? (part?.fittedAt ?? Date.now()) : dayStart || Date.now(),
+      // Never past the odometer as it stands.
+      fittedKm: Math.min(odometerKm, reading),
+      lifeKm: l > 0 ? (miles ? l * KM_PER_MI : l) : undefined,
+    };
+    const ok = part ? updateVehicleLedger(bikeId, (v) => ({ ...v, parts: v.parts.map((x) => (x.id === part.id ? { ...x, ...fitted, warned: undefined } : x)) })) : addPart(bikeId, fitted);
+    if (ok) {
       haptics.success();
       toast.success(tr("Written into the logbook"));
     }
@@ -296,10 +371,10 @@ function PartDialog({ bikeId, odometerKm, miles, initialKind, onClose }: { bikeI
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>{tr("Fit a part")}</DialogTitle>
+          <DialogTitle>{part ? partName(part.kind) : tr("Fit a part")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
+          {!part && <div className="grid grid-cols-3 gap-2">
             {PART_KINDS.map((k) => (
               <button
                 key={k}
@@ -314,13 +389,32 @@ function PartDialog({ bikeId, odometerKm, miles, initialKind, onClose }: { bikeI
                 {partName(k)}
               </button>
             ))}
-          </div>
+          </div>}
           <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 50))} placeholder={tr("Brand and model (optional)")} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block min-w-0">
+              <span className={BOX_LABEL}>{tr("Fitted on")}</span>
+              <Input
+                type="date"
+                value={day}
+                max={today}
+                onChange={(e) => {
+                  if (!e.target.value || e.target.value > today) return;
+                  setDay(e.target.value);
+                  setTyped(null);
+                }}
+              />
+            </label>
+            <label className="block min-w-0">
+              <span className={BOX_LABEL}>{miles ? tr("Odometer then (miles)") : tr("Odometer then (km)")}</span>
+              <Input value={typed ?? String(toUser(kmThen))} onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, '').slice(0, 7))} inputMode="numeric" />
+            </label>
+          </div>
           <label className="block">
-            <span className="block text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">{miles ? tr("Expect it to last (miles)") : tr("Expect it to last (km)")}</span>
+            <span className={BOX_LABEL}>{miles ? tr("Expect it to last (miles)") : tr("Expect it to last (km)")}</span>
             <Input value={life} onChange={(e) => setLife(e.target.value.replace(/[^\d]/g, '').slice(0, 6))} inputMode="numeric" placeholder={tr("Optional")} />
           </label>
-          <p className="text-[11px] text-muted-foreground">{tr("Fitted today, at the odometer as it stands. You're told when it's 90 % worn.")}</p>
+          <p className="text-[11px] text-muted-foreground">{tr("Been on a while? Pick the day and the odometer is worked out from your rides since. You're told when it's 90 % worn.")}</p>
           <Button onClick={save} className="w-full h-12 rounded-2xl font-semibold">
             {tr("Save")}
           </Button>

@@ -38,7 +38,7 @@ export interface SalePackData {
   passport?: string;
   services?: Array<{ name: string; lastAt?: number; lastKm?: number; intervalKm?: number; intervalMonths?: number; tone: 'ok' | 'warn' | 'over' }>;
   jobs?: Array<{ title: string; at: number; km: number }>;
-  parts?: Array<{ kind: PartKind; name: string; fittedAt: number; fittedKm: number; replacedAt?: number; replacedKm?: number }>;
+  parts?: Array<{ kind: PartKind; name: string; fittedAt: number; fittedKm: number; replacedAt?: number; replacedKm?: number; /** What it's been through (garage/lib/partStory), when ticked. */ story?: { km: number; corners: number; trackDays: number } }>;
   costs?: { currency: string; total: number; byCategory: Array<{ key: CostCategory; amount: number }> };
   documents?: Array<{ kind: DocKind; name: string; expires?: string }>;
   /** Where its official record is kept, and its plate when the seller showed it. */
@@ -62,6 +62,7 @@ export interface SaleChoices {
   services: boolean;
   jobs: boolean;
   parts: boolean;
+  partStories: boolean;
   costs: boolean;
   documents: boolean;
   plate: boolean;
@@ -74,6 +75,7 @@ export const DEFAULT_CHOICES: SaleChoices = {
   services: true,
   jobs: true,
   parts: true,
+  partStories: true,
   costs: false,
   documents: false,
   plate: false,
@@ -100,6 +102,20 @@ export function officialCheckUrl(country: string): string | null {
     default:
       return null;
   }
+}
+
+/** "1,420 mi · 1,204 corners · 2 track days", from another phone: figures only. */
+export function storyLine(story: { km: number; corners: number; trackDays: number } | undefined, dist: (km: number) => string): string | null {
+  if (!story || typeof story !== 'object') return null;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  const [km, corners, days] = [n(story.km), n(story.corners), n(story.trackDays)];
+  return [
+    tr("Has done {0}", [dist(km)]),
+    corners > 0 && (corners === 1 ? tr("1 corner") : tr("{0} corners", [corners.toLocaleString()])),
+    days > 0 ? (days === 1 ? tr("1 track day") : tr("{0} track days", [days])) : tr("no track days logged"),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** A register's own name, for the official record's line. */

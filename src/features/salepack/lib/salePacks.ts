@@ -64,6 +64,10 @@ function demoData(): SalePackData {
     loggedRides: 38,
     services: DEMO_BIKE.maintenance.map((m) => ({ name: m.name, lastKm: m.lastServiceKm, intervalKm: m.intervalKm, tone: m.name === 'Chain lube' ? 'over' : 'ok' })),
     jobs: [{ title: 'Chain adjusted', at: Date.now() - 40 * 864e5, km: 12900 }],
+    parts: [
+      { kind: 'tyre_rear', name: 'Pirelli Diablo Rosso IV', fittedAt: Date.now() - 120 * 864e5, fittedKm: 7900, story: { km: 2290, corners: 2046, trackDays: 1 } },
+      { kind: 'pads', name: 'Brembo Z04', fittedAt: Date.now() - 300 * 864e5, fittedKm: 4800, story: { km: 5390, corners: 2046, trackDays: 1 } },
+    ],
     official: { country: 'GB' },
     madeAt: Date.now() - 25 * 864e5,
   };

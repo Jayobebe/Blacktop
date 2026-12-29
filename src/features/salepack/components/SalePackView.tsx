@@ -8,7 +8,7 @@ import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { costName, moneyText, partName } from '@/features/garage/lib/ledger';
 import { kindInfo } from '@/features/binder/lib/kinds';
-import { officialCheckUrl, registerName, type PublicSalePack } from '../lib/pack';
+import { officialCheckUrl, registerName, storyLine, type PublicSalePack } from '../lib/pack';
 import { reportPack, type ReportReason } from '../lib/salePacks';
 
 const INK = '#2b2118';
@@ -28,12 +28,13 @@ function Paper({ title, children, className }: { title: string; children: React.
   );
 }
 
-function Line({ left, right, sub, tone }: { left: string; right?: string; sub?: string; tone?: 'ok' | 'warn' | 'over' }) {
+function Line({ left, right, sub, note, tone }: { left: string; right?: string; sub?: string; /** A second line under it. */ note?: string | null; tone?: 'ok' | 'warn' | 'over' }) {
   return (
     <div className="flex items-baseline gap-3 border-b border-dashed border-black/15 py-1.5 last:border-0">
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold leading-snug">{left}</p>
         {sub && <p className="text-[11.5px] opacity-70">{sub}</p>}
+        {note && <p className="text-[11.5px] opacity-70">{note}</p>}
       </div>
       {right && (
         <span
@@ -177,7 +178,8 @@ export function SalePackView({ id, pack }: { id: string; pack: PublicSalePack })
               key={i}
               left={p.name || partName(p.kind)}
               sub={p.replacedAt ? tr("{0} · fitted {1}, replaced {2}", [partName(p.kind), day(p.fittedAt), day(p.replacedAt)]) : tr("{0} · fitted {1}", [partName(p.kind), day(p.fittedAt)])}
-              right={dist(p.fittedKm)}
+              note={storyLine(p.story, dist)}
+              right={tr("at {0}", [dist(p.fittedKm)])}
             />
           ))}
         </Paper>
