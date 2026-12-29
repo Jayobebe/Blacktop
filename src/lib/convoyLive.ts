@@ -22,6 +22,8 @@ export interface LiveStats {
   heading?: number | null;
   /** When this phone heard it (ms). */
   heardAt?: number;
+  /** They've agreed to be in the convoy's replays (ride/lib/convoyReplay). */
+  replay?: boolean;
 }
 
 interface Wire {
@@ -34,6 +36,8 @@ interface Wire {
   lng: number | null;
   /** Heading; not sent by apps before 2026-12-29. */
   h?: number | null;
+  /** 1: may be kept for a convoy replay. */
+  k?: 1;
 }
 
 /** A channel dropped and picked straight up again (ride screen to lobby) is the same one. */
@@ -57,6 +61,11 @@ let onAsked: (() => void) | null = null;
 export function setConvoyLiveListener(fn: (userId: string, stats: LiveStats) => void) {
   onStats = fn;
 }
+let onHeard: ((userId: string, stats: LiveStats) => void) | null = null;
+/** Convoy replay: every other rider's figures as they arrive. */
+export function setConvoyHeardListener(fn: (userId: string, stats: LiveStats) => void) {
+  onHeard = fn;
+}
 /** The ride: somebody has just arrived and needs to be told where this rider is. */
 export function setConvoyLiveAnswer(fn: () => void) {
   onAsked = fn;
@@ -75,7 +84,7 @@ export const liveStatsOf = (convoyId: string, userId: string) => (convoyId === c
 const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0);
 const coord = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max ? v : null);
 
-function take(p: Partial<Wire> | null | undefined) {
+function take(p: Partial<Wire> | null | undefined, own = false) {
   if (!p || typeof p.u !== 'string') return;
   const lat = coord(p.lat, 90);
   const lng = coord(p.lng, 180);
@@ -90,9 +99,11 @@ function take(p: Partial<Wire> | null | undefined) {
     currentLng: lat !== null && lng !== null ? lng : (before?.currentLng ?? null),
     heading: typeof p.h === 'number' && Number.isFinite(p.h) ? ((p.h % 360) + 360) % 360 : null,
     heardAt: Date.now(),
+    replay: p.k === 1,
   };
   heard.set(p.u, stats);
   onStats?.(p.u, stats);
+  if (!own) onHeard?.(p.u, lat !== null && lng !== null ? stats : { ...stats, currentLat: null, currentLng: null });
 }
 
 function close() {
@@ -146,8 +157,8 @@ export function holdConvoyLive(convoyId: string): () => void {
 /** This rider's own figures, to the convoy (and to this phone's own member list). */
 export function sendConvoyLive(convoyId: string, userId: string, s: LiveStats) {
   if (channelConvoy !== convoyId || !channel) return;
-  const payload: Wire = { u: userId, s: s.currentSpeed, t: s.topSpeed, d: s.distanceDriven, w: s.stationaryTime, lat: s.currentLat, lng: s.currentLng, h: s.heading ?? null };
-  take(payload);
+  const payload: Wire = { u: userId, s: s.currentSpeed, t: s.topSpeed, d: s.distanceDriven, w: s.stationaryTime, lat: s.currentLat, lng: s.currentLng, h: s.heading ?? null, ...(s.replay ? { k: 1 as const } : {}) };
+  take(payload, true);
   // Not joined, the client would post it over HTTP instead: the next one is seconds away.
   if (joined) void channel.send({ type: 'broadcast', event: 'stats', payload });
 }

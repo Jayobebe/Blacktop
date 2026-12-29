@@ -1,6 +1,7 @@
 import { isGuest, setGuestReceipt, guestReceiptOf } from '@/features/guest/lib/guest';
 import { takePendingTrackReceipt } from '@/lib/trackReceipt';
 import { takeTripLeg, getTrip } from '../lib/trips';
+import { convoyReplayOn, startConvoyReplay, takeConvoyReplay } from '../lib/convoyReplay';
 import { mergeGVector, type GMax } from '@/lib/gForceVector';
 import { useCallback, useRef, useSyncExternalStore, useEffect } from 'react';
 import { Geolocation, Position, CallbackID } from '@capacitor/geolocation';
@@ -716,6 +717,7 @@ async function syncConvoyStats() {
     currentLat: lastPosition?.lat ?? null,
     currentLng: lastPosition?.lng ?? null,
     heading: rideHeading(),
+    replay: convoyReplayOn(),
   };
 
   const user = await sessionUser();
@@ -783,6 +785,7 @@ function startConvoySync() {
   belowIdleThresholdSince = null;
   const release = releaseConvoyLive;
   releaseConvoyLive = currentConvoyId ? holdConvoyLive(currentConvoyId) : null;
+  if (currentConvoyId) startConvoyReplay(rideState.startedAt);
   release?.();
   scheduleConvoySync();
 }
@@ -1343,6 +1346,8 @@ export function useActiveRide(convoyId?: string | null) {
       };
       // A guest (features/guest) keeps nothing: the receipt is shown at the end, the ride goes.
       const guest = isGuest();
+      const convoyWith = takeConvoyReplay(guest ? null : rideId, currentState.gpsPoints);
+      if (convoyWith.length) ride.convoyWith = convoyWith;
       if (guest) setGuestReceipt(guestReceiptOf(ride));
       const didSaveRide = guest || addRideRef.current(ride);
       if (guest) {
@@ -1357,6 +1362,7 @@ export function useActiveRide(convoyId?: string | null) {
     } else if (currentState.startedAt) {
       // Not saved (too short): its trip lets go of it; legs it reached still count.
       takeTripLeg(null);
+      takeConvoyReplay(null, []);
       console.log('[Ride] Discarded invalid session', {
         duration: finalDuration,
         distance: currentState.distance,

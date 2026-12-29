@@ -66,7 +66,7 @@ export default function PrivacyPolicy() {
           </p>
           <ul className="space-y-1.5 text-muted-foreground list-disc pl-5">
             <li>{tr("An anonymous identifier (no email, no phone, no real name required)")}</li>
-            <li>{tr("Your current GPS coordinates and speed, passed live to the convoy's members only and never stored")}</li>
+            <li>{tr("Your current GPS coordinates and speed, passed live to the convoy's members only and never stored on our server")}</li>
             <li>{tr("Convoy chat messages and shared waypoints")}</li>
           </ul>
           <p className="text-muted-foreground">
@@ -255,6 +255,13 @@ export default function PrivacyPolicy() {
           <p className="text-muted-foreground">
             {tr("Only when you press Check: the number plate (in the US, the VIN) goes through our server to that country's public vehicle register (DVLA and DVSA, RDW, Statens vegvesen, data.gov.il or NHTSA) and nothing else does, not your name or account. Our server doesn't store or log it. The number and the answer stay on your phone, and in a backup if you make one, until you press Forget or remove the vehicle.")}{" "}
             {tr("If notifications are on, our server keeps only when a reminder is due, so it can wake your phone. What it says stays on your phone.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Convoy replays")}</h2>
+          <p className="text-muted-foreground">
+            {tr("Opt-in: the lobby asks once, and it's in Settings, under Privacy. If you say yes, the phones of others in your convoy who also said yes keep where you rode, so everyone appears in their 3D flyovers. Your speed isn't kept, nor the start or end of your ride if you rode it apart from them. It's kept on their phones, never on our server. Saying no during a ride removes what was kept from that ride; lines already saved with a finished ride stay on those phones.")}
           </p>
         </section>
 

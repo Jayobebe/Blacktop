@@ -250,7 +250,7 @@ export function RideDial({ gauge, position, members, accent, distanceUnit, rescu
           >
             {mapLoaded && (
               <Suspense fallback={null}>
-                <RideMiniMap position={position} heading={heading} zoom={zoom} route={nav.route} members={members} accent={accent} active={showing === 'map' && !covered} />
+                <RideMiniMap position={position} heading={heading} zoom={zoom} route={nav.route} along={nav.along} members={members} accent={accent} active={showing === 'map' && !covered} />
               </Suspense>
             )}
             {/* The rider: always the middle of the map, pointing the way they're going (up). */}

@@ -164,6 +164,8 @@ export interface Backup {
   keys: Record<string, string>;
   /** Ride photos (ride/lib/ridePhotoStore), which aren't in local storage; checked as they're put back. */
   photos?: unknown;
+  /** The other riders' lines on convoy rides (ride/lib/convoyReplay), the same. */
+  replays?: unknown;
 }
 
 function ourKeys(): string[] {

@@ -114,6 +114,7 @@ const SETTINGS: Array<[section: string, label: string, words?: string]> = [
   [tr("Navigation"), tr("Night map"), 'dark dim ember'],
   [tr("Accent colour"), tr("Accent colour"), 'colour color theme'],
   [tr("Privacy"), tr("Log peak speed & Gs"), 'public road privacy peaks hidden'],
+  [tr("Privacy"), tr("Convoy replays"), 'flyover video everyone group'],
   [tr("Privacy"), tr("Storage"), 'space'],
   [tr("Privacy"), tr("Back up this phone"), 'backup restore export'],
   [tr("Privacy"), tr("Recovery code"), 'account restore'],

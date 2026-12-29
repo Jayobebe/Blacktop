@@ -7,6 +7,7 @@ import { requestPattern } from '@/features/alarm';
 import { getActiveRideStatus, usePeaksHidden } from '@/features/ride';
 import { BACKUP_ACCEPT, backupFileName, makeBackup, parseBackup, restoreBackup, type Backup } from '@/lib/backup';
 import { photosForBackup, restorePhotos } from '@/features/ride/lib/ridePhotoStore';
+import { replaysForBackup, restoreReplays } from '@/features/ride/lib/convoyReplay';
 import { useDemoMode } from '@/lib/demoMode';
 import { tr } from '@/lib/i18n';
 import { shareFileNative } from '@/lib/nativeShare';
@@ -55,7 +56,7 @@ export function BackupPanel() {
     if (demo) return;
     if (peaksHidden && !(await requestPattern('check', tr("Draw your unlock pattern"), tr("A backup holds your peak speed, lean and G.")))) return;
     try {
-      const backup = { ...makeBackup(), photos: (await photosForBackup().catch(() => null)) ?? undefined };
+      const backup = { ...makeBackup(), photos: (await photosForBackup().catch(() => null)) ?? undefined, replays: (await replaysForBackup().catch(() => null)) ?? undefined };
       await saveFile(backupFileName(backup), JSON.stringify(backup));
     } catch (e) {
       console.error('[Backup] save failed', e);
@@ -85,6 +86,7 @@ export function BackupPanel() {
       return;
     }
     await restorePhotos(pending.photos);
+    await restoreReplays(pending.replays);
     // Every store read storage when the app started: start again on the restored data.
     window.location.reload();
   };

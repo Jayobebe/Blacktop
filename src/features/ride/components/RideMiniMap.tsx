@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MAP_PIXEL_RATIO } from '@/lib/maplibreWorker';
 import { loadDarkMapStyle, OPENFREEMAP_DARK_STYLE_URL } from '@/features/map/lib/darkStyle';
+import { RouteLine } from '@/features/map/lib/routeLine';
 import { whenStyleReady } from '@/features/map/lib/whenStyleReady';
 import { useMapLook } from '@/features/map/hooks/useMapLook';
 import { getMemberColorStyles } from '@/lib/memberColors';
@@ -30,6 +31,8 @@ interface Props {
   heading: number | null;
   zoom: number;
   route: Array<[number, number]> | null;
+  /** How far along it the rider is, metres. */
+  along: number | null;
   members: MiniMapMember[];
   accent: string;
   /** On screen: the camera only moves while it is. */
@@ -45,7 +48,9 @@ const ROUTE = 'mini-route';
  * interactive (a tap flips the dial); zoom comes from the dial's buttons.
  * Lazy-loaded, so MapLibre stays out of the ride screen's first load.
  */
-export default function RideMiniMap({ position, heading, zoom, route, members, accent, active }: Props) {
+export default function RideMiniMap({ position, heading, zoom, route, along, members, accent, active }: Props) {
+  const alongRef = useRef(along);
+  alongRef.current = along;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const mapLook = useMapLook(map);
@@ -87,17 +92,24 @@ export default function RideMiniMap({ position, heading, zoom, route, members, a
   // The route line, under everything else.
   useEffect(() => {
     if (!map) return;
-    return whenStyleReady(map, () => {
-      const data: GeoJSON.Feature = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route ?? [] } };
-      const src = map.getSource(ROUTE) as maplibregl.GeoJSONSource | undefined;
-      if (src) {
-        src.setData(data);
-        return;
-      }
-      map.addSource(ROUTE, { type: 'geojson', data });
-      map.addLayer({ id: `${ROUTE}-casing`, type: 'line', source: ROUTE, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000', 'line-width': 8, 'line-opacity': 0.6 } });
-      map.addLayer({ id: ROUTE, type: 'line', source: ROUTE, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': accent, 'line-width': 5 } });
+    const line = new RouteLine(map, ROUTE, [
+      { id: `${ROUTE}-casing`, paint: { 'line-color': '#000', 'line-width': 8, 'line-opacity': 0.6 } },
+      { id: ROUTE, paint: { 'line-color': accent, 'line-width': 5 } },
+    ]);
+    // The rider is the middle of the dial, which moves there evenly between fixes.
+    const cut = () => void line.ahead(map.getCenter(), alongRef.current, 0);
+    const cancel = whenStyleReady(map, () => {
+      line.set(route);
+      cut();
     });
+    map.on('move', cut);
+    map.on('moveend', cut);
+    return () => {
+      cancel();
+      map.off('move', cut);
+      map.off('moveend', cut);
+      line.remove();
+    };
   }, [map, route, accent]);
 
   // Hazard reports, drawn exactly as on the Blacktop map (the warning engine already loads the ones round the rider).

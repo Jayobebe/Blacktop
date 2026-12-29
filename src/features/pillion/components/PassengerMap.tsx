@@ -8,6 +8,7 @@ import { loadDarkMapStyle, OPENFREEMAP_DARK_STYLE_URL } from '@/features/map/lib
 import { getLastView, saveLastView } from '@/features/map/lib/lastView';
 import { noteLocationGranted } from '@/lib/locationGrant';
 import { isThermal } from '@/lib/thermal';
+import { RouteLine } from '@/features/map/lib/routeLine';
 import { whenStyleReady } from '@/features/map/lib/whenStyleReady';
 import { useMapLook } from '@/features/map/hooks/useMapLook';
 import { addPinLayers, setMyPins } from '@/features/map/lib/mapPins';
@@ -84,6 +85,7 @@ export default function PassengerMap({
   onExpand,
   onClose,
   route = null,
+  along = null,
 }: {
   /** Full screen; otherwise it sits in the passenger screen's top third and a tap opens it. */
   expanded?: boolean;
@@ -91,6 +93,8 @@ export default function PassengerMap({
   onClose: () => void;
   /** The convoy's route still to ride, [lng, lat], drawn under the bike's trail. */
   route?: [number, number][] | null;
+  /** How far along it the bike is, metres. */
+  along?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
@@ -109,12 +113,17 @@ export default function PassengerMap({
   const peaksHidden = usePeaksHidden();
   const pins = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement }>());
   const [speed, setSpeed] = useState<number | null>(null);
+  /** The same in m/s, for the pins' loop. */
+  const speedRef = useRef<number | null>(null);
   const [maxSpeed, setMaxSpeed] = useState(0);
   const [distance, setDistance] = useState(0);
   const [focus, setFocus] = useState(lastFocus);
   const focusRef = useRef(focus);
   focusRef.current = focus;
   const touchedAtRef = useRef(0);
+  const routeLineRef = useRef<RouteLine | null>(null);
+  const alongRef = useRef(along);
+  alongRef.current = along;
 
   const leader = convoy.members.find((m) => m.isLeader);
   const destination = convoy.destination;
@@ -157,6 +166,7 @@ export default function PassengerMap({
           b.marker.setLngLat([bikeAt.lng, bikeAt.lat]).setRotation(b.turn);
           b.marker.getElement().classList.toggle('spectate-marker-dir', facing != null);
           busy = !stillMotion() && !b.track.settled(t);
+          if (routeLineRef.current?.ahead(bikeAt, alongRef.current, stillMotion() ? 0 : (speedRef.current ?? 0))) busy = true;
         }
         if (pickRef.current || Date.now() - touchedAtRef.current < HOLD_AFTER_TOUCH_MS) {
           cam.current?.letGo();
@@ -280,6 +290,7 @@ export default function PassengerMap({
             const mps = pos.coords.speed;
             const moving = (mps ?? 0) >= HEADING_SPEED;
             if (mps != null && Number.isFinite(mps)) {
+              speedRef.current = mps;
               const mph = mps * MS_TO_MPH;
               setSpeed(mph);
               setMaxSpeed((m) => Math.max(m, mph));
@@ -331,23 +342,23 @@ export default function PassengerMap({
     };
   }, []);
 
-  // The convoy's route still to ride, under the bike's trail.
+  // The convoy's route still to ride: cut at the bike's arrow by the pins' loop.
   useEffect(() => {
     if (!map) return;
-    const data = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: route ?? [] } };
-    return whenStyleReady(map, () => {
-      const src = map.getSource('passenger-route') as maplibregl.GeoJSONSource | undefined;
-      if (src) {
-        src.setData(data);
-        return;
-      }
-      map.addSource('passenger-route', { type: 'geojson', data });
-      map.addLayer(
-        { id: 'passenger-route', type: 'line', source: 'passenger-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } },
-        map.getLayer('passenger-trail') ? 'passenger-trail' : undefined,
-      );
+    const cancel = whenStyleReady(map, () => {
+      const line = new RouteLine(map, 'passenger-route', [{ id: 'passenger-route', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.55 } }], 'passenger-trail');
+      line.set(route);
+      // Guided, there's no line behind the bike at all; the trail is for a ride with no route.
+      if (map.getLayer('passenger-trail')) map.setLayoutProperty('passenger-trail', 'visibility', route?.length ? 'none' : 'visible');
+      routeLineRef.current = line;
+      livePins.kick();
     });
-  }, [map, route]);
+    return () => {
+      cancel();
+      routeLineRef.current?.remove();
+      routeLineRef.current = null;
+    };
+  }, [map, route, livePins]);
 
   // Opened or put back in its slot: the map fills its new box, and anything half done goes.
   useEffect(() => {

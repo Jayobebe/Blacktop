@@ -15,7 +15,11 @@ import { useProfile } from '@/features/profile';
 import { formatDistance, formatDuration, formatSpeed, getSpeedLabel } from '@/lib/format';
 import { convertWebmToMp4 } from '@/lib/convertToMp4';
 import type { RideSession } from '@/types/blacktop';
-import { buildFlyoverFrames, flyoverParts, memberPositionAt, MemberTrack, FlyoverFrame, trackAt } from '../lib/flyover';
+import { buildFlyoverFrames, flyoverParts, FlyoverFrame, trackAt } from '../lib/flyover';
+import { convoyReplayFor } from '../lib/convoyReplay';
+import { convoyCamera, convoyMoments, layAlong, orderAt, OwnLine, riderAt, type ReplayRider } from '../lib/convoyReplayMaths';
+import { FALLBACK_MEMBER_COLORS } from '@/lib/memberColors';
+import { milesText } from '@/lib/units';
 import { roadMatchForRide, withRoadMatch, type RoadMatch } from '../lib/roadMatch';
 import { placeAt, placesAlongRide, type RidePlace } from '../lib/rideNames';
 import { roadGapsForRide, withRoadGaps, type RoadGap } from '../lib/roadGaps';
@@ -27,6 +31,8 @@ import { isThermal } from '@/lib/thermal';
 import { useExperience } from '@/features/experience';
 import { photoBlob, placedPhotos } from '../lib/ridePhotoStore';
 import { gradeColour } from '@/lib/climbs';
+import { placeLabels, type Box, type Label } from '../lib/labelPlacement';
+import { Users } from 'lucide-react';
 import { heightText } from '@/lib/units';
 import { routeRelief } from '../lib/flyoverRelief';
 
@@ -219,10 +225,20 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
     return `hsl(${c.hsl})`;
   }, [settings.accentColor]);
 
-  const memberTracks = useMemo<MemberTrack[]>(
-    () => ((ride as RideSession & { memberTracks?: MemberTrack[] }).memberTracks ?? []),
-    [ride],
-  );
+  // Everyone else who was in the convoy and agreed to be (lib/convoyReplay).
+  const [riders, setRiders] = useState<ReplayRider[]>([]);
+  useEffect(() => {
+    if (!ride.convoyWith?.length) return;
+    let live = true;
+    void convoyReplayFor(ride.id).then((r) => live && setRiders(r));
+    return () => {
+      live = false;
+    };
+  }, [ride]);
+  /** The camera holds everyone near rather than this rider alone (in the video too). */
+  const [everyone, setEveryone] = useState(true);
+  const everyoneRef = useRef(everyone);
+  everyoneRef.current = everyone;
 
   // Gaps in the GPS (an iPhone's web app gets no fixes with the screen locked) filled with the road between,
   // so the flyover follows the roads rather than straight lines; the map waits for them (8 s at most).
@@ -316,6 +332,23 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         to: part?.[1],
       }),
     [ride, points, duration, part],
+  );
+  /** The convoy on this ride's own roads, each rider in a colour of their own. */
+  const convoy = useMemo(() => {
+    if (!riders.length || points.length < 2) return null;
+    const own = new OwnLine(points);
+    const mine = (ACCENT_COLORS.find((a) => a.id === settings.accentColor) ?? ACCENT_COLORS[0]).hsl;
+    const taken = new Set([mine]);
+    const list = riders.map((r) => {
+      const hsl = r.color && !taken.has(r.color) ? r.color : (FALLBACK_MEMBER_COLORS.find((c) => !taken.has(c.hsl))?.hsl ?? '0 0% 80%');
+      taken.add(hsl);
+      return { ...r, color: `hsl(${hsl})`, points: layAlong(r.points, own) };
+    });
+    return { own, riders: list, moments: convoyMoments(list, own) };
+  }, [riders, points, settings.accentColor]);
+  const group = useMemo(
+    () => (convoy && frames.length ? convoyCamera(convoy.riders, frames, points[0].timestamp, { fps: FPS, maxZoom: CHASE.zoom, fitPx: 420 }) : null),
+    [convoy, frames, points],
   );
   /** Where each photo of this part comes up, in frames. */
   const photoStops = useMemo(() => {
@@ -430,6 +463,16 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         paint: { 'line-color': '#ffffff', 'line-opacity': 0.18, 'line-width': 4 },
       });
 
+      // The convoy's last minute and a half, each rider in their colour, under this rider's own line.
+      map.addSource('flyover-convoy', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'flyover-convoy',
+        type: 'line',
+        source: 'flyover-convoy',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 5, 'line-opacity': 0.75 },
+      });
+
       map.addSource('flyover-route', {
         type: 'geojson',
         data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [routeCoords[0]] } },
@@ -474,6 +517,8 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
   }, [ready, routeCoords, hasCoords]);
 
   // ---- Frame compositing ---------------------------------------------------
+  /** Each label's bearing round its pin and where it has got to (lib/labelPlacement). */
+  const seatsRef = useRef({ kept: new Map<string, number>(), at: new Map<string, { x: number; y: number }>(), ts: 0 });
   const drawStatCard = useCallback(
     (
       ctx: CanvasRenderingContext2D,
@@ -482,38 +527,22 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       title: string,
       lines: Array<[string, string]>,
       color: string,
-      scale = 1,
+      scale: number,
+      box: Box,
     ) => {
-      // Drawn about the pin at `scale` (bigger as the camera zooms in), kept on the canvas.
+      // Drawn at `scale` (bigger as the camera zooms in), beside its pin with a line to it.
       ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
-      ctx.translate(-x, -y);
-      const left = x - x / scale;
-      const right = x + (CANVAS_W - x) / scale;
-      const top = y - y / scale;
-      const padding = 12;
-      ctx.font = 'bold 16px system-ui';
-      let width = ctx.measureText(title).width;
-      ctx.font = '14px system-ui';
-      for (const [label, value] of lines) {
-        width = Math.max(width, ctx.measureText(`${label}  ${value}`).width + 24);
-      }
-      const boxW = width + padding * 2;
-      const boxH = 30 + lines.length * 20 + padding;
-
-      const bx = Math.max(left + 8, Math.min(right - boxW - 8, x - boxW / 2));
-      const by = Math.max(top + 8, y - boxH - 26);
-
-      // Leader line down to the pin
       ctx.strokeStyle = color;
       ctx.globalAlpha = 0.7;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 * scale;
       ctx.beginPath();
-      ctx.moveTo(x, by + boxH);
-      ctx.lineTo(x, y - 10);
+      ctx.moveTo(x, y);
+      ctx.lineTo(clamp(x, box.x, box.x + box.w), clamp(y, box.y, box.y + box.h));
       ctx.stroke();
       ctx.globalAlpha = 1;
+      ctx.translate(box.x, box.y);
+      ctx.scale(scale, scale);
+      const [bx, by, boxW, boxH, padding] = [0, 0, box.w / scale, box.h / scale, 12];
 
       ctx.fillStyle = 'rgba(10, 10, 10, 0.82)';
       ctx.beginPath();
@@ -543,8 +572,10 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       }
 
       // Rider pin
+      ctx.restore();
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.arc(x, y, 7 * scale, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
@@ -619,18 +650,157 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       const onScreen = recordingRef.current ? 1 : clamp((CANVAS_W / Math.max(1, canvas.clientWidth)) * 0.45, 1, 2);
       const cardScale = zoomScale * onScreen;
 
-      // Convoy member pins first so the rider card renders on top.
-      const ts = rideStartTs + frame.elapsed * 1000;
-      for (const track of memberTracks) {
-        const pos = memberPositionAt(track, ts);
-        if (!pos) continue;
-        const pt = map.project([pos.lng, pos.lat]);
-        if (pt.x < -100 || pt.x > CANVAS_W + 100 || pt.y < -100 || pt.y > CANVAS_H + 100) continue;
-        drawStatCard(ctx, pt.x, pt.y, track.name || 'Rider', [], track.color || '#ffffff', cardScale);
-      }
-
       const self = map.project([frame.lng, frame.lat]);
-      drawStatCard(ctx, self.x, self.y, profile.name.trim() || 'You', lines, accentColor, cardScale);
+      // The convoy first, so the rider's own card is on top: a pin and a name tag each, tags kept clear of each other.
+      const ts = (points[0]?.timestamp ?? rideStartTs) + frame.elapsed * 1000;
+      const me = profile.name.trim() || tr("You");
+      const k = clamp(cardScale, 1, 1.5);
+      ctx.font = 'bold 16px system-ui';
+      let cardW = ctx.measureText(me).width;
+      ctx.font = '14px system-ui';
+      for (const [label, value] of lines) cardW = Math.max(cardW, ctx.measureText(`${label}  ${value}`).width + 24);
+      const labels: Label[] = [{ id: 'me', x: self.x, y: self.y, r: 7 * cardScale, w: (cardW + 24) * cardScale, h: (42 + lines.length * 20) * cardScale }];
+      ctx.font = `600 ${15 * k}px system-ui`;
+      for (const r of convoy?.riders ?? []) {
+        const at = riderAt(r.points, ts);
+        if (!at) continue;
+        const pt = map.project([at.lng, at.lat]);
+        if (pt.x < -20 || pt.x > CANVAS_W + 20 || pt.y < -20 || pt.y > CANVAS_H + 20) continue;
+        labels.push({ id: r.id, x: pt.x, y: pt.y, r: 8 * k, w: ctx.measureText(r.name).width + 20 * k, h: 26 * k });
+      }
+      // The road on screen, two and a half seconds of video ahead and one behind: labels keep off it.
+      const first = frames[0]?.elapsed ?? 0;
+      const here = Math.round(((frame.elapsed - first) / Math.max(1, (frames[frames.length - 1]?.elapsed ?? 1) - first)) * (frames.length - 1));
+      const road = (from: number, to: number, step: number) => {
+        const out: [number, number][] = [];
+        for (let i = from; i !== to; i += step) {
+          const f = frames[here + i];
+          if (!f) break;
+          const p = map.project([f.lng, f.lat]);
+          const was = out[out.length - 1];
+          if (was) out.push([(was[0] + p.x) / 2, (was[1] + p.y) / 2]);
+          out.push([p.x, p.y]);
+        }
+        return out;
+      };
+      const rideMs = ((frames[frames.length - 1]?.elapsed ?? 1) - first) * 1000;
+      const seats = placeLabels(labels, {
+        width: CANVAS_W,
+        height: CANVAS_H,
+        ahead: road(3, 75, 3),
+        behind: road(-3, -30, -3),
+        taken: [
+          { x: 28, y: 24, w: 300, h: 84 },
+          // The caption, while there is one.
+          ...(convoy?.moments.some((m) => ts >= m.t && ts - m.t < (rideMs / Math.max(1, frames.length)) * FPS * 2.5) ? [{ x: CANVAS_W / 2 - 210, y: CANVAS_H - 142, w: 420, h: 64 }] : []),
+          ...(convoy ? [{ x: CANVAS_W - 248, y: 24, w: 220, h: 38 + (convoy.riders.length + 1) * 26 }] : []),
+        ],
+        kept: seatsRef.current.kept,
+      });
+      // They swing round to a new place rather than jump there; after a scrub or a pause, straight to it.
+      const step = Math.abs(ts - seatsRef.current.ts);
+      const pace = frames.length > 1 ? rideMs / frames.length : 1000;
+      const glide = step > 0 && step < pace * 12 ? 1 - Math.exp(-step / pace / 5) : 1;
+      const boxes = new Map<string, Box>();
+      for (const l of labels) {
+        const want = seats.get(l.id)!;
+        const was = seatsRef.current.at.get(l.id) ?? { x: want.x + want.w / 2 - l.x, y: want.y + want.h / 2 - l.y };
+        const off = { x: was.x + (want.x + want.w / 2 - l.x - was.x) * glide, y: was.y + (want.y + want.h / 2 - l.y - was.y) * glide };
+        seatsRef.current.at.set(l.id, off);
+        boxes.set(l.id, { x: l.x + off.x - l.w / 2, y: l.y + off.y - l.h / 2, w: l.w, h: l.h });
+      }
+      seatsRef.current.ts = ts;
+      for (const l of labels.slice(1)) {
+        const r = convoy!.riders.find((c) => c.id === l.id)!;
+        const b = boxes.get(l.id)!;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(l.x, l.y);
+        ctx.lineTo(clamp(l.x, b.x, b.x + b.w), clamp(l.y, b.y, b.y + b.h));
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(10, 10, 10, 0.82)';
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 8 * k);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'white';
+        ctx.font = `600 ${15 * k}px system-ui`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(r.name, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
+        ctx.beginPath();
+        ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
+        ctx.fillStyle = r.color;
+        ctx.fill();
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      drawStatCard(ctx, self.x, self.y, me, lines, accentColor, cardScale, boxes.get('me')!);
+
+      if (convoy) {
+        // The convoy in its order on the road, top right.
+        const who = (id: string) => (id === 'me' ? { name: me, color: accentColor } : convoy.riders.find((r) => r.id === id)!);
+        const order = orderAt(convoy.riders, convoy.own, ts);
+        if (order.length > 1) {
+          const W = 220;
+          const H = 38 + order.length * 26;
+          const x0 = CANVAS_W - 28 - W;
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.beginPath();
+          ctx.roundRect(x0, 24, W, H, 10);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.font = '13px system-ui';
+          ctx.fillText(tr("CONVOY"), x0 + 14, 34);
+          order.forEach((o, i) => {
+            const y = 56 + i * 26;
+            const r = who(o.id);
+            ctx.fillStyle = r.color;
+            ctx.beginPath();
+            ctx.arc(x0 + 20, y + 9, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'white';
+            ctx.font = `${o.id === 'me' ? 700 : 500} 16px system-ui`;
+            ctx.fillText(r.name, x0 + 34, y, W - 48);
+          });
+        }
+        // What just happened, for two and a half seconds of the video.
+        const second = pace * FPS;
+        const said = [...convoy.moments].reverse().find((m) => ts >= m.t && ts - m.t < second * 2.5);
+        if (said) {
+          const k = Math.min(1, (ts - said.t) / (second * 0.25), (said.t + second * 2.5 - ts) / (second * 0.35));
+          const text =
+            said.kind === 'lead'
+              ? said.id === 'me'
+                ? tr("You're at the front")
+                : tr("{0} at the front", [who(said.id).name])
+              : said.kind === 'split'
+                ? tr("Split up: {0} apart", [milesText(said.metres / 1609.344)])
+                : tr("Back together");
+          ctx.globalAlpha = clamp(k, 0, 1);
+          ctx.font = 'bold 26px system-ui';
+          const w = Math.min(ctx.measureText(text).width, 640) + 48;
+          const y = CANVAS_H - 136 + (1 - clamp(k, 0, 1)) * 14;
+          ctx.fillStyle = 'rgba(0,0,0,0.7)';
+          ctx.beginPath();
+          ctx.roundRect(CANVAS_W / 2 - w / 2, y, w, 52, 12);
+          ctx.fill();
+          ctx.strokeStyle = said.kind === 'lead' ? who(said.id).color : accentColor;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = 'white';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, CANVAS_W / 2, y + 27, 640);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.globalAlpha = 1;
+        }
+      }
 
       // Photos: small where they were taken, and the one being held up, on its print.
       if (showPhotos && photos.length) {
@@ -742,7 +912,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       ctx.fillStyle = accentColor;
       ctx.fillRect(0, CANVAS_H - 6, CANVAS_W * progress, 6);
     },
-    [accentColor, canLean, drawStatCard, frames.length, memberTracks, photos, profile.name, ride, rideStartTs, settings, showPhotos],
+    [accentColor, canLean, convoy, drawStatCard, frames, photos, points, profile.name, ride, rideStartTs, settings, showPhotos],
   );
 
   const lastRouteIndexRef = useRef(-1);
@@ -753,8 +923,22 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       const map = mapRef.current;
       if (!map) return;
       const cam = camRef.current;
-      if (chaseRef.current) map.jumpTo({ center: [frame.lng, frame.lat], bearing: frame.bearing, pitch: CHASE.pitch, zoom: CHASE.zoom });
-      else if (cam.lock) map.jumpTo({ center: [frame.lng, frame.lat], bearing: frame.bearing + cam.turn, pitch: cam.pitch, zoom: cam.zoom });
+      const g = everyoneRef.current ? frame.group : undefined;
+      const center: [number, number] = [frame.lng + (g?.dLng ?? 0), frame.lat + (g?.dLat ?? 0)];
+      const back = g ? g.zoom - CHASE.zoom : 0;
+      if (chaseRef.current) map.jumpTo({ center, bearing: frame.bearing, pitch: CHASE.pitch, zoom: CHASE.zoom + back });
+      else if (cam.lock) map.jumpTo({ center, bearing: frame.bearing + cam.turn, pitch: cam.pitch, zoom: cam.zoom + back });
+      if (convoy) {
+        const ts = (points[0]?.timestamp ?? 0) + frame.elapsed * 1000;
+        const features = convoy.riders.flatMap((r) => {
+          const at = riderAt(r.points, ts);
+          if (!at) return [];
+          const line: [number, number][] = [[at.lng, at.lat]];
+          for (let i = at.i; i >= 0 && r.points[i].t > ts - 90_000 && !(r.points[i].gap && i < at.i); i--) line.push([r.points[i].lng, r.points[i].lat]);
+          return line.length > 1 ? [{ type: 'Feature' as const, properties: { color: r.color }, geometry: { type: 'LineString' as const, coordinates: line } }] : [];
+        });
+        (map.getSource('flyover-convoy') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+      }
       // Let go, the camera stays wherever the rider put it and the marker rides through the view.
       // Route geometry only needs updating when we pass a new GPS vertex —
       // re-uploading it every animation frame is what made playback stutter.
@@ -772,7 +956,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         }
       }
     },
-    [routeCoords, trailFrom, frames.length, points.length],
+    [routeCoords, trailFrom, frames.length, points, convoy],
   );
   const applyFrame = useCallback(
     (frame: FlyoverFrame) => {
@@ -804,9 +988,10 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
         distance: mix(a.distance, b.distance),
         lean: mix(a.lean, b.lean),
         gForce: mix(a.gForce, b.gForce),
+        group: group ? { dLat: mix(group[i].dLat, group[j].dLat), dLng: mix(group[i].dLng, group[j].dLng), zoom: mix(group[i].zoom, group[j].zoom) } : undefined,
       };
     },
-    [frames, points],
+    [frames, points, group],
   );
 
   const stopLoop = useCallback(() => {
@@ -903,10 +1088,10 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
       frameIndexRef.current = 0;
       lastRouteIndexRef.current = -1;
       setPos(0);
-      applyFrame(frames[0]);
+      applyFrame(frameAt(0));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, frames]);
+  }, [ready, frames, group]);
 
   useEffect(() => () => stopLoop(), [stopLoop]);
 
@@ -1413,9 +1598,32 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
           </div>
         )}
 
-        {photos.length > 0 && (
-          <div className="flex items-center justify-center">
-            <button
+        {convoy && (
+          <PageTips
+            page="flyover-convoy"
+            when={ready && !recording}
+            tips={[{ target: '[data-tip="flyover-convoy"]', text: tr("Your convoy is in this one. Turn this off and the camera stays on you.") }]}
+          />
+        )}
+        {(photos.length > 0 || convoy) && (
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            {convoy && (
+              <button
+                type="button"
+                data-tip="flyover-convoy"
+                disabled={busy}
+                aria-pressed={everyone}
+                onClick={() => {
+                  everyoneRef.current = !everyone;
+                  setEveryone(!everyone);
+                  if (!rafRef.current) redraw();
+                }}
+                className={cn('min-h-11 px-3 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5', everyone ? 'bg-accent/20 border-accent text-accent' : 'border-border text-muted-foreground')}
+              >
+                <Users className="w-4 h-4" /> {tr("Whole convoy in view")}
+              </button>
+            )}
+            {photos.length > 0 && <button
               type="button"
               disabled={busy}
               aria-pressed={showPhotos}
@@ -1423,7 +1631,7 @@ export function RideFlyover({ ride: opened, onClose }: RideFlyoverProps) {
               className={cn('min-h-11 px-3 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5', showPhotos ? 'bg-accent/20 border-accent text-accent' : 'border-border text-muted-foreground')}
             >
               <ImageIcon className="w-4 h-4" /> {photos.length === 1 ? tr("1 photo") : tr("{0} photos", [photos.length])}
-            </button>
+            </button>}
           </div>
         )}
 

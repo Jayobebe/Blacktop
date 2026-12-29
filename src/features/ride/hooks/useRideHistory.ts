@@ -14,11 +14,14 @@ import { clearRides, readRides, useRides, writeRides, writeRidesMakingRoom } fro
 import { rememberPushLocation, schedulePushResync } from '@/features/notifications';
 import { tr } from '@/lib/i18n';
 
-/** Photos of rides that are gone go too (never on an empty list, which could be one that couldn't be read). */
+/** Photos and convoy replays of rides that are gone go too (never on an empty list, which could be one that couldn't be read). */
 export const sweepPhotosSoon = () => {
   window.setTimeout(() => {
     const ids = readRides().map((r) => r.id);
-    if (ids.length && !isDemoModeActive()) void import('../lib/ridePhotoStore').then((m) => m.sweepPhotos(ids));
+    if (ids.length && !isDemoModeActive()) {
+      void import('../lib/ridePhotoStore').then((m) => m.sweepPhotos(ids));
+      void import('../lib/convoyReplay').then((m) => m.sweepConvoyReplays(ids));
+    }
   }, 1500);
 };
 

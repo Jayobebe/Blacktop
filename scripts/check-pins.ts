@@ -4,6 +4,7 @@
  * must stay near the rider; each is set beside the old way (an ease to each update).
  */
 import { RemoteTrack } from '../src/lib/remoteTrack';
+import { RouteCut, type LngLat } from '../src/features/map/lib/routeCut';
 
 const LAT = 53;
 const M = 111_320;
@@ -113,6 +114,49 @@ for (const [name, ride] of Object.entries(rides))
   }
   if (moved > 0.01) bad++;
   console.log(`${moved > 0.01 ? 'FAIL' : ' ok '}  parked, GPS wandering: the pin holds`);
+}
+// The guided route, cut at the rider's own pin: nothing of it behind, whatever the road does.
+{
+  const say = (ok: boolean, name: string, said = '') => {
+    if (!ok) bad++;
+    console.log(`${ok ? ' ok ' : 'FAIL'}  ${name}${said ? `  (${said})` : ''}`);
+  };
+  /** Metres from a place to the start of the line, and the line's length left. */
+  const play2 = (pts: { x: number; y: number }[], speed: number) => {
+    const route = pts.map((p) => { const q = ll(p); return [q.lng, q.lat] as LngLat; });
+    const cut = new RouteCut();
+    cut.set(route);
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    const total = cum[cum.length - 1];
+    let far: LngLat[] = [];
+    let worst = 0;
+    let gap = 0;
+    let most = 0;
+    let i = 1;
+    for (let m = 0; m < total - 5; m += speed / 10) {
+      while (cum[i] < m) i++;
+      const k = (m - cum[i - 1]) / (cum[i] - cum[i - 1]);
+      const at = ll({ x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k });
+      // The guidance runs behind, a fix a second.
+      const got = cut.at(at, Math.max(0, m - 40), speed * 0.15);
+      if (!got) return { worst: 999, gap: 999, most };
+      if (got.far) far = got.far;
+      most = Math.max(most, got.near.length);
+      const len = (l: LngLat[]) => l.reduce((n, p, j) => (j ? n + Math.hypot((p[0] - l[j - 1][0]) * ML, (p[1] - l[j - 1][1]) * M) : 0), 0);
+      // What's drawn is exactly the road left, less the lead: more is a tail, less a hole.
+      worst = Math.max(worst, Math.abs(len(got.near) + len(far) - (total - m - speed * 0.15)));
+      if (far.length) gap = Math.max(gap, Math.hypot((got.near[got.near.length - 1][0] - far[0][0]) * ML, (got.near[got.near.length - 1][1] - far[0][1]) * M));
+    }
+    return { worst, gap, most };
+  };
+  const winding = Array.from({ length: 900 }, (_, i) => ({ x: 120 * Math.sin(i / 9), y: i * 10 }));
+  const hairpins = Array.from({ length: 1200 }, (_, i) => ({ x: Math.abs((i % 80) - 40) * 12, y: Math.floor(i / 40) * 18 + (i % 40) * 0.45 }));
+  const back = [...Array.from({ length: 400 }, (_, i) => ({ x: 0, y: i * 10 })), ...Array.from({ length: 400 }, (_, i) => ({ x: 0, y: 3989 - i * 10 }))];
+  for (const [name, pts] of Object.entries({ 'a winding road': winding, 'hairpins 18 m apart': hairpins, 'out and back on one road': back })) {
+    const r = play2(pts, 28);
+    say(r.worst < 3 && r.gap < 0.1, `no ridden route behind the pin: ${name}`, `${r.worst.toFixed(1)} m out, ${r.most} points a cut`);
+  }
 }
 console.log(bad ? `\n${bad} failed` : '\nEverything passes');
 process.exit(bad ? 1 : 0);

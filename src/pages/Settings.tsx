@@ -1613,6 +1613,17 @@ export default function Settings() {
               }}
             />
           </div>
+          {exp.showGroup && settings.flyoverEnabled && (
+            <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-border/30">
+              <div>
+                <p className="text-sm font-medium">{tr("Convoy replays")}</p>
+                <p className="text-[10px] text-muted-foreground">
+                  {tr("Riders in your convoys who have this on keep each other's lines for the 3D flyover, on their own phones: never your speed, and not the ends you rode alone. Turning it off stops new ones; lines already saved stay with their rides.")}
+                </p>
+              </div>
+              <Switch checked={settings.convoyReplay === true} onCheckedChange={(v) => updateSetting('convoyReplay', v)} aria-label={tr("Convoy replays")} />
+            </div>
+          )}
           {/* What Blacktop keeps on this phone, by kind, with a way to clear each. */}
           <button
             type="button"

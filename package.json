@@ -33,6 +33,7 @@
     "upstream:check": "esbuild scripts/check-upstream.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/upstream-check.mjs --log-level=warning && node node_modules/.cache/upstream-check.mjs",
     "sharedroute:check": "esbuild scripts/check-shared-route.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/sharedroute-check.mjs --log-level=warning && node node_modules/.cache/sharedroute-check.mjs",
     "odometer:check": "esbuild scripts/check-odometer.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/odometer-check.mjs --log-level=warning && node node_modules/.cache/odometer-check.mjs",
+    "replay:check": "esbuild scripts/check-replay.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/replay-check.mjs --log-level=warning && node node_modules/.cache/replay-check.mjs",
     "pins:check": "esbuild scripts/check-pins.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/pins-check.mjs --log-level=warning && node node_modules/.cache/pins-check.mjs",
     "laps:check": "esbuild scripts/check-laps.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/laps-check.mjs --log-level=warning && node node_modules/.cache/laps-check.mjs",
     "check": "node scripts/check-all.mjs",

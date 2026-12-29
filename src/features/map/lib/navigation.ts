@@ -205,19 +205,6 @@ export function navProgress(nav: NavRoute, along: number, offset: number): NavPr
 }
 
 /** The line still ahead of the rider, for drawing. */
-export function remainingLine(nav: NavRoute, along: number): LngLat[] {
-  const { coords, cum } = nav;
-  if (along <= 0) return coords;
-  let i = 0;
-  while (i < cum.length - 2 && cum[i + 1] <= along) i++;
-  const segLen = cum[i + 1] - cum[i];
-  const t = segLen > 0 ? Math.min(1, (along - cum[i]) / segLen) : 0;
-  const a = coords[i];
-  const b = coords[i + 1];
-  const start: LngLat = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  return [start, ...coords.slice(i + 1)];
-}
-
 // ── Wording ─────────────────────────────────────────────────────────────────
 
 // Whole phrases per case (not English fragments glued together) so every

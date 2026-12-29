@@ -43,7 +43,7 @@ import { TurnBanner } from "./TurnBanner";
 import { whenStyleReady } from "../lib/whenStyleReady";
 import { useMapLook } from "../hooks/useMapLook";
 import { useTurnByTurn } from "../hooks/useTurnByTurn";
-import { remainingLine, shortDistance } from "../lib/navigation";
+import { shortDistance } from "../lib/navigation";
 import { navAppLabel, openInNavApp } from "../lib/navHandoff";
 import { shareText } from "../lib/shareText";
 import { useExperience, type PlaceCategory } from "@/features/experience";
@@ -101,6 +101,7 @@ import { chooseRouteTrip } from "@/features/ride/lib/trips";
 import { switchLegs, playLegs, inOutCubic, type Cam } from "../lib/switchCamera";
 import { RiderTrack } from "../lib/riderTrack";
 import { RoadSnapper, type LngLat as SnapLngLat } from "../lib/roadSnap";
+import { RouteLine } from "../lib/routeLine";
 import { usePresence } from "@/hooks/usePresence";
 import { speedBands, useSpeedLimit } from "@/lib/speedLimit";
 import { SpeedLimitSign } from "@/components/SpeedLimitSign";
@@ -454,6 +455,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   const switchHomeRef = useRef<((landed: () => void) => boolean) | null>(null);
   /** Where the rider is drawn between GPS fixes (lib/riderTrack), and the follow loop's nudge. */
   const trackRef = useRef(new RiderTrack());
+  /** The guided route's line, cut at the pin by the follow loop. */
+  const routeLineRef = useRef<RouteLine | null>(null);
   const kickFollowRef = useRef<() => void>(() => {});
   /** Keeps the drawn pin on the road (lib/roadSnap): the guided route, else the basemap's roads near the rider. */
   const snapRef = useRef(new RoadSnapper());
@@ -1284,6 +1287,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       const pos = snapRef.current.snap(raw.lat, raw.lng, track.heading);
       userMarkerRef.current?.setLngLat([pos.lng, pos.lat]);
       let busy = !still && !track.settled(t);
+      // Nothing of the route behind the pin (one last look once it's still, if this one came too soon).
+      if (guidingRef.current && routeLineRef.current?.ahead(pos, navProgressRef.current?.along ?? null, still ? 0 : motionRef.current.speed)) busy = true;
       const canFollow =
         hasFollowedUserRef.current &&
         !orbitingRef.current &&
@@ -2785,9 +2790,10 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     setNavShare({
       next: next ? { type: next.type, modifier: next.modifier ?? undefined, side: next.side } : null,
       distanceToNext: next && navProgressNow ? Math.round(navProgressNow.distanceToNext / 10) * 10 : null,
+      along: guiding && navProgressNow ? Math.round(navProgressNow.along / 10) * 10 : null,
     });
   }, [guiding, turnByTurn.arrived, navProgressNow]);
-  useEffect(() => () => setNavShare({ route: null, next: null, distanceToNext: null, camera: null }), []);
+  useEffect(() => () => setNavShare({ route: null, along: null, next: null, distanceToNext: null, camera: null }), []);
   // A convoy's next stop can be a shaping point (twisty leg): reaching it isn't an arrival.
   const arrivedAtDestination = turnByTurn.arrived && finalStopName != null;
 
@@ -3046,18 +3052,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     if (!map) return;
 
     const removeRouteLayers = () => {
-      // On unmount/remount (e.g. WebGL context-loss auto-refresh) the map
-      // instance may already have been torn down — its internal style is
-      // gone and getLayer/getSource throw. Guard with a style check and
-      // swallow any teardown error so the cleanup never crashes React.
-      try {
-        if (!map.getStyle()) return;
-        if (map.getLayer(ROUTE_LINE_LAYER_ID)) map.removeLayer(ROUTE_LINE_LAYER_ID);
-        if (map.getLayer(ROUTE_CASING_LAYER_ID)) map.removeLayer(ROUTE_CASING_LAYER_ID);
-        if (map.getSource(ROUTE_SOURCE_ID)) map.removeSource(ROUTE_SOURCE_ID);
-      } catch {
-        // Map already removed — nothing to clean up.
-      }
+      routeLineRef.current?.remove();
+      routeLineRef.current = null;
     };
 
     if (!route) {
@@ -3065,33 +3061,13 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       return;
     }
 
-    const feature = {
-      type: "Feature" as const,
-      geometry: route.geometry,
-      properties: {},
-    };
-
     const draw = () => {
-      const existing = map.getSource(ROUTE_SOURCE_ID);
-      if (existing) {
-        (existing as maplibregl.GeoJSONSource).setData(feature);
-      } else {
-        map.addSource(ROUTE_SOURCE_ID, { type: "geojson", data: feature });
-        map.addLayer({
-          id: ROUTE_CASING_LAYER_ID,
-          type: "line",
-          source: ROUTE_SOURCE_ID,
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#000000", "line-opacity": 0.5, "line-width": 8 },
-        });
-        map.addLayer({
-          id: ROUTE_LINE_LAYER_ID,
-          type: "line",
-          source: ROUTE_SOURCE_ID,
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": accentColor, "line-width": 4 },
-        });
-      }
+      routeLineRef.current ??= new RouteLine(map, ROUTE_SOURCE_ID, [
+        { id: ROUTE_CASING_LAYER_ID, paint: { "line-color": "#000000", "line-opacity": 0.5, "line-width": 8 } },
+        { id: ROUTE_LINE_LAYER_ID, paint: { "line-color": accentColor, "line-width": 4 } },
+      ]);
+      routeLineRef.current.set(route.geometry.coordinates as SnapLngLat[]);
+      kickFollowRef.current(); // cut at the pin while guiding
 
       const recentlyInteracted = Date.now() - lastInteractionAtRef.current < LOCATE_RESUME_DELAY_MS;
       const centre = map.getCenter();
@@ -3123,23 +3099,11 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, route, accentColor]);
 
-  // While guiding, trim the line behind the rider so only the road ahead shows.
-  const trimmedAlongRef = useRef<number | null>(null);
+  // Guiding starts: cut at the pin. It ends with the route still up: the whole line again.
   useEffect(() => {
-    trimmedAlongRef.current = null;
-  }, [route]);
-  useEffect(() => {
-    const nav = turnByTurn.nav;
-    if (!map || !nav || !guiding || !navProgressNow || !isVisible) return; // hidden: caught up as it's shown
-    const along = navProgressNow.along;
-    if (trimmedAlongRef.current != null && Math.abs(along - trimmedAlongRef.current) < 15) return;
-    const source = map.getSource(ROUTE_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
-    if (!source) return;
-    trimmedAlongRef.current = along;
-    const coordinates = remainingLine(nav, along);
-    if (coordinates.length < 2) return;
-    source.setData({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: {} });
-  }, [map, turnByTurn.nav, guiding, navProgressNow, isVisible]);
+    if (guiding) kickFollowRef.current();
+    else routeLineRef.current?.uncut();
+  }, [guiding]);
 
   // ── Rescue route (secondary, always on top) ────────────────────────────────
   // When any convoy member fires the rescue button, everyone's map gains a

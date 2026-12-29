@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useSettings } from '@/features/settings';
 import { cn } from '@/lib/utils';
 import { useProfile } from '@/features/profile';
+import { RideAgain } from '@/features/ride/components/RideAgain';
 import { CornerReportCard } from '@/features/ride/components/CornerReportCard';
 import { shareRecapCard } from '@/features/ride/lib/recapCard';
 import { useExperience } from '@/features/experience';
@@ -158,6 +159,14 @@ export default function RideDetail() {
           scroll
           when={!showFlyover}
           tips={[{ target: '[data-tip="ride-photos"]', text: tr("Add the photos you took on the way: the flyover shows each one as it gets to where you took it. They stay on this phone.") }]}
+        />
+      )}
+      {!ride.track && (ride.gpsPoints?.length ?? 0) > 1 && (
+        <PageTips
+          page="ride-again"
+          scroll
+          when={!showFlyover}
+          tips={[{ target: '[data-tip="ride-again"]', text: tr("Liked it? Make it a route to do again, or send it to your crew.") }]}
         />
       )}
       {/* Header */}
@@ -421,13 +430,18 @@ export default function RideDetail() {
                 </div>
                 <div className="text-left">
                   <h3 className="font-semibold text-sm">{tr("3D {0} overview", [terms.Ride])}</h3>
-                  <p className="text-xs text-muted-foreground">{tr("Flyover of your route, downloadable as MP4")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {ride.convoyWith?.length ? tr("With {0}: the whole convoy in one video", [ride.convoyWith.join(', ')]) : tr("Flyover of your route, downloadable as MP4")}
+                  </p>
                 </div>
               </div>
               <Download className="w-5 h-5 text-accent" />
             </div>
           </button>
         )}
+
+        {/* The same roads another day (a circuit isn't one). */}
+        {!ride.track && (ride.gpsPoints?.length ?? 0) > 1 && <RideAgain ride={ride} />}
 
         {/* Download Overlay Section - show if overlay was recorded */}
         {(settings.rideOverlayEnabled || ride.track) && (ride.overlayAvailable || ride.overlayBlobUrl) && (

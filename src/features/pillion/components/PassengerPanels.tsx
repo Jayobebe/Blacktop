@@ -24,7 +24,7 @@ export default function PassengerPanels({
   return (
     <>
       <div className="min-h-0 min-w-0 flex-1 landscape:h-full">
-        <PassengerMap expanded={mapOpen} onExpand={onOpenMap} onClose={onCloseMap} route={line} />
+        <PassengerMap expanded={mapOpen} onExpand={onOpenMap} onClose={onCloseMap} route={line} along={notes.line ? notes.along : null} />
       </div>
       <div data-tip="pillion-notes" className="min-h-0 min-w-0 flex-1 landscape:flex-[1.15] landscape:h-full pt-1 pb-5 short:pt-0">
         <PacenoteDeck data={notes} leaderName={leaderName} />

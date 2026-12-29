@@ -12,13 +12,8 @@ export interface FlyoverFrame {
   distance: number; // miles travelled so far
   lean: number; // degrees (signed)
   gForce: number;
-}
-
-export interface MemberTrack {
-  id: string;
-  name?: string;
-  color?: string;
-  points: GpsPoint[];
+  /** A convoy replay's camera on everyone (convoyReplayMaths): its middle from the rider, and its zoom. */
+  group?: { dLat: number; dLng: number; zoom: number };
 }
 
 const EARTH_RADIUS_MILES = 3958.8;
@@ -247,22 +242,4 @@ function movingAverage(values: number[], window: number): number[] {
 
 function durationClamp(sec: number) {
   return Math.max(5, Math.min(90, sec || 10));
-}
-
-/** Position of a convoy member at a given absolute timestamp, or null before they start. */
-export function memberPositionAt(track: MemberTrack, ts: number): { lat: number; lng: number } | null {
-  const pts = track.points;
-  if (!pts || pts.length === 0) return null;
-  if (ts <= pts[0].timestamp) return { lat: pts[0].lat, lng: pts[0].lng };
-  const last = pts[pts.length - 1];
-  if (ts >= last.timestamp) return { lat: last.lat, lng: last.lng };
-  for (let i = 1; i < pts.length; i++) {
-    if (pts[i].timestamp >= ts) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      const t = (ts - a.timestamp) / Math.max(1, b.timestamp - a.timestamp);
-      return { lat: lerp(a.lat, b.lat, t), lng: lerp(a.lng, b.lng, t) };
-    }
-  }
-  return { lat: last.lat, lng: last.lng };
 }

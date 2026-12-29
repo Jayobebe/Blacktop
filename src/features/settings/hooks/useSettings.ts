@@ -68,6 +68,8 @@ export interface AppSettings {
   roadClosuresEnabled: boolean;
   /** Opt-in: this rider's corner reports rate the roads they rode (map/lib/roadRatings). */
   rateRoads: boolean;
+  /** Convoy replays (ride/lib/convoyReplay): this rider's line kept by the convoy's phones and theirs by this one. Null: not asked yet (the lobby asks), which is no. */
+  convoyReplay: boolean | null;
   /** Route preferences: steer routes off these where there's another way. */
   navAvoidMotorways: boolean;
   navAvoidTolls: boolean;
@@ -208,6 +210,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   roadRatingsEnabled: false,
   roadClosuresEnabled: true,
   rateRoads: false,
+  convoyReplay: null,
   navAvoidMotorways: false,
   navAvoidTolls: false,
   navAvoidFerries: false,

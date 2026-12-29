@@ -26,18 +26,20 @@ export interface SharedCamera {
 export interface NavShare {
   /** The route line as [lng, lat] pairs, or null without one. */
   route: Array<[number, number]> | null;
+  /** How far along it the rider is, metres. */
+  along: number | null;
   next: SharedTurn | null;
   /** Metres to `next`. */
   distanceToNext: number | null;
   camera: SharedCamera | null;
 }
 
-let state: NavShare = { route: null, next: null, distanceToNext: null, camera: null };
+let state: NavShare = { route: null, along: null, next: null, distanceToNext: null, camera: null };
 const listeners = new Set<() => void>();
 
 export function setNavShare(patch: Partial<NavShare>) {
   const next = { ...state, ...patch };
-  if (next.route === state.route && next.next === state.next && next.distanceToNext === state.distanceToNext && next.camera === state.camera) return;
+  if (next.route === state.route && next.along === state.along && next.next === state.next && next.distanceToNext === state.distanceToNext && next.camera === state.camera) return;
   state = next;
   listeners.forEach((l) => l());
 }

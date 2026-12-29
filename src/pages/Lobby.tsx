@@ -4,6 +4,7 @@ import { useConvoyState } from '@/features/convoy';
 import { useActiveRide } from '@/features/ride';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useRideRole, getRideRole, convoyQr } from '@/features/pillion';
+import { ReplayAsk } from '@/features/convoy/components/ReplayAsk';
 import { LobbyChat } from '@/features/convoy/components/LobbyChat';
 import { useWaypoints, WaypointList, DestinationSearch } from '@/features/waypoints';
 import { useSettings } from '@/features/settings';
@@ -706,6 +707,8 @@ export default function Lobby() {
           </button>
         </div>
       </header>
+
+      <ReplayAsk />
 
       {/* QR Code Overlay - tap to dismiss or auto-hide after 15s */}
       {showQR && convoy.code && (
