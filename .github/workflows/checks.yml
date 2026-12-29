@@ -32,7 +32,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # Lovable adds packages without npm's lock file; that alone isn't a failure.
+      - run: npm ci || npm install --no-audit --no-fund
       # Each runs whatever the one before it said, so one push shows everything that's wrong.
       - name: Types and every made-up ride
         run: npm run check
@@ -64,7 +65,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # Lovable adds packages without npm's lock file; that alone isn't a failure.
+      - run: npm ci || npm install --no-audit --no-fund
       - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run e2e -- --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v7
