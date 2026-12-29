@@ -30,6 +30,7 @@ const PART = 'virtual:i18n-dict/';
 /** Files whose text can wait (paths relative to src, forward slashes). */
 const EXTRA = [
   /^pages\/(Terms|PrivacyPolicy|DemoTour|EnterpriseDemo)\.tsx$/,
+  /^lib\/releases\.ts$/,
   /^components\/demo\//,
   /^features\/enterprise\/lib\/demoFlows\.ts$/,
   /^features\/enterprise\/demo\.ts$/,

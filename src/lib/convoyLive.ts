@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import { convoyChannel } from '@/lib/convoyChannel';
+import { convoyChannel, sayOnConvoyChannel } from '@/lib/convoyChannel';
 
 /**
  * Where everyone in a convoy is and how fast, over the convoy's own private
@@ -55,6 +55,14 @@ export function setConvoyLiveListener(fn: (userId: string, stats: LiveStats) => 
 export function setConvoyLiveAnswer(fn: () => void) {
   onAsked = fn;
 }
+let onMaybeOver: (() => void) | null = null;
+/** The convoy store: the leader says the ride's over, or the channel has turned this phone away. Both want checking. */
+export function setConvoyOverListener(fn: () => void) {
+  onMaybeOver = fn;
+}
+/** The leader, once the database has it: the ride's over for everyone. */
+export const sayConvoyOver = (convoyId: string) => sayOnConvoyChannel(`convoy-live:${convoyId}`, 'over', {});
+
 /** The last heard from a rider in this convoy. */
 export const liveStatsOf = (convoyId: string, userId: string) => (convoyId === channelConvoy ? heard.get(userId) : undefined);
 
@@ -103,12 +111,16 @@ export function holdConvoyLive(convoyId: string): () => void {
         lastAnswer = Date.now();
         setTimeout(() => onAsked?.(), Math.random() * ANSWER_SPREAD_MS);
       })
+      .on('broadcast', { event: 'over' }, () => onMaybeOver?.())
       .subscribe((status) => {
         if (channel !== ch) return;
         joined = status === 'SUBSCRIBED';
         // Joined, or joined again after a tunnel: where is everyone?
         if (joined) void ch.send({ type: 'broadcast', event: 'ask', payload: {} });
-        else if (status === 'CHANNEL_ERROR') console.warn('[Convoy] Live channel refused or lost');
+        else if (status === 'CHANNEL_ERROR') {
+          console.warn('[Convoy] Live channel refused or lost');
+          onMaybeOver?.();
+        }
       });
   }
   if (lingerTimer) clearTimeout(lingerTimer);

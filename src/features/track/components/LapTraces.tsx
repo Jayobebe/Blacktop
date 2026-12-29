@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { TelemetrySample } from '../types';
 import { tr } from '@/lib/i18n';
+import { LapReference, alignLap } from '../lib/lapMatch';
 
 /** Validated for the dark surface (dataviz check: all six pass). */
 export const LAP_A_COLOR = '#3987e5';
@@ -10,6 +11,9 @@ interface Series {
   label: string;
   samples: TelemetrySample[];
   startT: number;
+  endT: number;
+  /** The whole session, so the lap's first and last metres (between two fixes) are covered. */
+  session?: TelemetrySample[];
 }
 
 interface Channel {
@@ -48,7 +52,17 @@ function at<T extends { d: number }>(samples: T[], d: number, get: (s: T) => num
  * two laps (A vs B), plus B's running time gap to A — where time was won or
  * lost. One shared crosshair reads every chart at the same point on track.
  */
-export function LapTraces({ a, b, speedUnit }: { a: Series; b?: Series | null; speedUnit: 'mph' | 'kph' }) {
+export function LapTraces({ a, b: rawB, speedUnit }: { a: Series; b?: Series | null; speedUnit: 'mph' | 'kph' }) {
+  // Lap B put on lap A's track, point by point (lib/lapMatch), so both charts read the same corner at the same place.
+  const { b, gap } = useMemo(() => {
+    if (!rawB) return { b: null, gap: [] as { d: number; v: number }[] };
+    const placed = alignLap(rawB.samples, rawB.startT, new LapReference(a.session ?? a.samples, a.startT, a.endT));
+    // Two laps that can't be laid on each other (most of one missing): each by its own distance.
+    if (placed.length < rawB.samples.length * 0.5) return { b: rawB, gap: [] };
+    return { b: { ...rawB, samples: placed as TelemetrySample[] }, gap: placed.map((p) => ({ d: p.d, v: p.gap })) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.startT, rawB?.startT, a.samples.length, rawB?.samples.length]);
+
   const [hoverD, setHoverD] = useState<number | null>(null);
   const k = speedUnit === 'kph' ? 3.6 : 2.23694;
   const hasLean = a.samples.some((s) => s.lean != null && s.lean !== 0);
@@ -61,17 +75,6 @@ export function LapTraces({ a, b, speedUnit }: { a: Series; b?: Series | null; s
   ];
 
   const maxD = Math.max(a.samples[a.samples.length - 1]?.d ?? 0, b?.samples[b.samples.length - 1]?.d ?? 0, 1);
-
-  // B's time gap to A at each point of the lap (+ = B behind).
-  const gap = useMemo(() => {
-    if (!b) return [];
-    return b.samples
-      .map((s) => {
-        const ta = at(a.samples, s.d, (x) => x.t - a.startT);
-        return ta == null ? null : { d: s.d, v: s.t - b.startT - ta };
-      })
-      .filter((x): x is { d: number; v: number } => x !== null);
-  }, [a, b]);
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

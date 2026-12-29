@@ -1,4 +1,5 @@
 import { discordWorksIn, hereCountry } from '@/lib/riderCountry';
+import { tr } from '@/lib/i18n';
 import type { AppSettings } from '@/features/settings';
 
 /**
@@ -29,8 +30,8 @@ export function rescueReach(s: Pick<AppSettings, 'rescueToConvoy' | 'rescueToCre
   };
 }
 
-/** "your convoy, your crew and riders within 10 km" */
+/** "your convoy, your crew and Discord" */
 export function describeReach(parts: string[]): string {
-  if (parts.length <= 1) return parts[0] ?? 'nobody';
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  if (parts.length <= 1) return parts[0] ?? tr("nobody");
+  return tr("{0} and {1}", [parts.slice(0, -1).join(', '), parts[parts.length - 1]]);
 }

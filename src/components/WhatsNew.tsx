@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Fuel, HeartPulse, CalendarDays, HardDrive, LayoutGrid, Route, Waypoints, Grid3x3, Square, Undo2, Search, Bell, Sparkles, ChevronRight, Bike, Users, Mic, Map as MapIcon, LifeBuoy, Wrench, IdCard, Globe2, Gamepad2, Shield, Radio, Timer, Languages, Siren, Music, Lock, Smartphone, Clapperboard, Gauge, ParkingSquare, TriangleAlert, Building2, Save, Video, MoveDiagonal, Crosshair, Sticker, Lightbulb, Thermometer, Eye, type LucideIcon } from 'lucide-react';
 import { tr } from '@/lib/i18n';
-import { type Release, type ReleaseIcon } from '@/lib/whatsNew';
+import { type Release, type ReleaseIcon } from '@/lib/releases';
 
 const ICON: Record<ReleaseIcon, LucideIcon> = {
   medical: HeartPulse,

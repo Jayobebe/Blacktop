@@ -2,9 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { setPendingTrackReceipt } from '@/lib/trackReceipt';
 import { haptics } from '@/lib/haptics';
 import { sceneCue } from '@/lib/radioFx';
-import type { Lap, LatLng, PitMessage, PitStop, TelemetrySample, TrackDef, TrackSession } from '../types';
+import type { Lap, LatLng, PitMessage, PitStop, TrackDef, TrackSession } from '../types';
 import { DEFAULT_PIT_LIMIT, PitTracker, onPitLane, type PitLive } from './pits';
-import { LapTimer, liveDelta, type Fix } from './timing';
+import { LapReference } from './lapMatch';
+import { clearLiveSession, saveLiveSession } from './liveSession';
+import { LapTimer, type Fix } from './timing';
 import { TrackLink, newLinkToken, type LinkMessage, type RacerPhase, type RacerSnapshot, type WalkShape } from './link';
 import { saveSession, saveTrack } from './trackStore';
 import { subscribeTrackGps } from './trackGps';
@@ -122,10 +124,14 @@ let launch: LaunchDetector | null = null;
 let pits: PitTracker | null = null;
 let onLaunch: ((t: number) => void) | null = null;
 let startedAt = 0;
+let sessionId = '';
 let sensorLean = 0;
 let sensorG = 0;
-let bestLapSamples: TelemetrySample[] = [];
-let bestLapStartT = 0;
+/** The best lap so far, to place the rider on (lib/lapMatch). */
+let reference: LapReference | null = null;
+/** How far this lap's own distance has drifted from the reference's, so the next look starts in the right place. */
+let drift = 0;
+let lastKept = 0;
 let lastTeleSent = 0;
 let lastWalkSent = 0;
 const recentFixes: Fix[] = [];
@@ -502,7 +508,9 @@ export function armTrack(track: TrackDef, riderName: string, whenLaunched: (t: n
     beginRunning(track, t);
     whenLaunched(t);
   };
-  bestLapSamples = [];
+  reference = null;
+  drift = 0;
+  lastKept = 0;
   fixGaps.length = 0;
   set({
     ...INITIAL,
@@ -545,6 +553,7 @@ export function launchNow() {
 
 function beginRunning(track: TrackDef, t: number) {
   startedAt = t;
+  sessionId = crypto.randomUUID();
   // Launched from the pit box: the session starts in the pit lane.
   const last = recentFixes[recentFixes.length - 1];
   if (pits && last && onPitLane(track, last)) {
@@ -563,8 +572,8 @@ function beginRunning(track: TrackDef, t: number) {
 
 function refreshBestSamples() {
   const best = timer?.bestLap();
-  bestLapSamples = best && timer ? timer.samples.filter((s) => s.lap === best.n && s.t <= best.endT) : [];
-  bestLapStartT = best?.startT ?? 0;
+  const next = best && timer ? new LapReference(timer.samples, best.startT, best.endT) : null;
+  reference = next?.usable ? next : null;
 }
 
 function onRaceFix(fix: Fix, common: Partial<RacerState>) {
@@ -583,6 +592,7 @@ function onRaceFix(fix: Fix, common: Partial<RacerState>) {
     if (e.type === 'lapStart') {
       patch.lapStartT = e.t;
       patch.splits = [];
+      drift = 0;
       haptics.tick();
       sceneCue('beep');
     } else if (e.type === 'split') {
@@ -605,11 +615,20 @@ function onRaceFix(fix: Fix, common: Partial<RacerState>) {
   const last = timer.samples[timer.samples.length - 1];
   const lapStartT = patch.lapStartT ?? state.lapStartT;
   const elapsed = lapStartT !== null ? fix.t - lapStartT : null;
-  const delta = elapsed !== null && last ? liveDelta(bestLapSamples, bestLapStartT, last.d, elapsed) : null;
+  let delta: number | null = null;
+  if (reference && elapsed !== null && last) {
+    const at = reference.place(last, last.d + drift, timer.samples[timer.samples.length - 2]);
+    // Past the reference's own line: the lap is over, and its time is a moment away.
+    if (at && at.d <= reference.length) {
+      drift = at.d - last.d;
+      delta = Math.round(elapsed - at.ms);
+    }
+  }
 
   set({ ...patch, lapNumber: timer.currentLapNumber, speed: last?.v ?? 0, lean: sensorLean, g: sensorG, delta });
 
   const now = Date.now();
+  if (events.some((e) => e.type === 'lap') || now - lastKept > 10_000) keepLiveSession();
   if (link && last && now - lastTeleSent >= 200) {
     lastTeleSent = now;
     link.send({
@@ -632,6 +651,30 @@ function onRaceFix(fix: Fix, common: Partial<RacerState>) {
   }
 }
 
+/** The session so far, put by in case the app is closed or dies before it's ended (lib/liveSession). */
+function keepLiveSession() {
+  if (!timer || !state.track || state.phase !== 'running') return;
+  lastKept = Date.now();
+  saveLiveSession({
+    id: sessionId,
+    trackId: state.track.id,
+    trackName: state.track.name,
+    startedAt,
+    endedAt: lastKept,
+    laps: timer.laps,
+    samples: timer.samples,
+    splitsCount: state.track.splits.length,
+    riderName: state.riderName,
+    pitStops: state.pitStops.length ? state.pitStops : undefined,
+    pitLimit: state.track.pitIn ? state.pitLimit : undefined,
+  });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') keepLiveSession();
+  });
+}
+
 /**
  * Stops timing, saves the session and leaves a receipt for the ride that's
  * about to be ended by the caller. Returns the saved session.
@@ -649,7 +692,7 @@ export function endSession(bikeId?: string): TrackSession | null {
   const bestSectors = timer.bestSectors();
   const theoretical = bestSectors.length && bestSectors.every(Number.isFinite) ? bestSectors.reduce((a, b) => a + b, 0) : null;
   const session: TrackSession = {
-    id: crypto.randomUUID(),
+    id: sessionId,
     trackId: state.track.id,
     trackName: state.track.name,
     startedAt,
@@ -663,6 +706,7 @@ export function endSession(bikeId?: string): TrackSession | null {
     pitLimit: state.track.pitIn ? state.pitLimit : undefined,
   };
   saveSession(session);
+  clearLiveSession();
   setPendingTrackReceipt({
     sessionId: session.id,
     trackName: session.trackName,

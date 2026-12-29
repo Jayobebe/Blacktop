@@ -85,7 +85,15 @@ export class CrashDetector {
   sample(g: number, now: number) {
     if (g > CRASH.stillG) this.shakeAt = now;
     if (now - this.lastFire < CRASH.cooldownMs) return;
-    if (g < this.gThreshold || this.impactAt !== null) return;
+    if (g < this.gThreshold) return;
+    // Another hard knock while an earlier one is still being weighed: a pothole, then the crash.
+    // The time to come to rest runs from the latest one, or the pothole's would run out mid-slide.
+    if (this.impactAt !== null) {
+      if (now - this.movingAt > CRASH.movingRecentMs) return;
+      this.impactAt = now;
+      this.impactG = Math.max(this.impactG, g);
+      return;
+    }
     if (!this.armed) return this.ignored('unarmed', g, now);
     if (now - this.movingAt > CRASH.movingRecentMs) return this.ignored('standstill', g, now);
     this.impactAt = now;

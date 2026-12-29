@@ -65,6 +65,7 @@ const LEFT_OUT = new Set([
   'bt.server_caps',
   'blacktop_active_convoy_id',
   'blacktop_active_ride',
+  'blacktop_track_live',
   'blacktop_ride_chunk_',
   'blacktop_road_rated',
   'blacktop_passenger_ride',

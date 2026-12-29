@@ -1,11 +1,11 @@
 import { offerPushNudge } from '@/features/notifications/lib/pushNudge';
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConvoyState, ConvoyMemberInfo, ConvoyDestination } from '@/types/convoy';
 import { useProfile } from '@/features/profile';
 import { useSettings, ACCENT_COLORS } from '@/features/settings';
 import { supabase } from '@/integrations/supabase/client';
-import { convoyChannel } from '@/lib/convoyChannel';
-import { holdConvoyLive, liveStatsOf, setConvoyLiveListener } from '@/lib/convoyLive';
+import { sayOnConvoyChannel } from '@/lib/convoyChannel';
+import { holdConvoyLive, liveStatsOf, setConvoyLiveListener, setConvoyOverListener } from '@/lib/convoyLive';
 import { toast } from 'sonner';
 import { tr } from '@/lib/i18n';
 import { demoBlocked } from '@/lib/demoGuard';
@@ -35,6 +35,26 @@ let convoyState: ConvoyState = {
 };
 
 let restoreInFlight = false;
+
+/** A convoy this phone was in and hasn't been told is over. */
+export function convoyRemembered(): boolean {
+  try {
+    return !!localStorage.getItem(ACTIVE_CONVOY_KEY);
+  } catch {
+    return false;
+  }
+}
+
+/** The restore couldn't ask: once more when the phone is back online, or in 20 s. */
+function retryRestore(again: () => void) {
+  const go = () => {
+    clearTimeout(timer);
+    window.removeEventListener('online', go);
+    again();
+  };
+  const timer = setTimeout(go, 20_000);
+  window.addEventListener('online', go);
+}
 let convoyRealtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 let convoyRealtimeChannelId: string | null = null;
 let convoyRealtimeRefCount = 0;
@@ -134,6 +154,45 @@ setConvoyLiveListener((userId, stats) => {
   setConvoyState((prev) => ({ ...prev, members: prev.members.map((m) => (m.userId === userId ? { ...m, ...stats } : m)) }));
 });
 
+const overListeners = new Set<(ended: boolean) => void>();
+/** Called when the convoy this phone is in turns out to be over, before it's cleared: `ended` when its ride was ended, false when it was only closed (its leader left). */
+export function onConvoyOver(fn: (ended: boolean) => void): () => void {
+  overListeners.add(fn);
+  return () => void overListeners.delete(fn);
+}
+
+/**
+ * Is the convoy this phone thinks it's in over? Asked of the database, never taken from a
+ * message. Ending a convoy takes its members off it in the same step, and only members may
+ * read it, so an ended one answers with nothing at all: that is the answer (checking
+ * `ride_ended_at` alone never saw one, and everyone else's ride ran on). A question that
+ * failed says nothing either way.
+ */
+let checkingOver = false;
+/** The convoy this phone is leaving of its own accord: not being in it any more is no news. */
+let leavingId: string | null = null;
+export async function checkConvoyOver(): Promise<void> {
+  const id = convoyState.id;
+  if (!id || !convoyState.isActive || checkingOver || !(await sessionUser())) return;
+  checkingOver = true;
+  try {
+    const { data, error } = await supabase.from('convoys').select('is_active, ride_ended_at').eq('id', id).maybeSingle();
+    if (error || convoyState.id !== id || leavingId === id) return;
+    if (data && data.is_active !== false && !data.ride_ended_at) return;
+    console.log('[Convoy] Convoy is over');
+    overListeners.forEach((l) => l(!data || !!data.ride_ended_at));
+    clearActiveConvoySession();
+  } finally {
+    checkingOver = false;
+  }
+}
+setConvoyOverListener(() => void checkConvoyOver());
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void checkConvoyOver();
+  });
+}
+
 function clearActiveConvoySession() {
   rememberActiveConvoy(null);
   setConvoyState(() => ({
@@ -196,8 +255,7 @@ function acquireConvoyRealtimeSubscription(
           const oldConvoy = payload.old as Partial<Tables<'convoys'>> | undefined;
 
           if (convoy.is_active === false || convoy.ride_ended_at) {
-            console.log('[Convoy] Convoy ended, clearing local session');
-            clearActiveConvoySession();
+            void checkConvoyOver();
             return;
           }
 
@@ -294,6 +352,8 @@ export function useConvoyState() {
   const { profile } = useProfile();
   const { settings } = useSettings();
 
+  const [restoreTry, setRestoreTry] = useState(0);
+
   // Restore convoy state from database on mount (handles page reload)
   useEffect(() => {
     // Skip if we already have an active convoy loaded
@@ -323,7 +383,7 @@ export function useConvoyState() {
       }
 
       // Only restore the convoy this device explicitly remembers as active.
-      const { data: memberships } = await supabase
+      const { data: memberships, error: askFailed } = await supabase
         .from('convoy_members')
         .select(`
           convoy_id,
@@ -346,6 +406,13 @@ export function useConvoyState() {
         .eq('convoy_id', rememberedConvoyId)
         .eq('convoys.is_active', true)
         .limit(1);
+
+      if (askFailed) {
+        // No signal isn't "you're not in it": the convoy is kept, and asked about again.
+        setConvoyState((prev) => ({ ...prev, isRestoring: false }));
+        retryRestore(() => setRestoreTry((n) => n + 1));
+        return;
+      }
 
       const membership = memberships?.[0];
       if (!membership?.convoys) {
@@ -418,7 +485,7 @@ export function useConvoyState() {
     };
 
     restoreConvoySession();
-  }, [state.isActive]);
+  }, [state.isActive, restoreTry]);
 
   // Subscribe to realtime convoy updates. Skipped while realtimeSuspended
   // (e.g. the inactivity guard dropped the connection to stop running up
@@ -436,7 +503,7 @@ export function useConvoyState() {
   const refreshMembers = async (convoyId: string) => {
     const user = await sessionUser();
     
-    const { data: membersData } = await supabase
+    const { data: membersData, error: membersFailed } = await supabase
       .from('convoy_members')
       .select(`
         id,
@@ -448,11 +515,18 @@ export function useConvoyState() {
       `)
       .eq('convoy_id', convoyId);
 
-    const { data: convoyData } = await supabase
+    const { data: convoyData, error: convoyFailed } = await supabase
       .from('convoys')
       .select('leader_id')
       .eq('id', convoyId)
       .maybeSingle();
+
+    // Half an answer isn't one: without the leader's id, the leader would stop being leader here.
+    if (membersFailed || convoyFailed) return;
+    if (user && membersData && !membersData.some((m) => m.user_id === user.id)) {
+      void checkConvoyOver();
+      return;
+    }
 
     if (membersData) {
       const members: ConvoyMemberInfo[] = membersData.map((m) => toMemberInfo(m, convoyData?.leader_id, convoyId));
@@ -697,8 +771,7 @@ export function useConvoyState() {
   }, [profile.name, settings.accentColor]);
 
   const leaveConvoy = useCallback(async (skipDeactivation = false) => {
-    const convoyId = state.id;
-    const wasLeader = state.isLeader;
+    leavingId = state.id;
 
     // Run DB cleanup FIRST so the restore effect doesn't re-add us after state clears
     try {
@@ -738,6 +811,7 @@ export function useConvoyState() {
       isPaused: false,
       realtimeSuspended: false,
     }));
+    leavingId = null;
     rememberActiveConvoy(null);
   }, [state.id, state.isLeader]);
 
@@ -891,16 +965,8 @@ export function useConvoyState() {
       return false;
     }
 
-    // Broadcast leadership change to all members for immediate update
-    const broadcastChannel = convoyChannel(`convoy-control:${state.id}`);
-    await broadcastChannel.subscribe();
-    await broadcastChannel.send({
-      type: 'broadcast',
-      event: 'leadership-changed',
-      payload: { newLeaderUserId },
-    });
-    await new Promise(resolve => setTimeout(resolve, 100));
-    supabase.removeChannel(broadcastChannel);
+    // Tell everyone straight away.
+    void sayOnConvoyChannel(`convoy-control:${state.id}`, 'leadership-changed', { newLeaderUserId });
 
     // Update local state
     setConvoyState((prev) => ({
@@ -915,56 +981,6 @@ export function useConvoyState() {
     toast.success(tr("Leadership transferred"));
     return true;
   }, [state.id, state.isLeader]);
-
-  // Toggle pause state for the convoy (leader only)
-  const togglePause = useCallback(async () => {
-    if (!state.id || !state.isLeader) return;
-
-    const newPausedState = !state.isPaused;
-
-    // Update local state immediately for responsive UI
-    setConvoyState((prev) => ({
-      ...prev,
-      isPaused: newPausedState,
-    }));
-
-    toast.success(newPausedState ? tr("Ride paused") : tr("Ride resumed"));
-
-    // Broadcast to all members - await subscription before sending
-    const broadcastChannel = convoyChannel(`convoy-control:${state.id}`);
-    
-    await new Promise<void>((resolve) => {
-      broadcastChannel.subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          console.log('[Convoy] Broadcasting', newPausedState ? 'pause-ride' : 'resume-ride');
-          await broadcastChannel.send({
-            type: 'broadcast',
-            event: newPausedState ? 'pause-ride' : 'resume-ride',
-            payload: {},
-          });
-          // Small delay to ensure message is sent before cleanup
-          setTimeout(() => {
-            supabase.removeChannel(broadcastChannel);
-            resolve();
-          }, 100);
-        }
-      });
-    });
-
-    // Update database in background (don't await)
-    supabase
-      .from('convoys')
-      .update({ 
-        is_paused: newPausedState,
-        paused_at: newPausedState ? new Date().toISOString() : null,
-      })
-      .eq('id', state.id)
-      .then(({ error }) => {
-        if (error) {
-          console.error('[Convoy] Failed to persist pause state:', error);
-        }
-      });
-  }, [state.id, state.isLeader, state.isPaused]);
 
   // Check if all members have navigated
   const allMembersNavigated = state.members.length > 0 && state.members.every(m => m.hasNavigated);
@@ -994,7 +1010,6 @@ export function useConvoyState() {
     resetNavigationStatus,
     endConvoyRide,
     transferLeadership,
-    togglePause,
     allMembersNavigated,
     refreshConvoyState,
     setConvoyRealtimeSuspended,

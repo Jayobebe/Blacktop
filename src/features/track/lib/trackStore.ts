@@ -3,6 +3,7 @@ import { useDemoMode } from '@/lib/demoMode';
 import { demoTrackData } from '@/lib/demoTrack';
 import type { TelemetrySample, TrackDef, TrackSession } from '../types';
 import { metres } from './geometry';
+import { packTelemetry, unpackTelemetry } from './telemetryCodec';
 
 /** Saved tracks and finished sessions, on this device. */
 const TRACKS_KEY = 'bt.tracks.v1';
@@ -25,7 +26,32 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-let store: Store = { tracks: read(TRACKS_KEY, []), sessions: read(SESSIONS_KEY, []) };
+/** A session as stored: its telemetry packed (older saves have it as it is). */
+type StoredSession = Omit<TrackSession, 'samples'> & { samples?: TelemetrySample[]; packed?: string };
+
+export function packSession(s: TrackSession): StoredSession {
+  const packed = packTelemetry(s.samples);
+  if (packed == null) return s;
+  const { samples: _samples, ...rest } = s;
+  return { ...rest, packed };
+}
+
+export function unpackSession(s: StoredSession): TrackSession {
+  const { packed, ...rest } = s;
+  let samples = s.samples ?? [];
+  if (packed) {
+    try {
+      samples = unpackTelemetry(packed);
+    } catch {
+      /* cut short: the laps still count */
+    }
+  }
+  return { ...rest, samples };
+}
+
+const persistSessions = (sessions: TrackSession[]) => persist(SESSIONS_KEY, sessions.map(packSession));
+
+let store: Store = { tracks: read(TRACKS_KEY, []), sessions: read<StoredSession[]>(SESSIONS_KEY, []).map(unpackSession) };
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -120,11 +146,11 @@ function thin(samples: TelemetrySample[]): TelemetrySample[] {
 export function saveSession(session: TrackSession): boolean {
   const s = { ...session, samples: thin(session.samples) };
   let sessions = [s, ...store.sessions.filter((x) => x.id !== s.id)].slice(0, MAX_SESSIONS);
-  let ok = persist(SESSIONS_KEY, sessions);
+  let ok = persistSessions(sessions);
   // Out of space: keep lap times for older sessions, drop their traces.
   for (let i = sessions.length - 1; !ok && i > 0; i--) {
     sessions = sessions.map((x, j) => (j === i ? { ...x, samples: [] } : x));
-    ok = persist(SESSIONS_KEY, sessions);
+    ok = persistSessions(sessions);
   }
   store = { ...store, sessions };
   emit();
@@ -134,7 +160,7 @@ export function saveSession(session: TrackSession): boolean {
 export function deleteSession(id: string) {
   const sessions = store.sessions.filter((x) => x.id !== id);
   store = { ...store, sessions };
-  persist(SESSIONS_KEY, sessions);
+  persistSessions(sessions);
   emit();
 }
 

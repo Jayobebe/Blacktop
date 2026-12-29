@@ -558,28 +558,30 @@ const crewFor = (code: string | null | undefined) => (code === undefined ? getCr
 /** Every crew to tell (a server from before several crews reads only `crewCode`, the active one). */
 const crewsFor = (code: string | null | undefined) => (code === undefined ? getCrews().map((c) => c.code) : code ? [code] : []);
 
-/** Tells this rider's convoy and crew they need rescue. Works even with notifications off here. */
-export async function notifyRescue(n: RescueNotice): Promise<{ sent: number }> {
+/** Tells this rider's convoy and crew they need rescue. Works even with notifications off here. `failed`: it never got there (no signal, or the server refused), which isn't the same as nobody to tell. */
+export async function notifyRescue(n: RescueNotice): Promise<{ sent: number; failed?: boolean }> {
   if (isDemoModeActive()) return { sent: 0 };
   try {
     await ensureSession();
     const { data, error } = await supabase.functions.invoke('send-push', {
       body: { action: 'rescue', convoyId: n.convoyId ?? null, crewCode: crewFor(n.crewCode), crewCodes: crewsFor(n.crewCode), lat: n.lat, lng: n.lng, auto: !!n.auto, nearbyKm: n.nearbyKm ?? null },
     });
-    return { sent: error ? 0 : Number(data?.sent) || 0 };
+    return error ? { sent: 0, failed: true } : { sent: Number(data?.sent) || 0 };
   } catch {
-    return { sent: 0 };
+    return { sent: 0, failed: true };
   }
 }
 
-export async function notifyRescueCancel(n: Omit<RescueNotice, 'lat' | 'lng' | 'auto'> & { lat?: number; lng?: number } = {}): Promise<void> {
-  if (isDemoModeActive()) return;
+/** False when it didn't get there. */
+export async function notifyRescueCancel(n: Omit<RescueNotice, 'lat' | 'lng' | 'auto'> & { lat?: number; lng?: number } = {}): Promise<boolean> {
+  if (isDemoModeActive()) return true;
   try {
-    await supabase.functions.invoke('send-push', {
+    const { error } = await supabase.functions.invoke('send-push', {
       body: { action: 'rescue_cancel', convoyId: n.convoyId ?? null, crewCode: crewFor(n.crewCode), crewCodes: crewsFor(n.crewCode), nearbyKm: n.nearbyKm ?? null, lat: n.lat ?? null, lng: n.lng ?? null },
     });
+    return !error;
   } catch {
-    /* best effort */
+    return false;
   }
 }
 

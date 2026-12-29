@@ -21,8 +21,10 @@ const STUN_SERVERS: RTCIceServer[] = [
 
 // Credentials are valid for hours; refresh well before that.
 const CACHE_MS = 60 * 60 * 1000;
+/** A fetch that failed (a dead spot as voice was joined) is tried again soon: kept an hour, it left mobile riders unable to hear each other for that hour. */
+const RETRY_MS = 30 * 1000;
 
-let cached: { servers: RTCIceServer[]; hasRelay: boolean; at: number } | null = null;
+let cached: { servers: RTCIceServer[]; hasRelay: boolean; at: number; failed?: boolean } | null = null;
 let inflight: Promise<RTCIceServer[]> | null = null;
 
 /** Servers for new peer connections. Sync so peer creation never waits; `loadIceServers` fills it. */
@@ -35,20 +37,28 @@ export function hasRelay(): boolean {
   return cached?.hasRelay ?? false;
 }
 
-/** Fetches relay credentials (once per hour). Never throws; falls back to STUN only. */
+const keepOld = () => {
+  cached = { servers: cached?.servers ?? STUN_SERVERS, hasRelay: cached?.hasRelay ?? false, at: Date.now(), failed: true };
+};
+
+/** Fetches relay credentials (once per hour; a failed fetch keeps the ones there were and is asked again after half a minute). Never throws; falls back to STUN only. */
 export async function loadIceServers(): Promise<RTCIceServer[]> {
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.servers;
+  if (cached && Date.now() - cached.at < (cached.failed ? RETRY_MS : CACHE_MS)) return cached.servers;
   if (inflight) return inflight;
 
   inflight = (async () => {
     try {
       const { data, error } = await supabase.functions.invoke('turn-credentials');
       const relays = !error && Array.isArray(data?.iceServers) ? (data.iceServers as RTCIceServer[]) : [];
-      if (error) console.warn('[Voice] No TURN relay available:', error.message ?? error);
+      if (error) {
+        console.warn('[Voice] No TURN relay available:', error.message ?? error);
+        keepOld();
+        return cached!.servers;
+      }
       cached = { servers: [...STUN_SERVERS, ...relays], hasRelay: relays.length > 0, at: Date.now() };
     } catch (err) {
       console.warn('[Voice] TURN credential fetch failed:', err);
-      cached = { servers: STUN_SERVERS, hasRelay: false, at: Date.now() };
+      keepOld();
     } finally {
       inflight = null;
     }

@@ -228,6 +228,8 @@ const RECONNECT_BACKOFF_MS = [2000, 5000, 10000, 30000];
 // A handshake that hasn't reached "connected" within this window is treated as
 // stalled and gets rebuilt on the next presence heartbeat.
 const HANDSHAKE_STALL_MS = 20000;
+/** A link that's been down this long is given a new way through (an ICE restart). */
+const ICE_RESTART_AFTER_MS = 4000;
 
 // iOS/Safari detection
 const isIOSDevice = (): boolean => {
@@ -772,9 +774,19 @@ export function useVoiceChannel(convoyId?: string, options: { /** The convoy's l
         setPeerLink(remoteUserId, 'connected');
       }
       if (pc.connectionState === 'disconnected') {
-        // Usually a transient mobile-network blip. Give ICE a chance to
-        // recover on its own before tearing the peer down.
+        // Often a blip that mends itself. Still down after a few seconds, it's usually a new address
+        // (between masts, or off Wi-Fi): find a new way through on the same link. Left alone it took
+        // ICE about half a minute to call it failed, silent all the while.
         console.warn(`[Voice] Connection disconnected with ${remoteUserId} - waiting for ICE recovery`);
+        window.setTimeout(() => {
+          if (pc.connectionState !== 'disconnected' || !userIdRef.current || userIdRef.current < remoteUserId) return;
+          try {
+            pc.setConfiguration({ ...pc.getConfiguration(), iceServers: currentIceServers() });
+            pc.restartIce();
+          } catch (e) {
+            console.warn('[Voice] restartIce failed:', e);
+          }
+        }, ICE_RESTART_AFTER_MS);
         return;
       }
       if (pc.connectionState === 'failed') {
@@ -793,26 +805,6 @@ export function useVoiceChannel(convoyId?: string, options: { /** The convoy's l
     };
 
     
-    // Handle ICE connection state changes (more granular)
-    pc.oniceconnectionstatechange = () => {
-      console.log(`[Voice] ICE state with ${remoteUserId}: ${pc.iceConnectionState}`);
-      // An ICE restart re-gathers candidates (including TURN relays) without
-      // rebuilding the whole peer - the cheapest recovery from a signal drop.
-      if (
-        pc.iceConnectionState === 'failed' &&
-        typeof pc.restartIce === 'function' &&
-        userIdRef.current &&
-        userIdRef.current > remoteUserId
-      ) {
-        console.warn(`[Voice] ICE failed with ${remoteUserId} - restarting ICE`);
-        try {
-          pc.restartIce();
-        } catch (e) {
-          console.warn('[Voice] restartIce failed:', e);
-        }
-      }
-    };
-
     // Renegotiation - fires after an ICE restart or when the local mic track is
     // swapped (e.g. plugging in a Bluetooth intercom). Only the designated
     // offerer renegotiates, and only once the peer is already established.
@@ -1479,6 +1471,15 @@ export function useVoiceChannel(convoyId?: string, options: { /** The convoy's l
 
       // Start periodic refresh to maintain connections when returning from nav app
       refreshIntervalRef.current = window.setInterval(() => {
+        // Relay logins run out on a long ride: renewed hourly (a no-op in between).
+        void loadIceServers();
+        // Still in voice: a reload brings it back. Stamped only on joining, it stopped after five minutes.
+        try {
+          const kept = JSON.parse(localStorage.getItem(VOICE_STATE_KEY) || 'null');
+          if (kept) localStorage.setItem(VOICE_STATE_KEY, JSON.stringify({ ...kept, timestamp: Date.now() }));
+        } catch {
+          /* full or blocked: voice just won't come back by itself */
+        }
         if (channelRef.current && userIdRef.current && !waitingRef.current) {
           console.log('[Voice] Periodic refresh - re-announcing presence');
           // Re-announce presence to trigger reconnection with any lost peers

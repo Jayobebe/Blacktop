@@ -16,7 +16,7 @@ const VALUES = new Int8Array(128).fill(-1);
 for (let i = 0; i < LETTERS.length; i++) VALUES[LETTERS.charCodeAt(i)] = i;
 
 /** Whole numbers, positive or negative, up to about 10^15 (so not with bit operators, which stop at 32 bits). */
-function put(out: string[], n: number) {
+export function put(out: string[], n: number) {
   let v = n < 0 ? -n * 2 - 1 : n * 2;
   while (v >= 32) {
     out.push(LETTERS[32 + (v % 32)]);
@@ -25,7 +25,7 @@ function put(out: string[], n: number) {
   out.push(LETTERS[v]);
 }
 
-class Reader {
+export class Reader {
   private i = 0;
   constructor(private readonly s: string) {}
   get done() {

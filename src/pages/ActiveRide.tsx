@@ -5,7 +5,7 @@ import { useActiveRide, recordLean, recordG, zeroMaxLean, useRideHistory, useSol
 import { RideWrapUp } from '@/features/ride/components/RideWrapUp';
 import { isGuest } from '@/features/guest/lib/guest';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
-import { useConvoyState, useRegroupListener, getConvoySnapshot, ConvoyQrButton } from '@/features/convoy';
+import { useConvoyState, useRegroupListener, getConvoySnapshot, onConvoyOver, checkConvoyOver, ConvoyQrButton } from '@/features/convoy';
 import { useProximity, useConvoyMergeSync, announceMergeToConvoy, type ConvoyActions } from '@/features/proximity';
 import { attachRideToConvoy, resumeConvoyRide, subscribeRawFixes } from '@/features/ride';
 import { armTripForRide, trackTripFix, lastTripLeg, type RideTripLeg, nightReached } from '@/features/ride/lib/trips';
@@ -19,7 +19,7 @@ import { useWakeLock } from '@/hooks/useWakeLock';
 import { useBackgroundAudio } from '@/hooks/useBackgroundAudio';
 import { useProfile } from '@/features/profile';
 import { RadioButton } from '@/features/radio';
-import { useRescue, RescueAlert, CrashCheckPrompt, EmergencyTextButton, emergencyTextAction, cleanPhone, sendSoloRescue as sendSoloRescueCall, HoldRescueButton, MedicalIdButton } from '@/features/rescue';
+import { useRescue, RescueAlert, CrashCheckPrompt, EmergencyTextButton, emergencyTextAction, cleanPhone, sendSoloRescueHere, rescuePosition, useRescueCall, HoldRescueButton, MedicalIdButton } from '@/features/rescue';
 import { useCrashDetection, usePeaksHidden, PEAK_HIDDEN, RideDial } from '@/features/ride';
 import { heightsForRide } from '@/features/ride/lib/rideHeights';
 import { autoNameRide, storedRide } from '@/features/ride/lib/rideNames';
@@ -50,7 +50,8 @@ import { GForceCircle } from '@/components/GForceCircle';
 import { AlarmButton, setRescuePosition, startRescueSiren } from '@/features/alarm';
 import { W3WAddress } from '@/components/W3WAddress';
 import { supabase } from '@/integrations/supabase/client';
-import { convoyChannel } from '@/lib/convoyChannel';
+import { convoyChannel, sayOnConvoyChannel } from '@/lib/convoyChannel';
+import { sayConvoyOver } from '@/lib/convoyLive';
 import { ConvoyMemberInfo, BadgeType } from '@/types/convoy';
 import { GpsStatus, GForceSample } from '@/types/blacktop';
 import { Button } from '@/components/ui/button';
@@ -233,6 +234,9 @@ export default function ActiveRide() {
     dismissRescue,
     cancelRescueRequest 
   } = useRescue(convoy.id, convoy.isLeader, user?.id || null, profile.name || null);
+  const rescueCall = useRescueCall();
+  /** Something of the call has got out (or somebody has answered it). */
+  const rescueGone = !!rescueCall?.sent.length || rescueResponders.length > 0;
   // Where a rescue call went from, fixed when it's sent (for its what3words on the banner).
   const [rescueSpot, setRescueSpot] = useState<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
@@ -409,11 +413,18 @@ export default function ActiveRide() {
   // ever needs to be read at render time alongside other state changes).
   const autoRescueFiredRef = useRef(false);
 
+  // The call is over (called off, or the leader has it in hand) and the ride goes on: watch for crashes again.
+  useEffect(() => {
+    if (!hasPendingRescue) return;
+    return () => {
+      autoRescueFiredRef.current = false;
+    };
+  }, [hasPendingRescue]);
+
   const membersRef = useRef<ConvoyMemberInfo[]>([]);
   /** What the ride that just ended was (for its receipt's paper): a convoy ride, a trip's legs. */
   const wasConvoyRideRef = useRef(false);
   const savedLegRef = useRef<RideTripLeg | null>(null);
-  const controlChannelRef = useRef<any>(null); // Control channel for ride commands from leader
   const rideStateRef = useRef(rideState); // Keep fresh ref for broadcast handler
   
   // Update ref on each render to avoid stale closures
@@ -765,60 +776,23 @@ export default function ActiveRide() {
     })();
   }, [endRide, resetNavigationStatus, navigate]);
 
-  // Subscribe to convoy control channel for broadcasts AND realtime convoy changes
+  // The leader ended the ride: the convoy store hears of it (or finds out, on a phone that was out of
+  // signal), asks the database, and says so here.
+  const endedByLeaderRef = useRef(handleRideEndedByLeader);
+  endedByLeaderRef.current = handleRideEndedByLeader;
   useEffect(() => {
     if (!convoy.id || !rideState.isConvoyMode) return;
-    const convoyIdNow = convoy.id;
-
-    // Control channel for broadcasts (pause/resume/end-ride)
-    const controlChannel = convoyChannel(`convoy-control:${convoy.id}`, { broadcast: { self: false } });
-
-    controlChannel.on('broadcast', { event: 'end-ride' }, async () => {
-      // Only when the ride really has ended: the leader writes ride_ended_at before saying so,
-      // so a spoofed "end-ride" can't stop everyone's ride (and crash check with it).
-      if (!convoyIdNow) return;
-      const { data } = await supabase.from('convoys').select('ride_ended_at').eq('id', convoyIdNow).single();
-      if (!data?.ride_ended_at) return;
-      handleRideEndedByLeader();
+    const off = onConvoyOver((ended) => {
+      if (ended) void endedByLeaderRef.current();
     });
-
-    controlChannel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        console.log('[ActiveRide] Subscribed to convoy control channel');
-      }
-    });
-
-    controlChannelRef.current = controlChannel;
-
-    // DURABLE: Also subscribe to realtime convoy changes to detect ride_ended_at
-    // This ensures non-leaders end their ride even if they missed the broadcast
-    const realtimeChannel = supabase
-      .channel(`convoy-realtime:${convoy.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'convoys',
-          filter: `id=eq.${convoy.id}`,
-        },
-        (payload) => {
-          const newConvoy = payload.new as any;
-          // If ride_ended_at is set and we're not the leader, end our ride
-          if (newConvoy.ride_ended_at && !convoy.isLeader) {
-            console.log('[ActiveRide] Detected ride_ended_at via realtime');
-            handleRideEndedByLeader();
-          }
-        }
-      )
-      .subscribe();
-
+    // Phones on an older build say it here only.
+    const control = convoyChannel(`convoy-control:${convoy.id}`, { broadcast: { self: false } });
+    control.on('broadcast', { event: 'end-ride' }, () => void checkConvoyOver()).subscribe();
     return () => {
-      supabase.removeChannel(controlChannel);
-      supabase.removeChannel(realtimeChannel);
-      controlChannelRef.current = null;
+      off();
+      supabase.removeChannel(control);
     };
-  }, [convoy.id, convoy.isLeader, rideState.isConvoyMode, handleRideEndedByLeader]);
+  }, [convoy.id, rideState.isConvoyMode]);
 
   const handleEndRide = async () => {
     // Kill any radio playback the moment the rider ends the ride
@@ -879,45 +853,11 @@ export default function ActiveRide() {
         .update({ ride_ended_at: new Date().toISOString() })
         .eq('id', convoyId);
       
-      // Also broadcast for immediate notification (best effort)
-      try {
-        const broadcastChannel = convoyChannel(`convoy-control:${convoyId}`, { broadcast: { self: false } });
-
-        await new Promise<void>((resolve) => {
-          let resolved = false;
-          const done = () => {
-            if (!resolved) {
-              resolved = true;
-              supabase.removeChannel(broadcastChannel);
-              resolve();
-            }
-          };
-
-          const timeout = setTimeout(done, 1500);
-
-          broadcastChannel.subscribe(async (status) => {
-            if (status === 'SUBSCRIBED') {
-              try {
-                await broadcastChannel.send({
-                  type: 'broadcast',
-                  event: 'end-ride',
-                  payload: { at: Date.now() },
-                });
-                console.log('[ActiveRide] End-ride broadcast sent');
-              } catch (err) {
-                console.error('[ActiveRide] Broadcast error:', err);
-              }
-              clearTimeout(timeout);
-              setTimeout(done, 100);
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-              clearTimeout(timeout);
-              done();
-            }
-          });
-        });
-      } catch (err) {
-        console.error('[ActiveRide] Broadcast failed:', err);
-      }
+      // Then tell every phone, which asks the database itself. `end-ride` is for older builds.
+      await Promise.race([
+        Promise.all([sayConvoyOver(convoyId), sayOnConvoyChannel(`convoy-control:${convoyId}`, 'end-ride', { at: Date.now() })]),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]).catch(() => {});
     }
 
     // End the ride first so we know whether it was valid before flipping any
@@ -969,60 +909,27 @@ export default function ActiveRide() {
   /** The rescue button was pressed: what to send if the rider answers No to "Are you okay?". */
   const [rescueAsk, setRescueAsk] = useState<null | (() => void | Promise<void>)>(null);
   const handleRescue = async () => {
-    // Get current location from ride state or request fresh position
-    const gpsPoints = rideState.gpsPoints;
-    if (gpsPoints.length > 0) {
-      const lastPoint = gpsPoints[gpsPoints.length - 1];
-      await sendRescueRequest(lastPoint.lat, lastPoint.lng);
-    } else {
-      // Try to get current position
-      navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          await sendRescueRequest(position.coords.latitude, position.coords.longitude);
-        },
-        () => {
-          toast.error(tr("Unable to get your location"));
-        }
-      );
-    }
+    const at = await rescuePosition();
+    if (at) await sendRescueRequest(at.lat, at.lng);
+    else toast.error(tr("Unable to get your location"), { action: emergencyTextAction(settings, profile.name || '', null), duration: 15000 });
   };
-
-  // Solo rescue call: Discord (when connected) plus a push to the rider's crew.
-  // Returns who was told.
-  const sendSoloRescue = useCallback(
-    (lat: number, lng: number, auto = false): Promise<string[]> =>
-      sendSoloRescueCall({ settings, discordEnabled, riderName: profile.name || '', lat, lng, auto }),
-    [discordEnabled, profile.name, settings],
-  );
 
   // ---- Auto-rescue (crash detection) ----
   const fireAutoRescue = useCallback(async () => {
-    const gpsPoints = rideState.gpsPoints;
-    const fire = async (lat: number, lng: number) => {
-      // The crash screen shows this spot's what3words (when Blacktop has what3words).
-      setRescuePosition({ lat, lng });
-      if (rideState.isConvoyMode) {
-        // Convoy: broadcast to every member (useRescue also pings Discord and pushes to the crew)
-        await sendRescueRequest(lat, lng, { auto: true });
-      } else {
-        // Solo: Discord (if connected) and a push to the rider's crew
-        const told = await sendSoloRescue(lat, lng, true);
-        if (told.length) toast.success(tr("Auto-rescue sent to {0}", [told.join(' and ')]));
-        else toast.warning(tr("Auto-rescue: nobody to alert"), { description: tr("Connect Discord in Settings, or ask your crew to turn on notifications.") });
-      }
-    };
-
-    if (gpsPoints.length > 0) {
-      const last = gpsPoints[gpsPoints.length - 1];
-      await fire(last.lat, last.lng);
-    } else {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => fire(pos.coords.latitude, pos.coords.longitude),
-        () => fire(0, 0),
-        { enableHighAccuracy: true, timeout: 5000 }
-      );
+    if (!rideState.isConvoyMode) {
+      // Solo: Discord (if connected) and a push to the rider's crew. The crash screen shows the spot's what3words.
+      await sendSoloRescueHere({ settings, discordEnabled, riderName: profile.name || '', auto: true, onPosition: setRescuePosition });
+      return;
     }
-  }, [rideState.gpsPoints, rideState.isConvoyMode, sendRescueRequest, sendSoloRescue]);
+    // Convoy: every member's phone (useRescue also pings Discord and pushes to the crew).
+    const at = await rescuePosition();
+    if (!at) {
+      toast.error(tr("Unable to get your location"), { action: emergencyTextAction(settings, profile.name || '', null), duration: 15000 });
+      return;
+    }
+    setRescuePosition(at);
+    await sendRescueRequest(at.lat, at.lng, { auto: true });
+  }, [rideState.isConvoyMode, sendRescueRequest, settings, discordEnabled, profile.name]);
 
   crashSampleRef.current = useCrashDetection({
     enabled: settings.autoRescueEnabled && rideState.isActive && !rideState.isPaused && !crashPromptOpen && !autoRescueFiredRef.current,
@@ -1122,32 +1029,10 @@ export default function ActiveRide() {
                   setRescueAsk(() => async () => {
                   setSoloRescueSending(true);
                   try {
-                    const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-                      navigator.geolocation.getCurrentPosition(resolve, reject, {
-                        enableHighAccuracy: true,
-                        timeout: 8000,
-                        maximumAge: 5000,
-                      });
-                    });
-                    const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                    const told = await sendSoloRescue(at.lat, at.lng);
-                    // The emergency contact by plain SMS, offered whatever the server managed.
-                    const text = emergencyTextAction(settings, profile.name || '', at);
-                    if (told.length) {
-                      toast.success(tr("Rescue call sent to {0}", [told.join(' and ')]), { action: text, duration: text ? 15000 : undefined });
+                    if (await sendSoloRescueHere({ settings, discordEnabled, riderName: profile.name || '' })) {
                       setSoloRescueSent(true);
                       setTimeout(() => setSoloRescueSent(false), 30000);
-                    } else {
-                      toast.error(tr("Nobody to alert yet"), {
-                        description: tr("Connect Discord in Settings, or ask your crew to turn on notifications."),
-                        action: text,
-                        duration: text ? 15000 : undefined,
-                      });
                     }
-                  } catch (err) {
-                    console.error('[SoloRescue]', err);
-                    const text = emergencyTextAction(settings, profile.name || '', null);
-                    toast.error(tr("Could not get your location"), { action: text, duration: text ? 15000 : undefined });
                   } finally {
                     setSoloRescueSending(false);
                   }
@@ -1271,9 +1156,11 @@ export default function ActiveRide() {
       {/* Rider in distress: who's coming. Stays up until the rescue is closed. */}
       {hasPendingRescue && rideState.isConvoyMode && (
         <div className="fixed top-[calc(0.75rem+var(--safe-top))] left-1/2 -translate-x-1/2 z-40 w-[min(22rem,calc(100%-1.5rem))] rounded-2xl border border-[hsl(var(--burn))]/60 bg-[hsl(var(--burn))]/15 backdrop-blur-xl px-4 py-3 shadow-2xl animate-slide-down">
-          <p className="text-sm font-semibold text-[hsl(var(--burn))]">{tr("Rescue request sent")}</p>
+          <p className="text-sm font-semibold text-[hsl(var(--burn))]">{rescueGone ? tr("Rescue request sent") : rescueCall ? tr("Your rescue call hasn't gone yet") : tr("Sending…")}</p>
           <p className="text-xs text-foreground/85 mt-0.5">
-            {rescueResponders.length === 0
+            {!rescueGone
+              ? rescueCall && tr("No signal here. Blacktop keeps trying. A text can get through when nothing else does.")
+              : rescueResponders.length === 0
               ? tr("Waiting for your convoy to respond…")
               : rescueResponders.length === 1 ? tr("{0} is on the way", [rescueResponders[0]]) : tr("{0} are on the way", [rescueResponders.join(', ')])}
           </p>
@@ -1323,9 +1210,9 @@ export default function ActiveRide() {
             setCrashPromptOpen(false);
             startRescueSiren();
             await fireAutoRescue();
-            toast.error(tr("Auto-rescue sent - ending ride"), {
-              description: tr("No response detected, so a rescue alert was sent and your ride was ended."),
-            });
+            // In a convoy the ride stays on: this phone goes on saying where it is, the banner shows who's
+            // coming, and a leader's ride ending would end everyone's, rescue card and route with it.
+            if (rideState.isConvoyMode) return;
             await handleEndRide();
           }}
         />

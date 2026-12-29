@@ -24,6 +24,7 @@ import type { TrackDef, TrackSession } from '../types';
 import { RIDER_CALLS } from '../types';
 import { pitLabel } from '../lib/pitCalls';
 import { markTrackUsed } from '../lib/trackStore';
+import { recoverLiveSession } from '../lib/liveSession';
 import { TRACK_QR_PREFIX, parsePitQr } from '../lib/link';
 import {
   armTrack,
@@ -32,6 +33,7 @@ import {
   disarm,
   dismissPit,
   endSession,
+  getRacerState,
   joinPitLink,
   setTrackFromCrewHandler,
   launchNow,
@@ -71,6 +73,19 @@ export function RacerView() {
   const [viewing, setViewing] = useState<TrackSession | null>(null);
   const [flyoverOnOpen, setFlyoverOnOpen] = useState(false);
   const riderName = profile.name || 'Racer';
+
+  // A session the app closed on, before it was ended: its laps are saved now.
+  useEffect(() => {
+    if (getRacerState().phase === 'running') return;
+    const back = recoverLiveSession();
+    if (back) {
+      toast.success(tr("Your last session was saved"), {
+        description: back.laps.length === 1 ? tr("{0}: 1 lap", [back.trackName]) : tr("{0}: {1} laps", [back.trackName, back.laps.length]),
+        action: { label: tr("Open"), onClick: () => setViewing(back) },
+        duration: 12000,
+      });
+    }
+  }, []);
 
   // The pit crew set the track (their QR): it arrives selected, ready to go to the grid.
   useEffect(() => {
@@ -386,6 +401,11 @@ export function RacerView() {
             <p className="font-mono font-black tabular-nums text-6xl landscape:text-5xl leading-none mt-1">{elapsed !== null ? formatLap(elapsed) : '0:00.000'}</p>
             <DeltaReadout delta={racer.delta} className="text-3xl mt-2" />
             <p className="text-[10px] text-muted-foreground">{tr("vs best")}</p>
+            {racer.delta !== null && racer.bestLap && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tr("Predicted")} <span className="font-mono font-bold text-foreground text-base">{formatLap(racer.bestLap.ms + racer.delta)}</span>
+              </p>
+            )}
           </div>
           <div className="landscape:w-[45%] flex flex-col gap-2">
             <SectorBoxes count={sectors} splits={racer.splits.map((s) => s.ms)} bestBefore={bestBefore} lastLap={lastLap} big />

@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 import { tr } from '@/lib/i18n';
 import { currentUnits, metresText } from '@/lib/units';
 import { getExperience } from '@/features/experience/lib/profile';
+import { rescueIsOut } from '@/features/rescue/lib/rescueCall';
+import { Odometer } from '../lib/odometer';
 import { SpeedFilter, speedLimitsFor } from '../lib/speedFilter';
 import { countUsage } from '@/lib/usage';
 import { sessionUser } from '@/lib/sessionUser';
@@ -25,9 +27,7 @@ import { keepPeaks, packG, packLean, packPoints, unpackG, unpackLean, unpackPoin
 
 const SPEED_SMOOTHING_FACTOR = 0.75; // Higher = more responsive to current reading
 const MIN_SPEED_THRESHOLD = 0.3; // mph - very low threshold to catch movement early
-const MAX_ACCURACY_THRESHOLD = 200; // meters - accept moderately poor GPS
 const MAX_SPEED_SANITY = 200; // mph - reject speeds above this
-const MAX_DISTANCE_JUMP = 0.5; // miles - tighter check for GPS jumps
 const CONVOY_SYNC_FAST_INTERVAL = 4000; // ms - broadcast cadence while moving
 const CONVOY_SYNC_SLOW_INTERVAL = 30000; // ms - broadcast cadence while idle
 const CONVOY_SYNC_BACKGROUND_INTERVAL = 45000; // ms - fallback cadence while app is backgrounded
@@ -186,6 +186,7 @@ function serialiseRide(state: ActiveRideState): string {
     ...rest,
     v: 3,
     sealed,
+    clock: { pausedMs: totalPausedTime, pausedAt: pausedAtMs },
     ...(packed == null ? { gpsPoints: tail } : { pointsText: packed }),
     leanText: packLean(leanSamples.slice(sealed.lean)),
     gText: packG(gForceSamples.slice(sealed.g)),
@@ -195,6 +196,8 @@ function serialiseRide(state: ActiveRideState): string {
 type SavedRide = ActiveRideState & {
   v?: number;
   sealed?: typeof sealed;
+  /** Time paused so far, and when the pause it's in began: without them a reload counted every pause as riding. */
+  clock?: { pausedMs?: number; pausedAt?: number | null };
   pointsText?: string;
   leanText?: string;
   gText?: string;
@@ -214,6 +217,8 @@ function unpackV2<T>(packed: { t0: number; data: number[] } | undefined, make: (
   return out;
 }
 
+let restoredClock: { pausedMs: number; pausedAt: number | null } = { pausedMs: 0, pausedAt: null };
+
 // Try to restore ride state from localStorage
 function loadPersistedState(): ActiveRideState | null {
   try {
@@ -223,7 +228,8 @@ function loadPersistedState(): ActiveRideState | null {
       // Validate it's still an active ride
       if (parsed && parsed.isActive && parsed.startedAt) {
         console.log('[Ride] Restored persisted ride state');
-        const { v, leanPacked, gForcePacked, pointsText, leanText, gText, sealed: was, ...rest } = parsed;
+        const { v, leanPacked, gForcePacked, pointsText, leanText, gText, sealed: was, clock, ...rest } = parsed;
+        restoredClock = { pausedMs: Number(clock?.pausedMs) || 0, pausedAt: Number(clock?.pausedAt) || null };
         if ((v ?? 0) >= 3) {
           const points: GpsPoint[] = [];
           const lean: ActiveRideState['leanSamples'] = [];
@@ -373,8 +379,14 @@ let smoothedSpeed = 0;
 const speedFilter = new SpeedFilter(speedLimitsFor(getExperience().vehicles[0]));
 let currentConvoyId: string | null = null;
 let isPaused = restoredState?.isPaused ?? false;
-let totalPausedTime = 0;
-let pausedAtMs: number | null = isPaused ? Date.now() : null;
+/** The ride's distance (lib/odometer), carrying on from the last place saved after a reload. */
+const odometer = new Odometer();
+{
+  const last = restoredState?.gpsPoints[restoredState.gpsPoints.length - 1];
+  if (last && !restoredState?.isPaused) odometer.reset({ lat: last.lat, lng: last.lng, t: last.timestamp });
+}
+let totalPausedTime = restoredClock.pausedMs;
+let pausedAtMs: number | null = isPaused ? (restoredClock.pausedAt ?? Date.now()) : null;
 let hasRestoredGps = false; // Track if we've already restored GPS for this session
 let currentLeanAngle = 0; // Current lean angle for recording with GPS points
 let lastLeanSampleTime = 0; // Track last lean sample time for 10Hz recording
@@ -477,41 +489,6 @@ function handlePositionUpdate(latitude: number, longitude: number, deviceSpeed: 
     lastStationaryCheck = null;
   }
 
-  // If accuracy is very poor, still track but with caution
-  const accuracyOk = accuracy == null || accuracy <= MAX_ACCURACY_THRESHOLD;
-
-  let calculatedSpeed = 0;
-  let distanceIncrement = 0;
-
-  // Calculate speed from GPS position change (more reliable than device speed)
-  if (lastPosition) {
-    const timeDeltaSeconds = (timestamp - lastPosition.timestamp) / 1000;
-
-    // Ignore stale or implausible deltas
-    if (timeDeltaSeconds >= 0.4 && timeDeltaSeconds < 120) {
-      distanceIncrement = calculateDistance(
-        lastPosition.lat,
-        lastPosition.lng,
-        latitude,
-        longitude
-      );
-
-      const timeDeltaHours = timeDeltaSeconds / 3600;
-      calculatedSpeed = timeDeltaHours > 0 ? distanceIncrement / timeDeltaHours : 0;
-
-      // Sanity checks for GPS glitches - use constants
-      if (calculatedSpeed > MAX_SPEED_SANITY || distanceIncrement > MAX_DISTANCE_JUMP) {
-        console.log('[GPS] Rejected glitch:', { calculatedSpeed, distanceIncrement });
-        calculatedSpeed = smoothedSpeed;
-        distanceIncrement = 0;
-      } else if (!accuracyOk) {
-        // Poor accuracy - use reduced weight for distance
-        console.log('[GPS] Poor accuracy, reducing distance weight');
-        distanceIncrement *= 0.5;
-      }
-    }
-  }
-
   // Device speed from GPS chip (m/s -> mph) - Doppler-based, very accurate for vehicles
   const deviceSpeedMph = deviceSpeed != null && deviceSpeed >= 0 ? deviceSpeed * 2.237 : null;
 
@@ -520,6 +497,7 @@ function handlePositionUpdate(latitude: number, longitude: number, deviceSpeed: 
   // seconds of fixes; either way held to what the vehicle could do, so a GPS spike never reaches the screen.
   const currentSpeed = speedFilter.next({ lat: latitude, lng: longitude, t: timestamp, deviceMph: deviceSpeedMph, accuracy: accuracy ?? null });
   const speedSource = speedFilter.source;
+  const distanceIncrement = odometer.add({ lat: latitude, lng: longitude, t: timestamp, deviceMph: deviceSpeedMph, accuracy: accuracy ?? null });
 
   // Adaptive smoothing: less smoothing when speed is changing rapidly (acceleration/braking)
   const speedDelta = Math.abs(currentSpeed - smoothedSpeed);
@@ -884,6 +862,12 @@ function startRideWatchdog() {
       return;
     }
 
+    // Someone's been called to this phone: it keeps saying where it is.
+    if (rescueIsOut()) {
+      if (!isPaused) lastMovementAtMs = now;
+      return;
+    }
+
     if (!isPaused) {
       // No movement (or no GPS fixes at all) for the timeout -> soft pause.
       const since = lastMovementAtMs ?? rideStartedAtMs ?? now;
@@ -976,7 +960,7 @@ function checkInactivityGuard(lat: number, lng: number, speedMph: number, timest
   }
   inactivityLastCheck = timestamp;
 
-  if (!inactivityTriggered && inactivityStationarySeconds * 1000 >= INACTIVITY_TIMEOUT_MS) {
+  if (!inactivityTriggered && !rescueIsOut() && inactivityStationarySeconds * 1000 >= INACTIVITY_TIMEOUT_MS) {
     inactivityTriggered = true;
     pauseRideTracking(true);
   }
@@ -1009,6 +993,18 @@ export function resumeConvoyRide(convoyId: string) {
   attachRideToConvoy(convoyId);
 }
 
+/** The ride's clock: wall time since the start, less the pauses. One, however the ride came to be running (started, resumed, or picked up after a reload). */
+function runRideClock() {
+  if (durationInterval) return;
+  if (!rideStartedAtMs && rideState.startedAt) rideStartedAtMs = new Date(rideState.startedAt).getTime();
+  durationInterval = setInterval(() => {
+    if (!rideStartedAtMs || isPaused) return;
+    const seconds = Math.max(0, Math.floor((Date.now() - rideStartedAtMs - totalPausedTime) / 1000));
+    if (seconds === rideState.duration) return; // ticks twice a second; only re-render when it changes
+    setRideState((prev) => ({ ...prev, duration: seconds }));
+  }, 500);
+}
+
 /**
  * Pause or resume the running ride from outside the ride screen (the
  * anti-theft alarm pauses it while the vehicle is parked and locked). Same as
@@ -1029,7 +1025,11 @@ export function setActiveRidePaused(paused: boolean) {
     resetInactivityTracking();
     lastMovementAtMs = Date.now();
     startRideWatchdog();
+    // Wherever the phone went while paused isn't part of the ride.
+    odometer.reset();
     startGpsWatch();
+    hasRestoredGps = true;
+    runRideClock();
     if (!convoySyncTimeout && currentConvoyId && rideState.isConvoyMode) {
       startConvoySync();
     }
@@ -1145,21 +1145,8 @@ export function useActiveRide(convoyId?: string | null) {
       // Start GPS tracking
       startGpsWatch();
       
-      // Start duration counter
-      if (!durationInterval) {
-        durationInterval = setInterval(() => {
-          if (!rideStartedAtMs || isPaused) return;
-          const totalElapsed = Date.now() - rideStartedAtMs;
-          const activeTime = totalElapsed - totalPausedTime;
-          const seconds = Math.max(0, Math.floor(activeTime / 1000));
-          if (seconds === rideState.duration) return; // ticks twice a second; only re-render when it changes
-          setRideState(prev => ({
-            ...prev,
-            duration: seconds,
-          }));
-        }, 500);
-      }
-      
+      runRideClock();
+
       // Start convoy sync if in convoy mode
       if (state.isConvoyMode && convoyId && !convoySyncTimeout) {
         currentConvoyId = convoyId;
@@ -1187,6 +1174,7 @@ export function useActiveRide(convoyId?: string | null) {
     speedFilter.limits = speedLimitsFor(getExperience().vehicles[0]);
     speedFilter.reset();
     lastPosition = null;
+    odometer.reset();
     currentConvoyId = activeConvoyId || convoyId || null;
     isPaused = false;
     totalPausedTime = 0;
@@ -1237,19 +1225,7 @@ export function useActiveRide(convoyId?: string | null) {
     startRideWatchdog();
 
 
-    // Duration counter based on wall-clock time (so short rides still count)
-    // Subtracts paused time from the total
-    durationInterval = setInterval(() => {
-      if (!rideStartedAtMs || isPaused) return;
-      const totalElapsed = Date.now() - rideStartedAtMs;
-      const activeTime = totalElapsed - totalPausedTime;
-      const seconds = Math.max(0, Math.floor(activeTime / 1000));
-      if (seconds === rideState.duration) return; // ticks twice a second; only re-render when it changes
-      setRideState(prev => ({
-        ...prev,
-        duration: seconds,
-      }));
-    }, 500);
+    runRideClock();
 
     // The anonymous tally of rides started (lib/usage.ts): a number, nothing about this ride.
     void countUsage(isConvoyMode ? 'ride_convoy' : 'ride');

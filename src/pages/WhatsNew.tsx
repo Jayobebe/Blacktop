@@ -3,7 +3,8 @@ import { PageHeader } from '@/components/PageHeader';
 import { ReleaseLines } from '@/components/WhatsNew';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
-import { markWhatsNewOpened, releaseDate, releaseMonth, releases } from '@/lib/whatsNew';
+import { releases } from '@/lib/releases';
+import { markWhatsNewOpened, releaseDate, releaseMonth } from '@/lib/whatsNew';
 
 /** Every release, newest first (Settings, under Burn). Opening it stops the glow on Settings. */
 export default function WhatsNewPage() {

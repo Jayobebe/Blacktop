@@ -17,5 +17,7 @@ export { AutoRescueConsentDialog } from './components/AutoRescueConsentDialog';
 export { requestAutoRescueConsent, rescueDisclaimer } from './lib/rescueConsent';
 export { useSafetyStatus, type SafetyLevel, type LocationPermission } from './hooks/useSafetyStatus';
 export { useRescueBridge, setRescueTarget, clearRescueTarget, type RescueTarget } from './lib/rescueBridge';
-export { sendSoloRescue } from './lib/soloRescue';
+export { sendSoloRescueHere } from './lib/soloRescue';
+export { rescuePosition } from './lib/rescuePosition';
+export { useRescueCall } from './lib/rescueCall';
 export { rescueReach, describeReach, RESCUE_RADIUS_OPTIONS_KM, type RescueReach } from './lib/reach';

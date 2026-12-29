@@ -4,13 +4,16 @@ import { supabase } from '@/integrations/supabase/client';
 import { convoyChannel } from '@/lib/convoyChannel';
 import { toast } from 'sonner';
 import { announceRescueToDiscord } from '@/features/integrations/discord';
-import { notifyRescue, notifyRescueCancel } from '@/features/notifications';
+import { notifyRescueCancel } from '@/features/notifications';
 import { useSettings } from '@/features/settings';
 import { setRescueTarget, clearRescueTarget, registerRescueControls, clearRescueControls } from '../lib/rescueBridge';
-import { describeReach, rescueReach } from '../lib/reach';
+import { rescueReach } from '../lib/reach';
+import { emergencyTextAction } from '../lib/emergencyText';
+import { startRescueCall, stopRescueCall, type RescueWay } from '../lib/rescueCall';
+import { rescuePosition } from '../lib/rescuePosition';
+import { dismissRescueNotice, pushWay, sayRescueCall } from '../lib/soloRescue';
 import { tr } from '@/lib/i18n';
 import { notify } from '@/lib/inbox';
-import { kmText } from '@/lib/units';
 import { medicalForRescue, receivedMedical, type MedicalFacts } from '../lib/medicalId';
 
 export interface RescueRequest {
@@ -34,6 +37,8 @@ const RESCUE_COOLDOWN_MS = 30_000; // 30 seconds
 export function useRescue(convoyId: string | null, isLeader: boolean, userId: string | null, userName: string | null) {
   // Who a rescue call reaches (Settings → Safety), read at send time.
   const { settings } = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const reachRef = useRef(rescueReach(settings));
   reachRef.current = rescueReach(settings);
   const leaderRef = useRef(isLeader);
@@ -45,30 +50,47 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
   const [responders, setResponders] = useState<string[]>([]);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastRescueSentAtRef = useRef<number>(0);
+  /** This rider's own call, while it's out: said again to any phone that asks. */
+  const mineRef = useRef<RescueRequest | null>(null);
+  /** Calls this phone has already shown: hearing one again changes nothing. */
+  const seenRef = useRef(new Set<string>());
+
+  /** This rider's call is over (the leader has it in hand, or it was called off). */
+  const closeMineRef = useRef(() => {});
+  closeMineRef.current = () => {
+    mineRef.current = null;
+    stopRescueCall();
+    dismissRescueNotice();
+    setHasPendingRescue(false);
+    setResponders([]);
+  };
 
   useEffect(() => {
     if (!convoyId) return;
 
-    const channel = convoyChannel(`rescue-${convoyId}`);
+    const channel = convoyChannel(`rescue-${convoyId}`, { broadcast: { ack: true } }); // `ack`: the server says it has it, so "sent" is true
     channelRef.current = channel;
 
     channel
       .on('broadcast', { event: 'rescue_request' }, async (payload) => {
         const request = { ...(payload.payload as RescueRequest) };
-        if (request.userId === userId) return;
+        if (request.userId === userId || seenRef.current.has(request.id)) return;
         // Only the known fields, as text: it came from another phone.
         request.medical = receivedMedical(request.medical);
 
         // Verify sender is actually in this convoy before surfacing anything.
         // Realtime broadcast channels are open to any authenticated user who knows
         // the channel name, so we must check membership server-side.
-        const { data: member } = await supabase
+        const { data: member, error } = await supabase
           .from('convoy_members')
           .select('user_id')
           .eq('convoy_id', convoyId)
           .eq('user_id', request.userId)
           .maybeSingle();
-        if (!member) return;
+        // Only a clear no drops it: on weak signal the question can fail, and the channel is members-only already.
+        if (!member && !error) return;
+        if (seenRef.current.has(request.id)) return;
+        seenRef.current.add(request.id);
 
         // Everyone in the convoy gets the rescue location so the Blacktop map
         // can draw a secondary (glowing orange) rescue route on top of the
@@ -96,6 +118,11 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
           duration: 10000,
         });
         notify({ kind: 'rescue', title: tr("{0} needs rescue!", [request.userName]) });
+      })
+      // A phone that has just joined, or come back into signal, asks if anyone needs help: calls aren't
+      // kept anywhere, so one sent while it was away would never have reached it.
+      .on('broadcast', { event: 'rescue_ask' }, () => {
+        if (mineRef.current) void channel.send({ type: 'broadcast', event: 'rescue_request', payload: mineRef.current });
       })
       // Any member (not just the leader) can answer a rescue card. The rider in
       // distress is told who's coming; everyone else sees who's already on it,
@@ -129,8 +156,7 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
         
         if (riderUserId === userId) {
           // The rider in trouble: their rescue was acknowledged
-          setHasPendingRescue(false);
-          setResponders([]);
+          closeMineRef.current();
           toast.success(tr("Help is on the way! {0} added your location as a waypoint.", [responderName ?? 'Your leader']), { duration: 15000 });
           return;
         }
@@ -146,22 +172,24 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
         clearRescueTarget(riderUserId);
 
         if (riderUserId === userId) {
-          setHasPendingRescue(false);
-          setResponders([]);
+          closeMineRef.current();
         }
         setRescueRequests(prev => prev.filter(r => r.id !== requestId && (!riderUserId || r.userId !== riderUserId)));
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void channel.send({ type: 'broadcast', event: 'rescue_ask', payload: {} });
+      });
 
     return () => {
       supabase.removeChannel(channel);
       channelRef.current = null;
+      mineRef.current = null;
       clearRescueTarget();
     };
   }, [convoyId, userId]);
 
   const sendRescueRequest = useCallback(async (lat: number, lng: number, opts?: { auto?: boolean }) => {
-    if (!convoyId || !userId || !userName || !channelRef.current) return false;
+    if (!convoyId || !userId || !userName) return false;
 
     const now = Date.now();
     if (now - lastRescueSentAtRef.current < RESCUE_COOLDOWN_MS) {
@@ -169,7 +197,6 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
       toast.error(tr("Please wait {0}s before sending another rescue request", [remaining]));
       return false;
     }
-    lastRescueSentAtRef.current = now;
     logActivity('rescue_sent');
 
     const request: RescueRequest = {
@@ -183,51 +210,60 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
       discord: reachRef.current.discord,
     };
 
-    const reach = reachRef.current;
-    if (reach.convoy) {
-      await channelRef.current.send({
-        type: 'broadcast',
-        event: 'rescue_request',
-        payload: request,
-      });
-    }
-
+    mineRef.current = request;
     setHasPendingRescue(true);
     setResponders([]);
     setRescueTarget({ userId, userName, lat, lng });
     lastCallRef.current = { lat, lng };
-    const told = [
-      reach.convoy && 'your convoy',
-      reach.crew && 'your crew',
-      reach.discord && 'Discord',
-      reach.nearbyKm && `riders within ${kmText(reach.nearbyKm)}`,
-    ].filter((x): x is string => !!x);
-    if (told.length) toast.info(tr("Rescue call sent to {0}", [describeReach(told)]));
-    else toast.warning(tr("Rescue call not sent to anyone"), { description: tr("Settings → Safety chooses who it reaches.") });
 
+    const reach = reachRef.current;
+    const text = emergencyTextAction(settingsRef.current, userName, { lat, lng });
+    const ways: RescueWay[] = [];
+    if (reach.convoy) {
+      ways.push({
+        label: tr("your convoy"),
+        send: async () => {
+          // Out of the convoy since (the leader ended it): there's nobody on it to hear.
+          if (!channelRef.current) return 'nobody';
+          return (await channelRef.current.send({ type: 'broadcast', event: 'rescue_request', payload: request })) === 'ok' ? 'sent' : 'failed';
+        },
+      });
+    }
+    // The convoy, the crew and riders nearby (as chosen) by push, even if their app is closed.
+    if (reach.convoy || reach.crew || reach.nearbyKm) ways.push(pushWay(reach, { lat, lng }, !!opts?.auto, reach.convoy ? convoyId : null));
     // This rider's own Discord, if they have one; the leader's phone posts to the leader's as the call reaches it.
-    if (reach.discord) announceRescueToDiscord({ convoyId, riderName: userName, lat, lng });
-    // Push to the convoy, the crew and riders nearby (as chosen), even if their app is closed.
-    void notifyRescue({
-      convoyId: reach.convoy ? convoyId : null,
-      crewCode: reach.crew ? undefined : null,
-      nearbyKm: reach.nearbyKm,
-      lat,
-      lng,
-      auto: opts?.auto,
+    if (reach.discord) {
+      ways.push({
+        label: 'Discord',
+        send: async () => {
+          const r = await announceRescueToDiscord({ convoyId, riderName: userName, lat, lng });
+          return r.ok ? 'sent' : r.skipped ? 'nobody' : 'failed';
+        },
+      });
+    }
+    if (!ways.length) {
+      mineRef.current = null;
+      setHasPendingRescue(false);
+      toast.warning(tr("Rescue call not sent to anyone"), { description: tr("Settings → Safety chooses who it reaches."), action: text });
+      return false;
+    }
+    const first = await startRescueCall(ways, (s) => {
+      // The pause between calls is only for ones that went: a call that never left mustn't hold the next one up.
+      if (s.sent.length) lastRescueSentAtRef.current = lastRescueSentAtRef.current || Date.now();
+      if (s.sent.length || s.settled) sayRescueCall(s, text);
     });
+    if (first.sent.length) lastRescueSentAtRef.current = now;
+    else if (mineRef.current === request) sayRescueCall(first, text, () => closeMineRef.current());
 
     return true;
   }, [convoyId, userId, userName]);
 
   // Convenience wrapper used by the map overlay: grabs a fresh GPS fix itself.
   const sendRescueRequestFromGps = useCallback(async () => {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { void sendRescueRequest(pos.coords.latitude, pos.coords.longitude); },
-      () => toast.error(tr("Unable to get your location")),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 },
-    );
-  }, [sendRescueRequest]);
+    const at = await rescuePosition();
+    if (at) return void (await sendRescueRequest(at.lat, at.lng));
+    toast.error(tr("Unable to get your location"), { action: emergencyTextAction(settingsRef.current, userName ?? '', null), duration: 15000 });
+  }, [sendRescueRequest, userName]);
 
   const acknowledgeRescue = useCallback(async (requestId: string, riderUserId?: string, riderName?: string) => {
     if (!channelRef.current) return;
@@ -247,9 +283,8 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
    */
   const respondToRescue = useCallback(async (request: RescueRequest) => {
     logActivity('rescue_answered', request.userName);
-    setRescueRequests(prev => prev.filter(r => r.id !== request.id));
     if (!channelRef.current || !userId) return;
-    await channelRef.current.send({
+    const sent = await channelRef.current.send({
       type: 'broadcast',
       event: 'rescue_responding',
       payload: {
@@ -260,6 +295,12 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
         responderName: userName ?? 'A convoy member',
       },
     });
+    // The card stays up until they've been told: they're waiting to hear someone's coming.
+    if (sent !== 'ok') {
+      toast.error(tr("{0} hasn't been told yet: no signal. Tap again.", [request.userName]));
+      return;
+    }
+    setRescueRequests(prev => prev.filter(r => r.id !== request.id));
     toast.success(tr("{0} knows you're on the way", [request.userName]));
   }, [userId, userName]);
 
@@ -279,24 +320,26 @@ export function useRescue(convoyId: string | null, isLeader: boolean, userId: st
   }, [isLeader, rescueRequests]);
 
   const cancelRescueRequest = useCallback(async () => {
-    if (!channelRef.current || !userId) return;
-
-    await channelRef.current.send({
-      type: 'broadcast',
-      event: 'rescue_dismissed',
-      payload: { requestId: userId, riderUserId: userId },
-    });
-    const reach = reachRef.current;
-    void notifyRescueCancel({
-      convoyId: reach.convoy ? convoyId : null,
-      crewCode: reach.crew ? undefined : null,
-      nearbyKm: reach.nearbyKm,
-      ...(lastCallRef.current ?? {}),
-    });
-
-    setHasPendingRescue(false);
-    setResponders([]);
+    if (!userId) return;
+    closeMineRef.current();
     clearRescueTarget(userId);
+    // Calling it off is worth the same trouble as calling: people may be on their way.
+    const reach = reachRef.current;
+    const at = lastCallRef.current ?? {};
+    void startRescueCall([
+      {
+        label: 'convoy',
+        send: async () => {
+          if (!channelRef.current) return 'nobody';
+          return (await channelRef.current.send({ type: 'broadcast', event: 'rescue_dismissed', payload: { requestId: userId, riderUserId: userId } })) === 'ok' ? 'sent' : 'failed';
+        },
+      },
+      {
+        label: 'push',
+        send: async () =>
+          (await notifyRescueCancel({ convoyId: reach.convoy ? convoyId : null, crewCode: reach.crew ? undefined : null, nearbyKm: reach.nearbyKm, ...at })) ? 'sent' : 'failed',
+      },
+    ], undefined, false);
   }, [userId, convoyId]);
 
   // Expose the rescue action to the Blacktop map overlay (which renders above

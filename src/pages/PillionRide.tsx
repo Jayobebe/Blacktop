@@ -4,10 +4,10 @@ import { Mic, MicOff, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
-import { useConvoyState, getConvoySnapshot } from '@/features/convoy';
+import { useConvoyState, getConvoySnapshot, convoyRemembered } from '@/features/convoy';
 import { useProfile } from '@/features/profile';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
-import { useRescue, RescueAlert, CrashCheckPrompt, HoldRescueButton } from '@/features/rescue';
+import { useRescue, RescueAlert, CrashCheckPrompt, HoldRescueButton, rescuePosition } from '@/features/rescue';
 import { useConvoyMergeSync, useProximityState } from '@/features/proximity';
 import { useRideRole, setPillionRiding, clearRideRole, useReactionsListener, sendReaction, REACTIONS, WAVE, rideWith, usePassengerRide, usePassengerCopy, savePassengerRide } from '@/features/pillion';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -106,7 +106,8 @@ export default function PillionRide() {
   useEffect(() => {
     if (convoy.isRestoring || convoy.isActive || proximity.busy) return;
     const t = setTimeout(() => {
-      if (endedRef.current || getConvoySnapshot().isActive) return;
+      // Still remembered: the phone just couldn't ask (no signal), and will again.
+      if (endedRef.current || getConvoySnapshot().isActive || convoyRemembered()) return;
       endedRef.current = true;
       disconnect();
       finishRide();
@@ -141,11 +142,10 @@ export default function PillionRide() {
   };
   const sendRescue = () => {
     setConfirmRescue(false);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => void sendRescueRequest(pos.coords.latitude, pos.coords.longitude),
-      () => toast.error(tr("Unable to get your location")),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 },
-    );
+    void rescuePosition().then((at) => {
+      if (at) void sendRescueRequest(at.lat, at.lng);
+      else toast.error(tr("Unable to get your location"));
+    });
   };
 
   const handleLeave = async () => {

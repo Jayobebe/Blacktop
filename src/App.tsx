@@ -43,14 +43,12 @@ import { RouteRequestHost } from "@/features/convoy/components/RouteRequestHost"
 import { SpeedLimitFeed } from "@/components/SpeedLimitFeed";
 import { NimiqFullscreenPrompt } from "@/components/NimiqFullscreenPrompt";
 import { BurnReveal } from "@/components/BurnFlameOverlay";
-import Onboarding from "./pages/Onboarding";
 import Home from "./pages/Home";
 import CreateConvoy from "./pages/CreateConvoy";
 import JoinConvoy from "./pages/JoinConvoy";
 import Lobby from "./pages/Lobby";
 import SoloLobby from "./pages/SoloLobby";
 import ActiveRide from "./pages/ActiveRide";
-import PillionRide from "./pages/PillionRide";
 import { installDemoGuard } from '@/lib/demoGuard';
 import { resumePendingRecovery } from '@/lib/recovery';
 import { countOpen } from '@/lib/usage';
@@ -106,7 +104,14 @@ function lazyPage<T extends React.ComponentType>(load: () => Promise<{ default: 
 }
 function prefetchPages() {
   const run = () => {
-    pageLoaders.forEach((load) => void load().catch(() => {}));
+    // One after another, not all forty at once: each has to be read and compiled, and in one go that
+    // stopped a phone's first taps on Home. What needs no signal later goes first (App's own order).
+    void (async () => {
+      for (const load of [...pageLoaders].sort((a, b) => Number(b === loadMap || b === loadPillion) - Number(a === loadMap || a === loadPillion))) {
+        await load().catch(() => {});
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    })();
     // The rider's country for Blacktop World's globe (a no-op unless it's new or they've travelled).
     void import("@/lib/profileCountry").then((m) => m.syncProfileCountry()).catch(() => {});
     // Which country they're in, for what only works in some (kept on the phone).
@@ -120,6 +125,10 @@ function prefetchPages() {
   if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 2000);
 }
+// A passenger's screen, and the first run's: most starts need neither.
+const loadPillion = () => import("./pages/PillionRide");
+const PillionRide = lazyPage(loadPillion);
+const Onboarding = lazyPage(() => import("./pages/Onboarding"));
 const Track = lazyPage(() => import("./pages/Track"));
 const DemoTour = lazyPage(() => loadLocaleExtra().then(() => import("./pages/DemoTour")));
 const History = lazyPage(() => import("./pages/History"));
@@ -136,7 +145,7 @@ const TripDetail = lazyPage(() => import("./pages/TripDetail"));
 const CalendarPage = lazyPage(() => import("./pages/Calendar"));
 const StoragePage = lazyPage(() => import("./pages/Storage"));
 const BinderPage = lazyPage(() => import("./pages/BinderPage"));
-const WhatsNewPage = lazyPage(() => import("./pages/WhatsNew"));
+const WhatsNewPage = lazyPage(() => loadLocaleExtra().then(() => import("./pages/WhatsNew")));
 const SalePage = lazyPage(() => import("./pages/SalePage"));
 const PrivacyPolicy = lazyPage(() => loadLocaleExtra().then(() => import("./pages/PrivacyPolicy")));
 const Terms = lazyPage(() => loadLocaleExtra().then(() => import("./pages/Terms")));
@@ -173,9 +182,8 @@ const ArcadeGridlock = lazyPage(() => import("./pages/ArcadeGridlock"));
 
 // Lazy-loaded: MapLibre is heavy, so it isn't part of the first load.
 // Prefetched at idle like the pages, so the map still opens with no signal.
-const BlacktopMapOverlay = lazyPage(() =>
-  import("@/features/map/components/BlacktopMapOverlay").then((m) => ({ default: m.BlacktopMapOverlay }))
-);
+const loadMap = () => import("@/features/map/components/BlacktopMapOverlay").then((m) => ({ default: m.BlacktopMapOverlay }));
+const BlacktopMapOverlay = lazyPage(loadMap);
 
 
 

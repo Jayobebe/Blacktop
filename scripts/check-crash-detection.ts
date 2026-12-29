@@ -83,6 +83,11 @@ check('A knock under the threshold, then a stop', [...ride, { for: 4, mph: [50, 
 check('Two crashes inside the cool-down ask once', [...ride, { for: 3, mph: [50, 0], hit: 9 }, { for: 15, mph: 0 }, { for: 10, mph: [0, 40] }, { for: 3, mph: [40, 0], hit: 9 }, { for: 30, mph: 0 }], 'asks', (r) =>
   r.fired.length === 1 ? null : `asked ${r.fired.length} times inside ${CRASH.cooldownMs / 1000} s`,
 );
+check('A pothole, then a crash nine seconds later with a five-second slide', [...ride, { for: 9, mph: 50, hit: 6 }, { for: 5, mph: [50, 0], hit: 9 }, { for: 20, mph: 0 }], 'asks');
+check('A broken-up road (a knock every four seconds), ridden on from', [...ride, ...Array.from({ length: 8 }, () => ({ for: 4, mph: 40, hit: 6 })), { for: 20, mph: 40 }], 'quiet');
+check('Impact, slide, and a second knock as it comes to rest', [...ride, { for: 6, mph: [50, 0], hit: 9 }, { for: 20, mph: 0, hit: 6 }], 'asks', (r) =>
+  r.fired[0] < 50 + 6 + STOP + 3 ? null : `the second knock put the question off to ${r.fired[0].toFixed(1)} s`,
+);
 
 // Known and accepted, so a change that alters it is seen: a hard knock in the first seconds after pulling up asks.
 check('Known: the bike dropped on its stand three seconds after stopping', [...ride, { for: 4, mph: [50, 0] }, { for: 3, mph: 0 }, { for: 30, mph: 0, hit: 6 }], 'asks');

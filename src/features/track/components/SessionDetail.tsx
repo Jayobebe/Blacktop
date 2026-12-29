@@ -108,8 +108,8 @@ export function SessionDetail({ session, onBack, autoFlyover = false }: { sessio
 
           {A && A.samples.length > 1 ? (
             <LapTraces
-              a={{ label: lapLabel(aN), samples: A.samples, startT: A.lap.startT }}
-              b={B && B.samples.length > 1 ? { label: lapLabel(bN), samples: B.samples, startT: B.lap.startT } : null}
+              a={{ label: lapLabel(aN), samples: A.samples, startT: A.lap.startT, endT: A.lap.endT, session: session.samples }}
+              b={B && B.samples.length > 1 ? { label: lapLabel(bN), samples: B.samples, startT: B.lap.startT, endT: B.lap.endT } : null}
               speedUnit={settings.speedUnit}
             />
           ) : (

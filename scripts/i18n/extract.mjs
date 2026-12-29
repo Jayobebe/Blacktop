@@ -94,3 +94,13 @@ if (missingFor) {
     console.log(`${l}: ${sorted.length - missing}/${sorted.length} translated${missing ? `, ${missing} missing` : ''}${stale ? `, ${stale} unused` : ''}`);
   }
 }
+
+// The newest release's id is kept apart from the releases themselves (they aren't in the first load).
+{
+  const newest = readFileSync('src/lib/releases.ts', 'utf8').match(/id:\s*'([^']+)'/)?.[1];
+  const said = readFileSync('src/lib/whatsNew.ts', 'utf8').match(/LATEST_RELEASE = '([^']+)'/)?.[1];
+  if (newest !== said) {
+    console.error(`LATEST_RELEASE in src/lib/whatsNew.ts is ${said}; the newest release in src/lib/releases.ts is ${newest}`);
+    process.exitCode = 1;
+  }
+}

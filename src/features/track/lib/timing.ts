@@ -35,6 +35,8 @@ const SETTLE_MS = 2000;
 
 interface Pending {
   kind: 'sf' | 'split';
+  /** The line that was crossed (in the pits, the start/finish's own line across the pit lane). */
+  gate: Gate;
   index: number;
   prev: Fix;
   curr: Fix;
@@ -162,13 +164,15 @@ export class LapTimer {
       const splitIdx = this.nextSplit + this.pending.filter((p) => p.kind === 'split').length;
       const lapRunning = this.lapStart !== null || this.pending.some((p) => p.kind === 'sf');
       if (lapRunning && splitIdx < this.track.splits.length) {
-        const hit = crossGate(prev, fix, this.track.splits[splitIdx]);
-        if (hit) this.pending.push({ kind: 'split', index: splitIdx, frac: hit.frac, ...base });
+        const gate = this.track.splits[splitIdx];
+        const hit = crossGate(prev, fix, gate);
+        if (hit) this.pending.push({ kind: 'split', gate, index: splitIdx, frac: hit.frac, ...base });
       }
-      const sf = crossGate(prev, fix, this.inPit ? this.sfAcrossPits : this.track.startFinish);
+      const sfGate = this.inPit ? this.sfAcrossPits : this.track.startFinish;
+      const sf = crossGate(prev, fix, sfGate);
       if (sf && (this.dir === null || sf.dir === this.dir)) {
         if (this.dir === null) this.dir = sf.dir;
-        this.pending.push({ kind: 'sf', index: -1, frac: sf.frac, ...base });
+        this.pending.push({ kind: 'sf', gate: sfGate, index: -1, frac: sf.frac, ...base });
       }
 
       this.addSample(fix, vNow, segM);
@@ -189,7 +193,7 @@ export class LapTimer {
    * (tight hairpins); with too few fixes it uses the two-fix kinematic time.
    */
   private settleTime(p: Pending): number {
-    const gate = p.kind === 'sf' ? this.track.startFinish : this.track.splits[p.index];
+    const gate = p.gate;
     const kinematic = crossingTime(p.prev.t, p.curr.t, p.frac, p.segM, p.vPrev, p.vNow);
     const a = toLocal(gate.b, gate.a);
     const len = Math.hypot(a.x, a.y) || 1;
@@ -344,34 +348,6 @@ function fitQuadratic(xs: number[], ys: number[]): [number, number, number] | nu
   if (Math.abs(D) < 1e-12) return null;
   const col = (k: number) => A.map((row, i) => row.map((v, j) => (j === k ? [t0, t1, t2][i] : v)));
   return [det(col(0)) / D, det(col(1)) / D, det(col(2)) / D];
-}
-
-/**
- * Live delta against a reference lap: how far ahead (−) or behind (+) the
- * current lap is at the same distance into the lap, in ms.
- */
-export function liveDelta(reference: TelemetrySample[], refStartT: number, distance: number, elapsedMs: number): number | null {
-  if (reference.length < 2) return null;
-  // Measured from the reference lap's own line crossing, not its first fix.
-  const t0 = refStartT;
-  // Reference samples are ordered by distance within the lap.
-  let lo = 0;
-  let hi = reference.length - 1;
-  if (distance <= reference[0].d) {
-    const f = reference[0].d > 0 ? distance / reference[0].d : 0;
-    return Math.round(elapsedMs - f * (reference[0].t - t0));
-  }
-  if (distance >= reference[hi].d) return null;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (reference[mid].d <= distance) lo = mid;
-    else hi = mid;
-  }
-  const a = reference[lo];
-  const b = reference[hi];
-  const f = b.d > a.d ? (distance - a.d) / (b.d - a.d) : 0;
-  const refElapsed = a.t + f * (b.t - a.t) - t0;
-  return Math.round(elapsedMs - refElapsed);
 }
 
 export function formatLap(ms: number | null | undefined): string {

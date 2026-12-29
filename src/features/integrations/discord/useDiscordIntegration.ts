@@ -197,7 +197,8 @@ export async function announceConvoyToDiscord(args: { convoyCode: string; convoy
 
 /** Posted by the caller's phone and by the leader's, each to its own channel. */
 export async function announceRescueToDiscord(args: { convoyId: string; riderName: string; lat: number; lng: number }) {
-  return (await post(`rescue:${args.convoyId}:${args.riderName}`, (p) => rescueMessage(p, args.riderName, args.lat, args.lng))) === 'sent';
+  const r = await post(`rescue:${args.convoyId}:${args.riderName}`, (p) => rescueMessage(p, args.riderName, args.lat, args.lng));
+  return { ok: r === 'sent', skipped: r === 'skipped' };
 }
 
 export async function announceSoloRescueToDiscord(args: { riderName: string; lat: number; lng: number }) {
