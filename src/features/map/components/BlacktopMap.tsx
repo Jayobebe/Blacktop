@@ -93,6 +93,7 @@ import { useConvoyMembers, useConvoyState, ConvoyStatusBar } from "@/features/co
 import { useProximityState, MergeBadge, HandshakeButton, ProximityBanner, getMergeControls, ALERT_RADIUS_M } from "@/features/proximity";
 import { useSpeakingUsers } from "@/features/voice";
 import { getMemberColorStyles } from "@/lib/memberColors";
+import { RiderPins } from "@/lib/riderPins";
 import { formatDistance, formatDuration, formatSpeed, getDistanceLabel, getSpeedLabel } from "@/lib/format";
 import { windText } from "@/lib/units";
 import { cn } from "@/lib/utils";
@@ -159,31 +160,6 @@ import { PixelLoader } from '@/components/PixelLoader';
 const HOME_MAP_INACTIVITY_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
- * A convoy rider's pin: an empty box MapLibre positions (it owns that element's
- * transform) holding the round letter badge, which carries every style. The
- * speaking scale used to be set on the box itself, which replaced MapLibre's
- * position with a bare scale: every member update slid the pin towards the
- * map's corner for a moment before the next redraw put it back.
- */
-function createMemberMarkerElement(): HTMLDivElement {
-  const box = document.createElement("div");
-  const el = document.createElement("div");
-  box.appendChild(el);
-  el.style.width = "32px";
-  el.style.height = "32px";
-  el.style.borderRadius = "50%";
-  el.style.display = "flex";
-  el.style.alignItems = "center";
-  el.style.justifyContent = "center";
-  el.style.fontSize = "13px";
-  el.style.fontWeight = "700";
-  el.style.fontFamily = "inherit";
-  el.style.border = "2px solid transparent";
-  el.style.transition = "box-shadow 150ms ease, transform 150ms ease";
-  return box;
-}
-
-/**
  * What turn-by-turn calls a stop when announcing it. Points the app adds to
  * shape a route (twisty legs, loop points) are passed through silently (null).
  */
@@ -234,21 +210,6 @@ function safeBearing(heading: number | null, map: MapLibreMap): number {
   return heading != null && Number.isFinite(heading) ? heading : map.getBearing();
 }
 
-function applyMemberMarkerStyle(
-  box: HTMLDivElement,
-  name: string,
-  colorStyles: ReturnType<typeof getMemberColorStyles>,
-  isSpeaking: boolean,
-) {
-  // The badge inside the box MapLibre moves (see createMemberMarkerElement).
-  const el = box.firstElementChild as HTMLDivElement;
-  el.textContent = (name.trim()[0] || "?").toUpperCase();
-  el.style.backgroundColor = colorStyles.bg;
-  el.style.borderColor = colorStyles.border;
-  el.style.color = colorStyles.text;
-  el.style.boxShadow = isSpeaking ? colorStyles.glow : "none";
-  el.style.transform = isSpeaking ? "scale(1.15)" : "scale(1)";
-}
 
 /** The way to a pin whose card is up: dashed, under the pins (it isn't the ride's route). */
 const PIN_ROUTE_SOURCE_ID = "blacktop-pin-route";
@@ -528,7 +489,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
 
   const mapPresentUserIds = useMapPresentUserIds();
   const speakingUsers = useSpeakingUsers();
-  const memberMarkersRef = useRef<Map<string, { marker: Marker; el: HTMLDivElement }>>(new Map());
+  /** The rest of the convoy: pins and name tags (lib/riderPins). */
+  const riderPinsRef = useRef<RiderPins | null>(null);
 
   const accentHsl = ACCENT_COLORS.find((c) => c.id === settings.accentColor)?.hsl ?? ACCENT_COLORS[0].hsl;
   const accentColor = `hsl(${accentHsl.trim().split(/\s+/).join(", ")})`;
@@ -1507,6 +1469,17 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   // ── Convoy member markers ──────────────────────────────────────────────────
   // Carried on between their updates (lib/livePins), along the route being guided when they're on it.
   const [livePins] = useState(() => new LivePins());
+  useEffect(() => {
+    if (!map) return;
+    const pins = new RiderPins(map, { own: () => userMarkerRef.current?.getLngLat() ?? null, ahead: () => routeLineRef.current?.road ?? [] });
+    riderPinsRef.current = pins;
+    livePins.moved = pins.nudge;
+    return () => {
+      livePins.stop();
+      pins.remove();
+      riderPinsRef.current = null;
+    };
+  }, [map, livePins]);
   useEffect(() => livePins.setActive(isVisible !== false), [livePins, isVisible]);
   useEffect(() => livePins.setRoute(route ? (route.geometry.coordinates as [number, number][]) : null), [livePins, route]);
   useEffect(() => {
@@ -1525,41 +1498,18 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     );
     const visibleIds = new Set(visibleMembers.map((m) => m.userId));
 
-    memberMarkersRef.current.forEach((entry, userId) => {
-      if (!visibleIds.has(userId)) {
-        entry.marker.remove();
-        livePins.drop(userId);
-        memberMarkersRef.current.delete(userId);
-      }
-    });
-
-    visibleMembers.forEach((member) => {
-      const colorStyles = getMemberColorStyles(member.accentColor);
-      const isSpeaking = speakingUsers.has(member.userId);
-      let entry = memberMarkersRef.current.get(member.userId);
-
-      if (!entry) {
-        const el = createMemberMarkerElement();
-        const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([member.currentLng, member.currentLat])
-          .addTo(map);
-        entry = { marker, el };
-        memberMarkersRef.current.set(member.userId, entry);
-      }
-      livePins.heard(member.userId, entry.marker, memberSpot(member));
-
-      applyMemberMarkerStyle(entry.el, member.name, colorStyles, isSpeaking);
-    });
+    const pins = riderPinsRef.current;
+    if (!pins) return;
+    for (const id of pins.ids()) {
+      if (visibleIds.has(id)) continue;
+      livePins.drop(id);
+      pins.drop(id);
+    }
+    for (const m of visibleMembers) {
+      const look = { name: m.name, color: getMemberColorStyles(m.accentColor).text, talking: speakingUsers.has(m.userId) };
+      livePins.heard(m.userId, pins.set(m.userId, look, { lng: m.currentLng, lat: m.currentLat }), memberSpot(m));
+    }
   }, [map, convoyMembers, mapPresentUserIds, speakingUsers, user?.id, livePins]);
-
-  useEffect(() => {
-    const markers = memberMarkersRef.current;
-    return () => {
-      livePins.stop();
-      markers.forEach((entry) => entry.marker.remove());
-      markers.clear();
-    };
-  }, []);
 
   // ── Traffic cameras (OSM: speed cameras + ANPR/surveillance poles) ───────
   const cameraMarkersRef = useRef<Marker[]>([]);

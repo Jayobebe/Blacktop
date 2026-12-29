@@ -13,6 +13,7 @@ import { useSettings } from '@/features/settings';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { formatDistance, formatDuration, formatSpeed, getDistanceLabel, getSpeedLabel } from '@/lib/format';
 import { getMemberColorStyles } from '@/lib/memberColors';
+import { RiderPins } from '@/lib/riderPins';
 import { isThermal } from '@/lib/thermal';
 import { tr } from '@/lib/i18n';
 import { PEAK_HIDDEN } from '@/features/ride';
@@ -59,7 +60,7 @@ export default function Spectate() {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
-  const pinsRef = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement }>());
+  const pinsRef = useRef<RiderPins | null>(null);
   const trails = useRef(new Map<string, [number, number][]>());
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const followRef = useRef(true);
@@ -106,7 +107,6 @@ export default function Spectate() {
     if (!box.current) return;
     let map: maplibregl.Map | null = null;
     let cancelled = false;
-    const pins = pinsRef.current;
     void loadDarkMapStyle()
       .catch((): string => OPENFREEMAP_DARK_STYLE_URL)
       .then((style) => {
@@ -152,8 +152,8 @@ export default function Spectate() {
       camRef.current = null;
       markerRef.current?.remove();
       markerRef.current = null;
-      pins.forEach((p) => p.marker.remove());
-      pins.clear();
+      pinsRef.current?.remove();
+      pinsRef.current = null;
       map?.remove();
       mapRef.current = null;
     };
@@ -215,37 +215,22 @@ export default function Spectate() {
     return () => clearInterval(t);
   }, []);
 
-  // Everyone else's pins: their first letter in their colour; a tap follows them.
+  // Everyone else's pins: a pin and their name in their colour; a tap follows them.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const pins = pinsRef.current;
-    for (const [key, p] of pins) {
-      if (!riders[key] || key === focusKey) {
-        p.marker.remove();
-        livePins.drop(key);
-        pins.delete(key);
-      }
+    const pins = (pinsRef.current ??= new RiderPins(map, { own: () => markerRef.current?.getLngLat() ?? null, onTap: setFocus }));
+    livePins.moved = pins.nudge;
+    for (const key of pins.ids()) {
+      if (riders[key] && key !== focusKey) continue;
+      livePins.drop(key);
+      pins.drop(key);
     }
     for (const [key, r] of Object.entries(riders)) {
       if (key === focusKey) continue;
-      let pin = pins.get(key);
-      if (!pin) {
-        const outer = document.createElement('div');
-        const el = document.createElement('div');
-        el.className = 'flex h-8 w-8 items-center justify-center rounded-full border-2 text-[13px] font-bold cursor-pointer';
-        outer.appendChild(el);
-        outer.addEventListener('click', () => setFocus(key));
-        pin = { el, marker: new maplibregl.Marker({ element: outer }).setLngLat([r.lng, r.lat]).addTo(map) };
-        pins.set(key, pin);
-      }
-      livePins.heard(key, pin.marker, spotOf(r));
-      const c = getMemberColorStyles(r.color);
-      pin.el.textContent = (r.name.trim()[0] || '?').toUpperCase();
-      pin.el.style.backgroundColor = c.bg;
-      pin.el.style.borderColor = c.border;
-      pin.el.style.color = c.text;
-      pin.el.setAttribute('aria-label', tr("Follow {0}", [r.name || tr("Rider")]));
+      const marker = pins.set(key, { name: r.name || tr("Rider"), color: getMemberColorStyles(r.color).text }, r);
+      livePins.heard(key, marker, spotOf(r));
+      marker.getElement().setAttribute('aria-label', tr("Follow {0}", [r.name || tr("Rider")]));
     }
   }, [riders, focusKey, livePins]);
 

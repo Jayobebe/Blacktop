@@ -198,7 +198,7 @@ test('riding: a passed corner throws its own card away, and pins move steadily',
           return r ? [r.x + r.width / 2, r.y + r.height / 2] : null;
         };
         const bike = at(document.querySelector('.passenger-map .spectate-marker'));
-        const samPin = at([...document.querySelectorAll('.passenger-map .maplibregl-marker')].find((m) => m.textContent === 'S'));
+        const samPin = at([...document.querySelectorAll('.passenger-map .maplibregl-marker')].find((m) => m.textContent === 'Sam')?.querySelector('.rider-pin-dot'));
         if (bike && samPin) w.pins.push({ bike, sam: samPin, t: performance.now() });
         requestAnimationFrame(look);
       };

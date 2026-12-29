@@ -33,7 +33,7 @@ test('the spectator map rides steadily with the rider it follows', async ({ page
           let was: number[][] | null = null;
           const end = performance.now() + 7000;
           const look = () => {
-            const now = [at(document.querySelector('.spectate-marker')), at([...document.querySelectorAll('.maplibregl-marker')].find((m) => m.textContent === 'J'))];
+            const now = [at(document.querySelector('.spectate-marker')), at([...document.querySelectorAll('.maplibregl-marker')].find((m) => m.textContent?.startsWith('Jo'))?.querySelector('.rider-pin-dot'))];
             if (was) {
               out.frames++;
               out.sam = Math.max(out.sam, Math.hypot(now[0][0] - was[0][0], now[0][1] - was[0][1]));

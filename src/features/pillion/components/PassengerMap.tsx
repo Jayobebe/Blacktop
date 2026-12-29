@@ -20,6 +20,7 @@ import { useProfile } from '@/features/profile';
 import { useSettings } from '@/features/settings';
 import { useSpeakingUsers } from '@/features/voice';
 import { getMemberColorStyles } from '@/lib/memberColors';
+import { RiderPins } from '@/lib/riderPins';
 import { formatDistance, formatSpeed, getDistanceLabel, getSpeedLabel } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -111,7 +112,7 @@ export default function PassengerMap({
   const { settings } = useSettings();
   const speaking = useSpeakingUsers();
   const peaksHidden = usePeaksHidden();
-  const pins = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement }>());
+  const pins = useRef<RiderPins | null>(null);
   const [speed, setSpeed] = useState<number | null>(null);
   /** The same in m/s, for the pins' loop. */
   const speedRef = useRef<number | null>(null);
@@ -186,53 +187,35 @@ export default function PassengerMap({
     return () => window.clearInterval(t);
   }, [livePins, focus]);
 
-  // Every other rider in the convoy, as on a rider's map: their first letter in their colour, glowing while they talk.
+  // Every other rider in the convoy, as on a rider's map: a pin and a name in their colour, glowing while they talk; a tap follows them.
   useEffect(() => {
     if (!map) return;
+    const made = new RiderPins(map, { own: () => bikeRef.current?.marker.getLngLat() ?? null, ahead: () => routeLineRef.current?.road ?? [], onTap: setFocus });
+    pins.current = made;
+    livePins.moved = made.nudge;
+    return () => {
+      made.remove();
+      pins.current = null;
+    };
+  }, [map, livePins]);
+  useEffect(() => {
+    const drawn = pins.current;
+    if (!map || !drawn) return;
     const shown = members.filter(
       (m): m is typeof m & { currentLat: number; currentLng: number } =>
         m.userId !== user?.id && Number.isFinite(m.currentLat) && Number.isFinite(m.currentLng),
     );
     const keep = new Set(shown.map((m) => m.userId));
-    pins.current.forEach((p, id) => {
-      if (!keep.has(id)) {
-        p.marker.remove();
-        livePins.drop(id);
-        pins.current.delete(id);
-      }
-    });
+    for (const id of drawn.ids()) {
+      if (keep.has(id)) continue;
+      livePins.drop(id);
+      drawn.drop(id);
+    }
     for (const m of shown) {
-      let p = pins.current.get(m.userId);
-      if (!p) {
-        // MapLibre positions the outer box by its transform, so the badge (and its speaking scale) is inside it.
-        const box = document.createElement('div');
-        const el = document.createElement('div');
-        el.className = 'flex h-8 w-8 items-center justify-center rounded-full border-2 text-[13px] font-bold transition-transform cursor-pointer';
-        box.appendChild(el);
-        box.addEventListener('click', () => setFocus(m.userId));
-        p = { el, marker: new maplibregl.Marker({ element: box }).setLngLat([m.currentLng, m.currentLat]).addTo(map) };
-        pins.current.set(m.userId, p);
-      }
-      livePins.heard(m.userId, p.marker, memberSpot(m));
-      const c = getMemberColorStyles(m.accentColor);
-      const talking = speaking.has(m.userId);
-      p.el.textContent = (m.name.trim()[0] || '?').toUpperCase();
-      p.el.style.backgroundColor = c.bg;
-      p.el.style.borderColor = c.border;
-      p.el.style.color = c.text;
-      const followed = m.userId === focus;
-      p.el.style.boxShadow = followed ? '0 0 0 3px white, 0 0 0 6px rgb(0 0 0 / 0.5)' : talking ? c.glow : 'none';
-      p.el.style.transform = followed || talking ? 'scale(1.15)' : 'scale(1)';
+      const look = { name: m.name, color: getMemberColorStyles(m.accentColor).text, talking: speaking.has(m.userId), followed: m.userId === focus };
+      livePins.heard(m.userId, drawn.set(m.userId, look, { lng: m.currentLng, lat: m.currentLat }), memberSpot(m));
     }
   }, [map, members, speaking, user?.id, focus, livePins]);
-
-  useEffect(() => {
-    const all = pins.current;
-    return () => {
-      all.forEach((p) => p.marker.remove());
-      all.clear();
-    };
-  }, []);
 
   // The map, the bike's arrow and trail, and the follow.
   useEffect(() => {

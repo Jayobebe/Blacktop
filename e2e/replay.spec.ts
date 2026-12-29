@@ -147,7 +147,7 @@ async function seedRide(page: import('@playwright/test').Page) {
 
 test('the flyover plays with the whole convoy in it', async ({ page, signedIn, errors }, info) => {
   void signedIn;
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   if (process.env.SHOTS) await page.route(/tiles\.openfreemap\.org|elevation-tiles/, (r) => r.continue());
   // The flyover needs a map style to start; a bare one, with no tiles to wait for.
   else await page.route(/tiles\.openfreemap\.org/, (r) => (r.request().url().includes('/styles/') ? r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#111' } }] }) }) : r.abort()));

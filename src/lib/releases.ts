@@ -36,6 +36,7 @@ export function releases(): Release[] {
         { icon: 'video', text: tr("Convoy replay: after a convoy, everyone who said yes rides in your 3D flyover together, with who was at the front and where you split up. The lobby asks you once.") },
         { icon: 'route', text: tr("Ride it again: open any ride in History and make it a route, for another day or for your crew.") },
         { icon: 'map', text: tr("The route disappears right at your pin as you ride it, and flyover labels stay off the road ahead.") },
+        { icon: 'convoy', text: tr("On every live map, the rest of your convoy are now solid pins with their names beside them.") },
       ],
     },
     {

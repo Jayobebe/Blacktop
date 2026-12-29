@@ -7,6 +7,7 @@ import { RouteLine } from '@/features/map/lib/routeLine';
 import { whenStyleReady } from '@/features/map/lib/whenStyleReady';
 import { useMapLook } from '@/features/map/hooks/useMapLook';
 import { getMemberColorStyles } from '@/lib/memberColors';
+import { RiderPins } from '@/lib/riderPins';
 import { addHazardLayer, setHazardData, useHazards } from '@/features/hazards';
 import { isThermal } from '@/lib/thermal';
 import { RemoteTrack } from '@/lib/remoteTrack';
@@ -55,7 +56,9 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const mapLook = useMapLook(map);
   // Each rider carried on between their updates, as on the big map.
-  const pins = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; track: RemoteTrack; at: { lng: number; lat: number } }>());
+  const pins = useRef(new Map<string, { marker: maplibregl.Marker; track: RemoteTrack; at: { lng: number; lat: number } }>());
+  const drawn = useRef<RiderPins | null>(null);
+  const roadRef = useRef<RouteLine | null>(null);
   const glideRaf = useRef(0);
   const start = useRef({ position, zoom });
 
@@ -96,6 +99,7 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
       { id: `${ROUTE}-casing`, paint: { 'line-color': '#000', 'line-width': 8, 'line-opacity': 0.6 } },
       { id: ROUTE, paint: { 'line-color': accent, 'line-width': 5 } },
     ]);
+    roadRef.current = line;
     // The rider is the middle of the dial, which moves there evenly between fixes.
     const cut = () => void line.ahead(map.getCenter(), alongRef.current, 0);
     const cancel = whenStyleReady(map, () => {
@@ -109,6 +113,7 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
       map.off('move', cut);
       map.off('moveend', cut);
       line.remove();
+      roadRef.current = null;
     };
   }, [map, route, accent]);
 
@@ -148,31 +153,36 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
     });
   }, [map, active, position?.lat, position?.lng, heading, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The other riders, the same letter pins as the big map, smaller.
+  // The other riders, the same pins and names as the big map, smaller.
   useEffect(() => {
     if (!map) return;
+    const all = pins.current;
+    const made = new RiderPins(map, { small: true, own: () => map.getCenter(), ahead: () => roadRef.current?.road ?? [] });
+    drawn.current = made;
+    return () => {
+      made.remove();
+      drawn.current = null;
+      all.clear();
+    };
+  }, [map]);
+  useEffect(() => {
+    if (!map || !drawn.current) return;
     const keep = new Set(members.map((m) => m.userId));
     pins.current.forEach((p, id) => {
       if (!keep.has(id)) {
-        p.marker.remove();
+        drawn.current?.drop(id);
         pins.current.delete(id);
       }
     });
     for (const m of members) {
+      const marker = drawn.current.set(m.userId, { name: m.name, color: getMemberColorStyles(m.accentColor ?? undefined).text }, m);
       let p = pins.current.get(m.userId);
       if (!p) {
-        const el = document.createElement('div');
-        el.className = 'flex h-5 w-5 items-center justify-center rounded-full border-2 text-[9px] font-bold';
-        p = { el, track: new RemoteTrack(), at: m, marker: new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat([m.lng, m.lat]).addTo(map) };
+        p = { track: new RemoteTrack(), at: m, marker };
         pins.current.set(m.userId, p);
       }
       p.track.setRoute(route);
       p.track.heard(m);
-      const c = getMemberColorStyles(m.accentColor ?? undefined);
-      p.el.textContent = (m.name.trim()[0] || '?').toUpperCase();
-      p.el.style.backgroundColor = c.bg;
-      p.el.style.borderColor = c.border;
-      p.el.style.color = c.text;
     }
     // Moved every frame until they're all still; with the dial turned over, just put in place.
     cancelAnimationFrame(glideRaf.current);
@@ -198,7 +208,7 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
     const cx = box.clientWidth / 2;
     const cy = box.clientHeight / 2;
     const rim = Math.min(cx, cy) - 11;
-    pins.current.forEach((p) => {
+    pins.current.forEach((p, id) => {
       const at: [number, number] = [p.at.lng, p.at.lat];
       const pt = map.project(at);
       const dx = pt.x - cx;
@@ -206,10 +216,12 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
       const d = Math.hypot(dx, dy);
       if (d <= rim) {
         p.marker.setLngLat(at);
-        p.el.style.opacity = '1';
+        p.marker.setOpacity('1');
+        drawn.current?.hideTag(id, false);
       } else {
         p.marker.setLngLat(map.unproject([cx + (dx / d) * rim, cy + (dy / d) * rim]));
-        p.el.style.opacity = '0.6';
+        p.marker.setOpacity('0.6');
+        drawn.current?.hideTag(id, true);
       }
     });
   };
@@ -223,14 +235,6 @@ export default function RideMiniMap({ position, heading, zoom, route, along, mem
       map.off('move', onMove);
     };
   }, [map]);
-
-  useEffect(() => {
-    const all = pins.current;
-    return () => {
-      all.forEach((p) => p.marker.remove());
-      all.clear();
-    };
-  }, []);
 
   // MapLibre makes its container position: relative, so it sits in a box that fills this one.
   return (

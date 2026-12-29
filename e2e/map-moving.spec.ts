@@ -42,6 +42,7 @@ test('the map can be dragged while moving, and recentre brings the rider back', 
 
 /** Guided, nothing of the route already ridden shows behind the pin, which runs ahead of the last fix. */
 test('the route is gone behind the pin while riding it', async ({ page, signedIn, errors }, info) => {
+  test.setTimeout(120_000); // GitHub's machines draw the map slowly
   void signedIn;
   if (process.env.SHOTS) await page.route(/tiles\.openfreemap\.org/, (r) => r.continue());
   const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };

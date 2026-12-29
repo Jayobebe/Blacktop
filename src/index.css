@@ -1860,6 +1860,77 @@ html.thermal .badge-face { transition: none; }
   border-bottom: 10px solid white;
 }
 
+/* Other riders on a live map (lib/riderPins): the 3D flyover's pins. */
+.rider-pin {
+  width: 0;
+  height: 0;
+}
+.rider-pin > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.rider-pin-dot {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 9999px;
+  background: var(--rider);
+  border: 2px solid white;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
+}
+/* A thumb-sized press on a small pin. */
+.rider-pin.cursor-pointer .rider-pin-dot::after {
+  content: '';
+  position: absolute;
+  inset: -15px;
+}
+.rider-pin-tag {
+  max-width: 120px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: white;
+  background: rgb(10 10 10 / 0.85);
+  border: 1.5px solid var(--rider);
+  transform: translate(-50%, -50%) translate(40px, 0);
+  transition: transform 260ms ease-out, opacity 200ms;
+}
+.rider-pin-stem {
+  width: 1px;
+  height: 1.5px;
+  margin-top: -0.75px;
+  transform-origin: 0 50%;
+  background: var(--rider);
+  transition: transform 260ms ease-out, opacity 200ms;
+}
+.rider-pin-talking .rider-pin-dot,
+.rider-pin-talking .rider-pin-tag {
+  box-shadow: 0 0 10px 2px var(--rider);
+}
+.rider-pin-followed .rider-pin-dot {
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.5), 0 0 0 6px white;
+}
+.rider-pin-small .rider-pin-dot {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-width: 1.5px;
+}
+.rider-pin-small .rider-pin-tag {
+  max-width: 56px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border-width: 1px;
+  font-size: 9px;
+  line-height: 13px;
+}
+
 /* The lobby's crew lock (Lobby, SoloLobby): locked is grey with a closed padlock,
    unlocked this once the main accent with an open one, always unlocked the second accent (white without one).
    Holding it fills from the bottom until the hold lands. */

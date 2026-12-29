@@ -28,6 +28,9 @@ export class LivePins {
   private route: [number, number][] | null = null;
   private active = true;
 
+  /** After each frame's moves (the name tags: lib/riderPins). */
+  moved: (() => void) | null = null;
+
   constructor(private onFrame?: (now: number, dt: number) => boolean) {}
 
   /** The line the convoy is riding, [lng, lat]: riders on it are carried along it between updates. */
@@ -92,6 +95,7 @@ export class LivePins {
       if (!still && !p.track.settled(t)) busy = true;
     });
     if (this.active && this.onFrame?.(t, dt)) busy = true;
+    this.moved?.();
     if (busy) this.kick();
     else this.last = 0;
   };

@@ -17,6 +17,8 @@ export class RouteLine {
   private pts: LngLat[] = [];
   private cutAt = 0;
   private whole = true;
+  /** The route from the pin on, the next kilometre or so of it. */
+  road: LngLat[] = [];
 
   /** `looks` from the bottom up (a casing, then the line). */
   constructor(
@@ -32,6 +34,7 @@ export class RouteLine {
     this.cut.set(this.pts);
     this.whole = true;
     this.cutAt = 0;
+    this.road = [];
     const far = this.source(this.id);
     if (far) {
       far.setData(line(this.pts));
@@ -58,6 +61,7 @@ export class RouteLine {
     const next = this.cut.at(at, anchor, Math.max(0, speed) * 0.15);
     if (!next) return false;
     this.cutAt = now;
+    this.road = next.near;
     near.setData(line(next.near));
     if (next.far) this.source(this.id)?.setData(line(next.far));
     this.whole = false;

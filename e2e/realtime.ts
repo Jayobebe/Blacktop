@@ -5,6 +5,8 @@ export interface Realtime {
   deaf: boolean;
   heard: string[];
   say: (topic: string, event: string, payload: object) => void;
+  /** Who is on a channel (its presence keys). */
+  present?: (topic: string, keys: string[]) => void;
 }
 export const newRealtime = (): Realtime => ({ deaf: false, heard: [], say: () => {} });
 
@@ -12,6 +14,7 @@ export const newRealtime = (): Realtime => ({ deaf: false, heard: [], say: () =>
 export async function fakeRealtime(page: Page, server: Realtime) {
   await page.routeWebSocket(/realtime\/v1\/websocket/, (ws) => {
     server.say = (topic, event, payload) => ws.send(JSON.stringify([null, null, `realtime:${topic}`, 'broadcast', { type: 'broadcast', event, payload }]));
+    server.present = (topic, keys) => ws.send(JSON.stringify([null, null, `realtime:${topic}`, 'presence_state', Object.fromEntries(keys.map((k, i) => [k, { metas: [{ phx_ref: `r${i}` }] }]))]));
     ws.onMessage((raw) => {
       const text = typeof raw === 'string' ? raw : raw.toString('utf8');
       if (server.deaf && (typeof raw !== 'string' || text.includes('"broadcast"'))) return;
