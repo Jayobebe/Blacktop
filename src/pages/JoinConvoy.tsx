@@ -163,7 +163,8 @@ export default function JoinConvoy() {
             <h2 className="text-lg font-semibold">{tr("Scan convoy QR code")}</h2>
             <button
               onClick={stopScanner}
-              className="p-2 rounded-lg bg-secondary hover:bg-muted transition-colors"
+              aria-label={tr("Close")}
+              className="glove-hit p-2 rounded-lg bg-secondary hover:bg-muted transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -225,6 +226,7 @@ export default function JoinConvoy() {
             <Button
               data-tip="join-scan"
               onClick={startScanner}
+              aria-label={tr("Scan convoy QR code")}
               variant="outline"
               disabled={locked}
               className="h-12 landscape:h-10 px-4 touch-target"

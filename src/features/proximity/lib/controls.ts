@@ -1,8 +1,7 @@
-import { MAX_CONVOY_MEMBERS } from '@/features/convoy';
 import type { MergeRecord, NearbyParty } from '../types';
 
-/** A merged convoy can't exceed a normal convoy's size. */
-export const MAX_MERGED_RIDERS = MAX_CONVOY_MEMBERS;
+/** Riders met on the road merge into one convoy up to the size voice chat carries. */
+export const MAX_MERGED_RIDERS = 8;
 
 /** Convoy/ride operations the engine needs, supplied by the ride screen. */
 export interface ConvoyActions {

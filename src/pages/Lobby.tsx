@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useConvoyState, MAX_CONVOY_MEMBERS } from '@/features/convoy';
+import { useConvoyState } from '@/features/convoy';
 import { useActiveRide } from '@/features/ride';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useRideRole, getRideRole, convoyQr } from '@/features/pillion';
@@ -628,7 +628,8 @@ export default function Lobby() {
           {/* QR Code Button - tap to show for 15s */}
           <button
             onClick={() => setShowQR(true)}
-            className="p-2 bg-card/50 border border-border/30 rounded-xl hover:bg-secondary transition-colors select-none"
+            aria-label={tr("Show the convoy's QR code")}
+            className="glove-hit p-2 bg-card/50 border border-border/30 rounded-xl hover:bg-secondary transition-colors select-none"
           >
             <QrCode className="w-6 h-6 text-muted-foreground" />
           </button>
@@ -665,6 +666,7 @@ export default function Lobby() {
           {/* Voice Toggle */}
           <button
             data-tip="lobby-voice"
+            aria-label={!isConnected ? tr("Join voice channel") : isMuted ? tr("Unmute") : tr("Mute")}
             onClick={async () => {
               try {
                 // CRITICAL: Unlock iOS audio immediately on user gesture (fire-and-forget, never blocks)
@@ -745,7 +747,8 @@ export default function Lobby() {
                 <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Add stop")}</p>
                 <button
                   onClick={() => setShowAddWaypoint(false)}
-                  className="text-muted-foreground hover:text-foreground"
+                  aria-label={tr("Close")}
+                  className="glove-hit text-muted-foreground hover:text-foreground"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -873,7 +876,7 @@ export default function Lobby() {
         <div className="landscape:w-52 md:landscape:w-60 animate-slide-up delay-100 relative z-0 flex flex-col min-h-0 max-h-[35vh] landscape:max-h-none">
           <div className="flex items-center justify-between mb-1">
             <h2 className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
-              {tr("Members (")}{convoy.members.length}/{MAX_CONVOY_MEMBERS})
+              {tr("Members")} · {convoy.members.length}
             </h2>
           </div>
           
@@ -920,7 +923,8 @@ export default function Lobby() {
                   {convoy.isLeader && !member.isLeader && sortedMembers.length > 1 && !isTransferring && (
                     <button
                       onClick={() => setTransferTarget(member.userId)}
-                      className="p-1 rounded hover:bg-muted transition-colors"
+                      aria-label={tr("Make {0} the leader", [member.name])}
+                      className="glove-hit p-1 rounded hover:bg-muted transition-colors"
                     >
                       <ArrowRightLeft className="w-3 h-3 text-muted-foreground" />
                     </button>
@@ -928,10 +932,10 @@ export default function Lobby() {
 
                   {isTransferring && (
                     <div className="flex items-center gap-0.5">
-                      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => handleTransferLeadership(member.userId)}>
+                      <Button size="sm" variant="ghost" className="tall-hit h-6 px-3 text-[10px]" onClick={() => handleTransferLeadership(member.userId)}>
                         {tr("OK")}
                       </Button>
-                      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] text-muted-foreground" onClick={() => setTransferTarget(null)}>
+                      <Button size="sm" variant="ghost" className="tall-hit h-6 px-3 text-[10px] text-muted-foreground" aria-label={tr("Cancel")} onClick={() => setTransferTarget(null)}>
                         ✕
                       </Button>
                     </div>

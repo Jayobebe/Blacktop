@@ -62,14 +62,14 @@ public class NativeAudioRoutePlugin extends Plugin {
 
     @PermissionCallback
     public void startAfterBluetoothPermission(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.BLUETOOTH_CONNECT)
-                != PackageManager.PERMISSION_GRANTED) {
-            call.reject("Bluetooth permission denied");
-            return;
+        // Refused or not, the call still needs a route: a wired headset or the loudspeaker
+        // work without it, and leaving the phone as it was sent voice to the earpiece.
+        try {
+            activateCommunicationRoute();
+            call.resolve(new JSObject());
+        } catch (RuntimeException e) {
+            call.reject("Could not route call audio", e);
         }
-        activateCommunicationRoute();
-        call.resolve(new JSObject());
     }
 
     @PluginMethod

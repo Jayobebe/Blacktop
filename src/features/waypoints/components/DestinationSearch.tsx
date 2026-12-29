@@ -716,7 +716,8 @@ export function DestinationSearch({
           {isLeader && (
             <button
               onClick={onClearDestination}
-              className="p-1.5 hover:bg-muted rounded-lg transition-colors"
+              aria-label={tr("Remove destination")}
+              className="glove-hit p-1.5 hover:bg-muted rounded-lg transition-colors"
             >
               <X className="w-4 h-4 text-muted-foreground" />
             </button>

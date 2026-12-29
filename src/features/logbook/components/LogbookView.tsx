@@ -177,7 +177,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
               {i === owners.length - 1 && <span className="ml-1 text-[8px] uppercase tracking-wider text-[#8a3b12]">{tr("current")}</span>}
             </p>
             <p className="font-mono text-[8.5px] text-[#2b2118]/70">
-              {fmtDate(o.from)} → {o.to ? fmtDate(o.to) : 'now'}
+              {fmtDate(o.from)} → {o.to ? fmtDate(o.to) : tr("now")}
             </p>
           </div>
         ))}
@@ -281,8 +281,7 @@ export function LogbookView({ bike, onBack, openAt }: { bike: Bike; onBack: () =
                   </span>
                 </div>
                 <p className="font-mono text-[8px] text-[#2b2118]/70">
-                  {tr("every")}{" "}{kmOrMi(m.intervalKm)}
-                  {m.intervalMonths ? ` / ${m.intervalMonths} mo` : ''}{" "}{tr("· last")}{" "}{kmOrMi(m.lastServiceKm)}
+                  {tr("every")}{" "}{m.intervalMonths ? tr("{0} or {1} months", [kmOrMi(m.intervalKm), m.intervalMonths]) : kmOrMi(m.intervalKm)}{" "}{tr("· last")}{" "}{kmOrMi(m.lastServiceKm)}
                   {m.lastServiceAt ? ` (${fmtDate(m.lastServiceAt)})` : ''}
                 </p>
               </div>

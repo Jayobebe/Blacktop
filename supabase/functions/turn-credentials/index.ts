@@ -14,6 +14,8 @@
  * case the client falls back to STUN only (works on Wi-Fi, usually not on 4G/5G).
  */
 
+import { createClient } from "npm:@supabase/supabase-js@2";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -31,7 +33,26 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  if (!req.headers.get("Authorization")) return json({ error: "unauthorized" }, 401);
+  // A signed-in rider, rationed: relay time costs money, and the app's public key alone must not buy any.
+  const auth = req.headers.get("Authorization");
+  if (!auth?.startsWith("Bearer ")) return json({ error: "unauthorized" }, 401);
+  try {
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: auth } },
+    });
+    const { data: claims, error } = await supabase.auth.getClaims(auth.replace("Bearer ", ""));
+    if (error || !claims?.claims?.sub) return json({ error: "unauthorized" }, 401);
+    // The app asks once on joining voice, hourly while connected, and again after a failed try.
+    const { data: allowed, error: rateErr } = await supabase.rpc("check_rate_limit", {
+      _bucket: "turn",
+      _max_requests: 40,
+      _window_seconds: 3600,
+    });
+    // A ration that can't be read never silences a convoy.
+    if (!rateErr && allowed === false) return json({ error: "too many requests" }, 429);
+  } catch {
+    return json({ error: "unauthorized" }, 401);
+  }
 
   const keyId = Deno.env.get("CLOUDFLARE_TURN_KEY_ID");
   const token = Deno.env.get("CLOUDFLARE_TURN_API_TOKEN");

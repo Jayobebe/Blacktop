@@ -354,7 +354,7 @@ export function ChaseCamPlacer({
               {markers.sf === null ? tr("Run the lap and stop on the start/finish line") : tr("Add sector markers where you want splits")}
             </p>
             <p className="mt-0.5 text-muted-foreground">
-              {km(line.length)}{" "}{tr("lap")}{markers.sf !== null ? tr(" · {0} sector{1}", [sectors.length, sectors.length === 1 ? '' : 's']) : ''}
+              {km(line.length)}{" "}{tr("lap")}{markers.sf !== null ? ` · ${sectors.length === 1 ? tr("1 sector") : tr("{0} sectors", [sectors.length])}` : ''}
               {sectorHere !== null ? tr(" · you're in sector {0}", [sectorHere + 1]) : ''}
             </p>
             {startHint && !base && markers.sf !== null && <p className="mt-0.5 text-muted-foreground">{tr("Start/finish placed from the map. Check it, or move it.")}</p>}

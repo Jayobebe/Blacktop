@@ -10,7 +10,7 @@ import { milesText } from '@/lib/units';
 import { PageHeader, HeaderButton } from '@/components/PageHeader';
 import { useHoldTap } from '@/hooks/useHoldTap';
 import { CalendarClock } from '@/features/calendar/components/CalendarClock';
-import { DayPanel, verdictIcon } from '@/features/calendar/components/DayPanel';
+import { DayPanel, verdictIcon, verdictText } from '@/features/calendar/components/DayPanel';
 import { AddSheet } from '@/features/calendar/components/AddSheet';
 import { useCalendarData, CAL_FILTERS, FILTER_COLORS, type CalFilter, type CalEvent } from '@/features/calendar/lib/sources';
 import { useCrewEvents } from '@/features/calendar/lib/crewEvents';
@@ -384,7 +384,7 @@ export default function CalendarPage() {
                       )}
                       {list.length > 3 && <span className="text-[11px] text-muted-foreground">{tr("+{0} more", [list.length - 3])}</span>}
                     </span>
-                    {W && <W className="w-5 h-5 text-accent shrink-0 mt-0.5" aria-label={w!.verdict} />}
+                    {W && <W className="w-5 h-5 text-accent shrink-0 mt-0.5" aria-label={verdictText(w!.verdict)} />}
                   </button>
                 </li>
               );

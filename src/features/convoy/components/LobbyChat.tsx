@@ -220,7 +220,8 @@ export function LobbyChat({ convoyId, userId, userName, members }: LobbyChatProp
           onClick={handleSend}
           disabled={!newMessage.trim() || isSending || isRateLimited}
           size="sm"
-          className="h-8 w-8 p-0 flex-shrink-0"
+          className="glove-hit h-8 w-8 p-0 flex-shrink-0"
+          aria-label={tr("Send")}
         >
           <Send className="w-3.5 h-3.5" />
         </Button>

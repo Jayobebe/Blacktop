@@ -84,6 +84,8 @@ export type LinkMessage =
   | { type: 'postRace'; post: import('./postRace').PostRace }
   /** Racer → crew at the end: the session (JSON, in parts; see sendSessionToCrew). */
   | { type: 'session'; id: string; part: number; parts: number; data: string }
+  /** Crew → racer after the end: parts of the session that never arrived (`have` = the ones that did). Older apps ignore it. */
+  | { type: 'sessionAsk'; have: number[] }
   | { type: 'ended' };
 
 type Channel = ReturnType<typeof supabase.channel>;

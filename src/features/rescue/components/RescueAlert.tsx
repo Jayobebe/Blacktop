@@ -76,6 +76,7 @@ export function RescueAlert({ requests, isLeader, onAddWaypoint, onRespond, onDi
                   size="lg"
                   variant="ghost"
                   onClick={() => onDismiss(request.id)}
+                  aria-label={tr("Dismiss")}
                   className="h-12 px-4 text-destructive-foreground/70 hover:text-destructive-foreground hover:bg-destructive-foreground/10"
                 >
                   <X className="w-5 h-5" />

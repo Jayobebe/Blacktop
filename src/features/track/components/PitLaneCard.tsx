@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useSettings } from '@/features/settings';
 import { formatSpeed, getSpeedLabel } from '@/lib/format';
@@ -35,7 +36,7 @@ export function PitLaneCard({
   live,
   speed,
   limit,
-  now,
+  offset = 0,
   big,
 }: {
   live: { inT: number; stoppedSince: number | null; stationaryMs: number; stops: number; overLimitMs: number };
@@ -43,11 +44,18 @@ export function PitLaneCard({
   speed: number;
   /** m/s */
   limit: number;
-  /** Clock to time against (the racer's own, or the crew's corrected for the racer's). */
-  now: number;
+  /** What to add to this phone's clock (the crew's: the racer's clock less its own). */
+  offset?: number;
   big?: boolean;
 }) {
   const { settings } = useSettings();
+  // Its own clock (tenths), so the screen round it isn't redrawn for it.
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 100);
+    return () => clearInterval(id);
+  }, []);
+  const now = clock + offset;
   const unit = getSpeedLabel(settings.speedUnit);
   const tone = limitTone(speed, limit);
   const stopped = live.stoppedSince !== null;

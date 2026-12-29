@@ -306,7 +306,8 @@ export default function SoloLobby() {
                 </div>
                 <button
                   onClick={() => setSoloStops(stops => stops.filter((_, idx) => idx !== i))}
-                  className="p-1 hover:bg-muted rounded-lg transition-colors"
+                  aria-label={tr("Remove {0}", [stop.name])}
+                  className="glove-hit p-1 hover:bg-muted rounded-lg transition-colors"
                 >
                   <X className="w-4 h-4 text-muted-foreground" />
                 </button>
@@ -322,7 +323,8 @@ export default function SoloLobby() {
               <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{tr("Add stop")}</p>
               <button
                 onClick={() => setShowAddStop(false)}
-                className="text-muted-foreground hover:text-foreground"
+                aria-label={tr("Close")}
+                className="glove-hit text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
               </button>

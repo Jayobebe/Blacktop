@@ -30,6 +30,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29b',
+      version: '1.55',
+      lines: [
+        { icon: 'track', text: tr("The pit crew's phone catches up by itself after a dead spot: missed laps come back, and so do the results at the end.") },
+        { icon: 'map', text: tr("Heavy rain on your route is pointed out again when you set it, with a drier way round when there is one.") },
+        { icon: 'language', text: tr("More of the app reads in your language, and more icon buttons have names your phone's screen reader can say.") },
+      ],
+    },
+    {
       id: '2026-12-29',
       version: '1.54',
       lines: [

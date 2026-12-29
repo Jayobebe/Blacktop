@@ -15,7 +15,6 @@ import type { Tables } from '@/integrations/supabase/types';
 import { sessionUser } from '@/lib/sessionUser';
 import { randomCode } from '@/lib/randomCode';
 
-export const MAX_CONVOY_MEMBERS = 8;
 const ACTIVE_CONVOY_KEY = 'blacktop_active_convoy_id';
 
 type Listener = () => void;
@@ -696,19 +695,6 @@ export function useConvoyState() {
 
     if (error || !convoy) {
       toast.error(tr("Convoy not found"));
-      return false;
-    }
-
-    // Check member count before joining
-    const { count: memberCount } = await supabase
-      .from('convoy_members')
-      .select('*', { count: 'exact', head: true })
-      .eq('convoy_id', convoy.id);
-
-    if (memberCount !== null && memberCount >= MAX_CONVOY_MEMBERS) {
-      toast.error(tr("Convoy full ({0}/{1})", [MAX_CONVOY_MEMBERS, MAX_CONVOY_MEMBERS]), {
-        description: tr("Ask the leader to create a second convoy for overflow members."),
-      });
       return false;
     }
 

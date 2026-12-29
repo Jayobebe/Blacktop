@@ -1,5 +1,6 @@
 import type { Page, BrowserContext } from '@playwright/test';
 import { test, expect, expectHealthy } from './fixtures';
+import { fakeRealtime } from './realtime';
 
 /** A rider in Sam's convoy, mid-ride, on a server whose answers the test decides. */
 const ME = '00000000-0000-4000-8000-000000000e2e';
@@ -44,25 +45,7 @@ async function inSamsConvoy(page: Page, context: BrowserContext) {
   };
   await page.route('**/rest/v1/convoys**', answer([convoy], convoy));
   await page.route('**/rest/v1/convoy_members**', answer([member(ME, 'E2E Rider'), member(SAM, 'Sam')], null));
-  await page.routeWebSocket(/realtime\/v1\/websocket/, (ws) => {
-    server.say = (topic, event, payload) => ws.send(JSON.stringify([null, null, `realtime:${topic}`, 'broadcast', { type: 'broadcast', event, payload }]));
-    ws.onMessage((raw) => {
-      const text = typeof raw === 'string' ? raw : raw.toString('utf8');
-      if (server.deaf && (typeof raw !== 'string' || text.includes('"broadcast"'))) return;
-      server.heard.push(text);
-      if (typeof raw !== 'string') {
-        // Binary broadcast: 1 kind, 4 lengths and more, then join ref, ref, topic. Its ref is what the reply needs.
-        const [joinLen, refLen, topicLen] = [raw[1], raw[2], raw[3]];
-        const from = text.indexOf('realtime:');
-        const head = raw.subarray(from - joinLen - refLen, from + topicLen).toString('utf8');
-        ws.send(JSON.stringify([head.slice(0, joinLen), head.slice(joinLen, joinLen + refLen), head.slice(joinLen + refLen), 'phx_reply', { status: 'ok', response: {} }]));
-        return;
-      }
-      const [joinRef, ref, topic, event, payload] = JSON.parse(text) as [string, string, string, string, { config?: { postgres_changes?: object[] } }];
-      const response = event === 'phx_join' ? { postgres_changes: (payload.config?.postgres_changes ?? []).map((c, i) => ({ ...c, id: i + 1 })) } : {};
-      ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response }]));
-    });
-  });
+  await fakeRealtime(page, server);
   return server;
 }
 const riding = (page: Page) => expect(page.locator('[data-tip="end-ride"]:visible').first()).toBeVisible({ timeout: 30_000 });

@@ -913,8 +913,8 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         m.setMaxZoom(DEFAULT_MAX_ZOOM);
       }
     };
-    if (m.isStyleLoaded()) apply();
-    else m.once("styledata", apply);
+    // (Never isStyleLoaded(): it's false whenever a tile is loading, and the switch then did nothing.)
+    return whenStyleReady(m, apply);
   }, [basemap, map]);
 
   // ── 3D terrain + building extrusions ──────────────────────────────────────
@@ -978,12 +978,13 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
           if (m.getPitch() > 1) m.easeTo({ pitch: 0, duration: 600, essential: true });
         }
       } catch (err) {
+        if (/not done loading/i.test(String((err as Error)?.message ?? err))) throw err;
         console.warn("[BlacktopMap] 3D toggle failed:", err);
       }
     };
 
-    if (m.isStyleLoaded()) apply();
-    else m.once("styledata", apply);
+    // (Never isStyleLoaded(): it's false whenever a tile is loading, and the switch then did nothing.)
+    return whenStyleReady(m, apply);
   }, [threeD, map]);
 
   // When the overlay transitions from hidden (display:none) to visible, the
@@ -1910,7 +1911,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       }
       const el = marker.getElement();
       el.title = label;
-      el.setAttribute("aria-label", `Nearby rider ${label}`);
+      el.setAttribute("aria-label", tr("Nearby rider: {0}", [label]));
     }
   }, [map, proximity.riders, accentColor]);
 
@@ -1942,7 +1943,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
             setDestination({
               lat: drop.lat,
               lng: drop.lng,
-              name: `${drop.ownerName}'s card`,
+              name: tr("{0}'s card", [drop.ownerName]),
             }),
         },
       });
@@ -2780,16 +2781,17 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
   // (per point, at their ETA for that point). If it's heavy, offer a detour.
   const weatherCheckedForRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!route || !destination || !userLocation) return;
+    if (!route || !destination) return;
     if (!settings.weatherRoutingEnabled) return;
     const key = `${destination.lat.toFixed(3)},${destination.lng.toFixed(3)}`;
     if (weatherCheckedForRef.current === key || weatherVia) return;
     weatherCheckedForRef.current = key;
 
-    let cancelled = false;
-    (async () => {
+    // Once a destination, dropped only when that changes. (It was cancelled by the next GPS fix or reroute, and as
+    // it's only asked once, the rain was hardly ever mentioned.)
+    void (async () => {
       const weather = await checkRouteWeather(route.geometry, route.durationSeconds);
-      if (cancelled || !weather?.worst || weather.worstMm < HEAVY_MM) return;
+      if (weatherCheckedForRef.current !== key || !weather?.worst || weather.worstMm < HEAVY_MM) return;
 
       const worst = weather.worst;
       const minsIn = Math.round((worst.etaMs - Date.now()) / 60000);
@@ -2799,10 +2801,11 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         action: {
           label: tr("Dry route"),
           onClick: async () => {
-            if (!userLocation) return;
+            const from = userLocationRef.current;
+            if (!from || weatherCheckedForRef.current !== key) return;
             toast.loading(tr("Finding a drier line…"), { id: "dry-route" });
             const dry = await findDryRoute(
-              userLocation,
+              from,
               { lat: destination.lat, lng: destination.lng },
               isSolo ? soloRoute.stops.map((s) => ({ lat: s.lat, lng: s.lng })) : [],
               worst,
@@ -2820,15 +2823,13 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
         },
       });
     })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [route, destination, userLocation, weatherVia, isSolo, soloRoute.stops, settings.weatherRoutingEnabled]);
+  }, [route, destination, weatherVia, isSolo, soloRoute.stops, settings.weatherRoutingEnabled]);
 
   // A new destination invalidates any weather detour.
   useEffect(() => {
     setWeatherVia(null);
+    if (!destination) weatherCheckedForRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destination?.lat, destination?.lng]);
 
   // ── Closed roads on the route (hooks/useClosures) ─────────────────────────
@@ -3237,7 +3238,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     }
     if (!rescueMarkerRef.current) {
       rescueMarkerRef.current = new maplibregl.Marker({
-        element: createRescueMarkerElement(rescueTarget.userName || "Rider"),
+        element: createRescueMarkerElement(rescueTarget.userName || tr("A rider")),
         anchor: "bottom",
       })
         .setLngLat([rescueTarget.lng, rescueTarget.lat])
@@ -3649,7 +3650,7 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
               cardsEnabled && !rideState.isActive
                 ? drops.map((d) => ({
                     id: `card:${d.id}`,
-                    name: `${d.ownerName}'s ${d.vehicleName}`,
+                    name: `${d.vehicleName} · ${d.ownerName}`,
                     address: d.collected ? tr("Card · collected") : tr("Trading card drop"),
                     lat: d.lat,
                     lng: d.lng,

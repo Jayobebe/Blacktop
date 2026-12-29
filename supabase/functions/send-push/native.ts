@@ -159,7 +159,8 @@ export async function sendNative(endpoint: string, m: PushMessage, opts: SendOpt
     })
     if (res.ok) return { ok: true, status: res.status }
     const text = await res.text().catch(() => '')
-    const gone = res.status === 404 || (res.status === 400 && /registration token|UNREGISTERED|INVALID_ARGUMENT/i.test(text))
+    // Only an answer about the token itself: a message FCM didn't like, or a wrong project, must not wipe every device.
+    const gone = (res.status === 404 && /UNREGISTERED/.test(text)) || (res.status === 400 && /registration token/i.test(text))
     return { ok: false, gone, status: res.status }
   }
 

@@ -52,6 +52,7 @@ import { amendPendingTrackReceipt } from '@/lib/trackReceipt';
 import { decodeCard, encodeCard } from '@/features/cards/lib/cardCodec';
 import { useSpectreCards, useVehicleCards } from '@/features/cards';
 import { WalkScreen } from './WalkScreen';
+import { RunningClock } from './RunningClock';
 import { PitLaneCard } from './PitLaneCard';
 import { TrackMinimap } from './TrackMinimap';
 import { SessionDetail } from './SessionDetail';
@@ -211,13 +212,6 @@ export function RacerView() {
     [],
   );
 
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (phase !== 'running') return;
-    const id = setInterval(() => setNow(Date.now()), 47);
-    return () => clearInterval(id);
-  }, [phase]);
-
   const arm = async (t: TrackDef) => {
     if (rideState.isActive) {
       toast.error(tr("Finish your current ride first"));
@@ -302,7 +296,6 @@ export function RacerView() {
   const sectors = (track?.splits.length ?? 0) + 1;
   const lastLap = racer.laps.length ? racer.laps[racer.laps.length - 1] : null;
   const bestBefore = useMemo(() => racer.bestSectors, [racer.bestSectors]);
-  const elapsed = racer.lapStartT !== null ? Math.max(0, now - racer.lapStartT) : null;
   const theo = theoreticalBest(racer.laps, sectors);
   const gpsTone = racer.gpsHz >= 5 ? 'text-[#22c55e]' : racer.gpsHz >= 2 ? 'text-warning' : 'text-destructive';
   const qrValue = racer.token ? TRACK_QR_PREFIX + racer.token : null;
@@ -392,13 +385,13 @@ export function RacerView() {
     return (
       <div className="min-h-dvh flex flex-col p-4 landscape:p-3 safe-top safe-bottom gap-3 bg-background">
         {statusBar}
-        {racer.pitLane && <PitLaneCard live={racer.pitLane} speed={racer.speed} limit={racer.pitLimit} now={now} big />}
+        {racer.pitLane && <PitLaneCard live={racer.pitLane} speed={racer.speed} limit={racer.pitLimit} big />}
         <div className="flex-1 flex flex-col landscape:flex-row gap-3">
           <div className="flex-1 flex flex-col justify-center items-center rounded-3xl border-[3px] border-accent bg-card/50 py-4">
             <p className="text-[11px] uppercase tracking-[0.3em] text-muted-foreground">
               {racer.lapNumber === 0 ? tr("Out lap") : tr("Lap {0}", [racer.lapNumber])}
             </p>
-            <p className="font-mono font-black tabular-nums text-6xl landscape:text-5xl leading-none mt-1">{elapsed !== null ? formatLap(elapsed) : '0:00.000'}</p>
+            <RunningClock since={racer.lapStartT} className="font-mono font-black tabular-nums text-6xl landscape:text-5xl leading-none mt-1" />
             <DeltaReadout delta={racer.delta} className="text-3xl mt-2" />
             <p className="text-[10px] text-muted-foreground">{tr("vs best")}</p>
             {racer.delta !== null && racer.bestLap && (

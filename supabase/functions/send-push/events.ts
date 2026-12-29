@@ -142,7 +142,8 @@ async function nearbyAllowed(ctx: Ctx, userId: string, lat: number, lng: number,
 export async function rescue(ctx: Ctx, input: RescueInput) {
   // The what3words square is looked up alongside (null without a what3words key).
   const [name, recipients, w3w] = await Promise.all([
-    displayName(ctx, input.userId),
+    // A name that can't be read never stops the call.
+    displayName(ctx, input.userId).catch(() => ''),
     rescueRecipients(ctx, input.userId, input.convoyId, input.crewCode, input.crewCodes),
     wordsAt(input.lat, input.lng).catch(() => null),
   ])
@@ -169,7 +170,7 @@ export async function rescue(ctx: Ctx, input: RescueInput) {
 }
 
 export async function rescueCancel(ctx: Ctx, input: Omit<RescueInput, 'lat' | 'lng' | 'auto'> & { lat?: number | null; lng?: number | null }) {
-  const name = await displayName(ctx, input.userId)
+  const name = await displayName(ctx, input.userId).catch(() => '')
   const recipients = await rescueRecipients(ctx, input.userId, input.convoyId, input.crewCode, input.crewCodes)
   const message = (u: Units) => ({
     title: `✅ ${u.say('{0} is OK', [name || u.say('A rider')])}`,

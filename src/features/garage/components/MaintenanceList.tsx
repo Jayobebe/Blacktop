@@ -119,10 +119,7 @@ export function MaintenanceList({ bike, odometerKm, jobFor, onOpenJob, onPickFro
         >
           <Wrench className={cn('w-4 h-4 mt-0.5 flex-shrink-0', due[0].status.tone === 'over' ? 'text-destructive' : 'text-warning')} />
           <p className="text-xs">
-            <span className="font-semibold">
-              {due.length === 1 ? `${due[0].item.name} ` : tr("{0} services ", [due.length])}
-            </span>
-            {due[0].status.tone === 'over' ? 'overdue' : tr("due soon")}
+            <span className="font-semibold">{due[0].status.tone === 'over' ? tr("Overdue") : tr("Due soon")}</span>
             <span className="text-muted-foreground"> · {due.map((d) => d.item.name).slice(0, 3).join(', ')}</span>
           </p>
         </div>
@@ -254,14 +251,14 @@ export function MaintenanceList({ bike, odometerKm, jobFor, onOpenJob, onPickFro
                     )}>
                       {reason === 'time' && dueInDays !== null
                         ? dueInDays > 0
-                          ? tr("Due in {0} day{1}", [dueInDays, dueInDays === 1 ? '' : 's'])
-                          : tr("Overdue by {0} day{1}", [-dueInDays, dueInDays === -1 ? '' : 's'])
+                          ? dueInDays === 1 ? tr("Due in 1 day") : tr("Due in {0} days", [dueInDays])
+                          : dueInDays === -1 ? tr("Overdue by 1 day") : tr("Overdue by {0} days", [-dueInDays])
                         : dueInKm > 0
                           ? tr("Due in {0} {1}", [fmt(dueInKm), unitLabel])
                           : tr("Overdue by {0} {1}", [fmt(-dueInKm), unitLabel])}
                       <span className="text-muted-foreground">
-                        {' '}{tr("· every")}{" "}{fmt(item.intervalKm)} {unitLabel}
-                        {item.intervalMonths ? ` / ${item.intervalMonths} mo` : ''}
+                        {' '}{tr("· every")}{" "}
+                        {item.intervalMonths ? tr("{0} or {1} months", [`${fmt(item.intervalKm)} ${unitLabel}`, item.intervalMonths]) : `${fmt(item.intervalKm)} ${unitLabel}`}
                       </span>
                     </p>
                   </div>

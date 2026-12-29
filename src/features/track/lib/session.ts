@@ -191,6 +191,9 @@ function onLinkMessage(m: LinkMessage) {
       haptics.light();
     }
     broadcastState();
+  } else if (m.type === 'sessionAsk') {
+    // Part of the results was lost on the way to the crew: send what they're missing.
+    if (state.phase !== 'running') sendSessionParts(Array.isArray(m.have) ? m.have : []);
   } else if (m.type === 'pitLimit') {
     // The pit crew set the pit lane limit (sanity: 10-150 km/h).
     const mps = Number(m.mps);
@@ -233,7 +236,11 @@ function onLinkMessage(m: LinkMessage) {
 export function openRacerLink(riderName: string) {
   if (!link) {
     const token = newLinkToken();
-    link = new TrackLink(token, onLinkMessage, (ok) => set({ linked: ok }));
+    link = new TrackLink(token, onLinkMessage, (ok) => {
+      set({ linked: ok });
+      // Back after a dead spot: the crew gets everything it missed.
+      if (ok && state.crew.length) broadcastState();
+    });
     set({ token });
   }
   set({ riderName });
@@ -730,16 +737,29 @@ export function endSession(bikeId?: string): TrackSession | null {
  * small enough for a realtime message, sent a beat apart.
  */
 function sendSessionToCrew(session: TrackSession) {
-  const l = link;
-  if (!l || !state.crew.length) return;
+  sentSession = null;
+  if (!link || !state.crew.length) return;
   // The crew turned the results off.
   if (state.postRace && !state.postRace.results) return;
   const step = Math.max(1, Math.ceil(session.samples.length / 2500));
   const compact = { ...session, samples: session.samples.filter((_, i) => i % step === 0) };
-  const json = JSON.stringify(compact);
-  const size = 48_000;
-  const parts = Math.ceil(json.length / size);
-  for (let i = 0; i < parts; i++) {
-    setTimeout(() => l.send({ type: 'session', id: session.id, part: i, parts, data: json.slice(i * size, (i + 1) * size) }), 250 * i + 400);
-  }
+  sentSession = { id: session.id, json: JSON.stringify(compact), busyUntil: 0 };
+  sendSessionParts([]);
+}
+
+/** The last session sent, kept so parts lost on the way can go again (`sessionAsk`). */
+let sentSession: { id: string; json: string; busyUntil: number } | null = null;
+const PART_SIZE = 48_000;
+
+function sendSessionParts(have: number[]) {
+  const l = link;
+  const s = sentSession;
+  // One send at a time: a question asked while the parts are still going out is asked again.
+  if (!l || !s || Date.now() < s.busyUntil) return;
+  const parts = Math.ceil(s.json.length / PART_SIZE);
+  const missing = Array.from({ length: parts }, (_, i) => i).filter((i) => !have.includes(i));
+  s.busyUntil = Date.now() + 250 * missing.length + 400;
+  missing.forEach((i, at) => {
+    setTimeout(() => l.send({ type: 'session', id: s.id, part: i, parts, data: s.json.slice(i * PART_SIZE, (i + 1) * PART_SIZE) }), 250 * at + 400);
+  });
 }

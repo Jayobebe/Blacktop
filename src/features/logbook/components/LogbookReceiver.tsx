@@ -126,7 +126,7 @@ export function LogbookReceiver({ trigger }: { trigger: (open: () => void) => Re
               {state.phase === 'receiving' && (
                 <>
                   <BookOpen className="w-10 h-10 text-accent" />
-                  <p className="text-sm font-semibold">{tr("Receiving")}{" "}{state.vehicle ? tr("{0}'s", [state.vehicle]) : 'the'}{" "}{tr("logbook…")}</p>
+                  <p className="text-sm font-semibold">{state.vehicle ? tr("Receiving {0}'s logbook…", [state.vehicle]) : tr("Receiving the logbook…")}</p>
                   <div className="w-full h-2 rounded-full bg-muted overflow-hidden">
                     <div className="h-full bg-accent transition-[width]" style={{ width: `${Math.round(state.progress * 100)}%` }} />
                   </div>

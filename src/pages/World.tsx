@@ -285,7 +285,7 @@ export default function World() {
             </span>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            {tr("Card drops are a Blacktop World feature — active only while you're opted in. Spare copies of your card can be planted on the Blacktop map for other riders to find and scan. Every time someone collects one of yours, you earn a kickback badge point — your drops keep working for you. Earn more from tier milestones, crew challenges, every 4 cards you collect, and 3-day ride streaks — up to")}{" "}{MONTHLY_COPY_CAP}{" "}{tr("bonus copies a month (")}{Math.max(0, MONTHLY_COPY_CAP - cardLedger.monthlyUsed)}{" "}{tr("left this month). Earn all")}{" "}{MONTHLY_COPY_CAP}{" "}{tr("and a 10th copy is granted free. Tier copies and 10-badge trades never count against the cap.")}
+            {tr("Plant spare copies of your card on the map for other riders to find. Each one collected earns you a badge point. Card tiers, crew challenges, every 4 cards you collect and 3-day ride streaks earn more copies: up to {0} a month, {1} left this month.", [MONTHLY_COPY_CAP, Math.max(0, MONTHLY_COPY_CAP - cardLedger.monthlyUsed)])}
           </p>
           {kings.length > 0 && (
             <div className="rounded-xl border border-border/40 bg-background/40 p-3">
@@ -299,7 +299,7 @@ export default function World() {
                     <span className="w-4 text-center font-mono text-muted-foreground">{i + 1}</span>
                     <span className="font-semibold truncate">{k.owner_name}</span>
                     <span className="ml-auto text-muted-foreground whitespace-nowrap">
-                      {k.active_drops} {k.active_drops === 1 ? 'drop' : 'drops'} · {k.collected_count} {k.collected_count === 1 ? 'grab' : 'grabs'}
+                      {tr("Dropped: {0} · Collected: {1}", [k.active_drops, k.collected_count])}
                       {' · '}<span className="text-primary font-mono font-semibold">{k.points ?? 0}{" "}{tr("pts")}</span>
                     </span>
                   </div>

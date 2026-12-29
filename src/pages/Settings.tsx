@@ -70,7 +70,7 @@ const NimiqTipCard = __STORE_BUILD__ ? null : lazy(() => import('@/features/tips
 import { CareList, useExperience, VEHICLES, VEHICLE_ORDER, RIDE_STYLES, type RideMode } from '@/features/experience';
 import { PageHeader, HeaderButton } from '@/components/PageHeader';
 import { tr } from '@/lib/i18n';
-import { kmText } from '@/lib/units';
+import { kmText, milesText } from '@/lib/units';
 import { BetaPill } from '@/components/BetaPill';
 
 /** iPhone / iPad (iPadOS reports itself as a Mac with touch). */
@@ -1683,8 +1683,9 @@ export default function Settings() {
               <>{tr("You're in the demo account. Burning it takes you back to your own account; nothing of yours is deleted.")}</>
             ) : (
               <>
-                {tr("Permanently deletes your name and all ride data (")}{stats.totalRides} {stats.totalRides === 1 ? 'ride' : 'rides'},{' '}
-                {stats.totalDistance.toFixed(1)}{" "}{tr("mi) and returns you to the welcome screen.")}
+                {tr("Permanently deletes your name and all ride data ({0}) and returns you to the welcome screen.", [
+                  `${stats.totalRides === 1 ? tr("1 ride") : tr("{0} rides", [stats.totalRides])}, ${milesText(stats.totalDistance)}`,
+                ])}
               </>
             )}
           </p>

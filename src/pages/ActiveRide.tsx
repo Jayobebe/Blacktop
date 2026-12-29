@@ -1550,6 +1550,7 @@ export default function ActiveRide() {
                     silentAudio.play().catch(() => {});
                     toggleMute();
                   }}
+                  aria-label={isMuted ? tr("Unmute") : tr("Mute")}
                   className={cn(
                     "w-16 h-16 landscape:w-20 landscape:h-20 [@media(max-height:420px)]:w-14 [@media(max-height:420px)]:h-14 rounded-2xl flex items-center justify-center transition-all touch-target",
                     !isMuted
@@ -1572,6 +1573,8 @@ export default function ActiveRide() {
             <Button
               variant="ghost"
               onClick={() => setShowMembers(!showMembers)}
+              aria-label={tr("Everyone in the convoy")}
+              aria-expanded={showMembers}
               className={cn(
                 "h-14 w-14 landscape:h-16 landscape:w-16 [@media(max-height:420px)]:h-12 [@media(max-height:420px)]:w-12 rounded-2xl touch-target",
                 showMembers ? "bg-accent/20 text-accent" : "bg-secondary hover:bg-muted"

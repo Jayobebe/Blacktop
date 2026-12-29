@@ -17,6 +17,7 @@ import { speakRiderCall, pitLabel } from '../lib/pitCalls';
 import { PIT_QR_PREFIX, TrackLink, newLinkToken, parseCrewSession, parseTrackQr, type LinkMessage, type RacerSnapshot, type Telemetry } from '../lib/link';
 import { markTrackUsed, saveSession } from '../lib/trackStore';
 import { TrackHome } from './TrackHome';
+import { RunningClock } from './RunningClock';
 import { PitLaneCard, PitStopLine } from './PitLaneCard';
 import { WalkScreen } from './WalkScreen';
 import { SessionDetail } from './SessionDetail';
@@ -52,6 +53,7 @@ export function PitView() {
   /** The racer's session, sent at the end (results card and flyover). */
   const [received, setReceived] = useState<TrackSession | null>(null);
   const sessionParts = useRef<Record<string, string[]>>({});
+  const gotSessions = useRef(new Set<string>());
   // Building a track with a GPS lap uses the racer's recorder on this phone.
   const walker = useRacer();
   /** The racer has the crew's track (they may pick another after; it isn't pushed again). */
@@ -64,7 +66,16 @@ export function PitView() {
   const [lapStartT, setLapStartT] = useState<number | null>(null);
   const [splits, setSplits] = useState<{ index: number; ms: number }[]>([]);
   const [tele, setTele] = useState<Telemetry | null>(null);
-  const [offset, setOffset] = useState(0); // racer clock − local clock
+  /**
+   * Racer's clock less this phone's. Every message reads it late by however long
+   * it took to arrive, so the least delayed one is the best: the largest is kept,
+   * easing off slowly (the lap clock jumped about with the signal otherwise).
+   */
+  const [offset, setOffset] = useState<number | null>(null);
+  const readClock = (racerNow: number) => {
+    const at = racerNow - Date.now();
+    setOffset((cur) => (cur === null || at > cur || cur - at > 5000 ? at : cur - 0.2));
+  };
   const [lastSeen, setLastSeen] = useState(0);
   const [ended, setEnded] = useState(false);
   const [custom, setCustom] = useState('');
@@ -74,6 +85,8 @@ export function PitView() {
   /** Post-race telemetry the crew wants (sent to the racer before timing starts). */
   const [post, setPost] = useState<PostRace>(loadPostRace);
   const [askPost, setAskPost] = useState(false);
+  const postRef = useRef(post);
+  postRef.current = post;
   const changePost = (p: PostRace) => {
     setPost(p);
     savePostRace(p);
@@ -81,30 +94,52 @@ export function PitView() {
   };
 
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 47);
+    if (!token) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [token]);
 
   // Connect once we have the racer's key.
   useEffect(() => {
     if (!token) return;
     wakeLock.request();
+    setOffset(null);
+    let heardAt = 0;
+    let helloAt = 0;
+    let sessionAt = 0;
+    /** The racer has been timing since the last results: they're still owed. */
+    let owed = false;
+    let asks = 0;
+    /** Laps already asked after (a lap can be missing for good on an old racer app). */
+    let askedLap = { lap: 0, times: 0 };
     const onMsg = (m: LinkMessage) => {
-      setLastSeen(Date.now());
+      heardAt = Date.now();
+      setLastSeen(heardAt);
       if (m.type === 'state') {
         if (m.snap.running && !snapRef.current?.running) {
           trailRef.current = [];
           setSplits([]);
           setTele(null);
         }
+        if (m.snap.running) {
+          owed = true;
+          asks = 0;
+        }
+        snapRef.current = m.snap;
+        lapsKnown = m.snap.laps.length;
         setSnap(m.snap);
         setLaps(m.snap.laps);
         setLapStartT(m.snap.lapStartT);
-        setOffset(m.snap.now - Date.now());
+        readClock(m.snap.now);
         if (m.snap.phase !== 'idle') setEnded(false);
       } else if (m.type === 'tele') {
         setTele(m.tele);
-        setOffset(m.tele.now - Date.now());
+        readClock(m.tele.now);
+        // A lap that never arrived (a dead spot): the racer's whole state has it.
+        if (m.tele.lap - 1 > lapsKnown && Date.now() - helloAt > 5000) {
+          if (askedLap.lap !== m.tele.lap) askedLap = { lap: m.tele.lap, times: 0 };
+          if (askedLap.times++ < 3) hello();
+        }
         if (m.tele.lapStartT !== null) setLapStartT(m.tele.lapStartT);
         trailRef.current.push({ lat: m.tele.lat, lng: m.tele.lng });
         if (trailRef.current.length > 1500) trailRef.current.shift();
@@ -112,7 +147,8 @@ export function PitView() {
       } else if (m.type === 'split') {
         setSplits((s) => [...s.filter((x) => x.index !== m.index), { index: m.index, ms: m.ms }]);
       } else if (m.type === 'lap') {
-        setLaps((l) => [...l.filter((x) => x.n !== m.lap.n), m.lap]);
+        lapsKnown++;
+        setLaps((l) => [...l.filter((x) => x.n !== m.lap.n), m.lap].sort((a, b) => a.n - b.n));
         setSplits([]);
         haptics.light();
       } else if (m.type === 'pit' && m.msg.from === 'rider') {
@@ -121,12 +157,16 @@ export function PitView() {
         toast.warning(tr("Rider: {0}", [pitLabel(String(m.msg.text).slice(0, 40))]), { duration: 10000 });
       } else if (m.type === 'session') {
         // The racer's whole session, in parts: kept on this phone once complete.
+        sessionAt = Date.now();
+        if (gotSessions.current.has(m.id)) return; // sent again after it was all here
         const parts = (sessionParts.current[m.id] ??= []);
         if (typeof m.data === 'string' && m.part >= 0 && m.part < Math.min(m.parts, 200)) parts[m.part] = m.data;
         if (parts.filter((x) => x !== undefined).length === m.parts) {
           delete sessionParts.current[m.id];
           const got = parseCrewSession(parts.join(''));
           if (got) {
+            owed = false;
+            gotSessions.current.add(m.id);
             saveSession(got);
             setReceived(got);
             haptics.success();
@@ -138,13 +178,26 @@ export function PitView() {
         toast(tr("Session ended by the rider"));
       }
     };
-    const link = new TrackLink(token, onMsg);
+    let lapsKnown = 0;
+    // Joined (or back after a dead spot): the racer answers with everything so far.
+    const link = new TrackLink(token, onMsg, (ok) => ok && hello());
     linkRef.current = link;
-    const hello = () => link.send({ type: 'hello', crewId, name: profile.name || 'Pit crew' });
+    function hello() {
+      helloAt = Date.now();
+      link.send({ type: 'hello', crewId, name: profile.name || 'Pit crew' });
+    }
     const t1 = setTimeout(hello, 400);
     const ping = setInterval(() => {
       // Keep knocking until the racer answers; then only occasionally.
-      if (!snapRef.current) hello();
+      const s = snapRef.current;
+      const quiet = Date.now() - Math.max(heardAt, helloAt);
+      if (!s || (s.running ? quiet > 5000 : quiet > 30_000)) hello();
+      // The session's over and its results (or part of them) never came: ask for what's missing.
+      if (owed && s && !s.running && postRef.current.results && asks < 15 && Date.now() - Math.max(sessionAt, heardAt) > 2500) {
+        asks++;
+        const parts = Object.values(sessionParts.current).pop() ?? [];
+        link.send({ type: 'sessionAsk', have: parts.flatMap((p, i) => (p === undefined ? [] : [i])) });
+      }
     }, 1500);
     return () => {
       clearTimeout(t1);
@@ -217,7 +270,6 @@ export function PitView() {
     const valid = laps.filter((l) => l.valid && l.sectors.length === sectors);
     return Array.from({ length: sectors }, (_, i) => Math.min(...valid.map((l) => l.sectors[i]), Infinity));
   }, [laps, sectors]);
-  const elapsed = lapStartT !== null && !ended ? Math.max(0, now + offset - lapStartT) : null;
   const live = now - lastSeen < 3000;
   const running = !!snap?.running && !ended;
 
@@ -311,7 +363,7 @@ export function PitView() {
       )}
 
       {/* Pit lane: live while the racer's in it, the limit the crew sets, and the stops so far. */}
-      {running && tele?.pit && <PitLaneCard live={tele.pit} speed={tele.v} limit={tele.pit.limit} now={now + offset} />}
+      {running && tele?.pit && <PitLaneCard live={tele.pit} speed={tele.v} limit={tele.pit.limit} offset={offset ?? 0} />}
       {snap?.pitTiming && snap.pitLimit != null && (
         <PitLimitControl
           tip
@@ -334,7 +386,7 @@ export function PitView() {
             <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
               {tele?.lap ? tr("Lap {0}", [tele.lap]) : snap?.running ? tr("Out lap") : ended ? tr("Session over") : tr("Not started")}
             </p>
-            <p className="font-mono font-black tabular-nums text-5xl leading-none mt-1">{elapsed !== null ? formatLap(elapsed) : '0:00.000'}</p>
+            <RunningClock since={ended ? null : lapStartT} offset={offset ?? 0} className="font-mono font-black tabular-nums text-5xl leading-none mt-1" />
             <DeltaReadout delta={tele?.delta ?? null} className="text-2xl" />
           </div>
           <SectorBoxes count={sectors} splits={Array.from({ length: sectors }, (_, i) => splits.find((s) => s.index === i)?.ms)} bestBefore={bestBefore} lastLap={lastLap} />

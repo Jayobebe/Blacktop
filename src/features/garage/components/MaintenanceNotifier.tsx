@@ -73,12 +73,11 @@ export function MaintenanceNotifier() {
         due.setHours(9, 0, 0, 0); // a sensible time of day on the due date
         const warn = new Date(due.getTime() - WARN_DAYS * DAY);
         const base = `maint:${bike.id}:${item.id}:${due.toISOString().slice(0, 10)}`;
-        const months = `${item.intervalMonths}-month`;
         if (warn.getTime() > now) {
           reminders.push({
             key: `${base}:warn`,
             title: tr("🔧 {0} due soon", [item.name]),
-            body: tr("{0}: its {1} service is due in two weeks.", [bike.name, months]),
+            body: tr("{0}: service due in two weeks.", [bike.name]),
             url: `/garage?tab=maint&bike=${bike.id}`,
             due_at: warn.toISOString(),
           });
@@ -87,7 +86,7 @@ export function MaintenanceNotifier() {
           reminders.push({
             key: `${base}:over`,
             title: tr("🔧 {0} is due", [item.name]),
-            body: tr("{0}: time for its {1} service.", [bike.name, months]),
+            body: tr("{0}: time for its service.", [bike.name]),
             url: `/garage?tab=maint&bike=${bike.id}`,
             due_at: due.toISOString(),
           });

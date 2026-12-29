@@ -50,7 +50,7 @@ export function StationManager({ onClose }: Props) {
     const result = folder ? await pickAudioFolder() : await pickAudioFiles();
     if (!result.tracks.length) return;
     await addTracks(station.id, result.tracks);
-    toast.success(tr("Added {0} track{1}", [result.tracks.length, result.tracks.length === 1 ? '' : 's']));
+    toast.success(tr("Tracks added: {0}", [result.tracks.length]));
   };
 
   const save = async () => {
