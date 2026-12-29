@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import type { Html5Qrcode } from 'html5-qrcode';
 import { loadQrScanner } from '@/lib/qrScanner';
 import { toast } from 'sonner';
-import { Folder, ArrowLeft, ScanLine, Gauge, Route, Clock, Hash, Sparkles, Trash2, RefreshCw, Ghost, Timer, Sticker as StickerIcon, Scan, Check, ArrowUp, ArrowDown, LayoutGrid, Lock, Swords, Zap } from 'lucide-react';
+import { Folder, ArrowLeft, ScanLine, Gauge, Route, Clock, Hash, Sparkles, Trash2, RefreshCw, Ghost, Timer, Sticker as StickerIcon, Scan, Check, ArrowUp, ArrowDown, LayoutGrid, Lock, MountainSnow, Swords, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptics } from '@/lib/haptics';
 import { useSettings } from '@/features/settings';
@@ -38,7 +38,9 @@ import { CardLift } from './CardLift';
 import { TierFx } from '@/components/TierFx';
 import { VaultCarousel } from './VaultCarousel';
 import { StickerControl, StickerPreview, removeStickerFor, setArranging, useStickers } from '@/features/stickers';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { MiniRoadCard, ROADS, RoadCardBelow, RoadCardFace, RoadFlipCard, countryName, heldRoads, roadsNear, useRoadsHeld } from '@/features/roadcards';
+import { knownSpot } from '@/features/console/lib/whereRider';
 import { useCardArt } from '@/hooks/useCardArt';
 
 const SCANNER_ID = 'collected-cards-qr-scanner';
@@ -242,9 +244,50 @@ export function CollectedCardsFolder({ spectreBack }: { spectreBack?: SpectreBac
       thumb: (onTap) => <MiniCard img={sp.img} name={sp.card.n} tier={sp.card.t} spectre onClick={onTap} />,
     };
   });
-  const heldCount = scanned.length + battleHeld.length + redlineHeld.length + spectreEntries.length;
-  const totalCount = scanned.length + battleAll.length + redlineAll.length + spectreEntries.length;
-  const lifted = lift ? [...scanned, ...battleAll, ...redlineAll, ...spectreEntries].find((e) => e.key === lift.key) ?? null : null;
+  // Road cards: earned ones, then the ones part ridden and the nearest still to ride.
+  const roadsHeld = useRoadsHeld();
+  const [here] = useState(knownSpot);
+  const roadAll = useMemo(
+    () =>
+      ROADS.map((road): Entry => {
+        const held = roadsHeld[road.id];
+        const has = !!held?.at;
+        return {
+          key: `road:${road.id}`,
+          title: road.name,
+          locked: !has,
+          card: (turn, onTap, up) =>
+            has ? (
+              <RoadFlipCard road={road} held={held} turn={turn} onTap={onTap} />
+            ) : up ? (
+              <RoadCardFace road={road} locked share={held?.share} />
+            ) : (
+              <button type="button" className="block w-full text-left" data-tip="vault-road" onClick={onTap} aria-label={road.name}>
+                <RoadCardFace road={road} locked share={held?.share} />
+              </button>
+            ),
+          thumb: (onTap) => <MiniRoadCard road={road} locked={!has} onClick={onTap} />,
+          below: <RoadCardBelow road={road} held={held} />,
+        };
+      }),
+    [roadsHeld],
+  );
+  const roadEntry = (id: string) => roadAll.find((e) => e.key === `road:${id}`)!;
+  const roadHeld = heldRoads(roadsHeld).map((r) => roadEntry(r.id));
+  const roadRow = useMemo(() => {
+    const begun = ROADS.filter((r) => roadsHeld[r.id] && !roadsHeld[r.id].at).sort((a, b) => roadsHeld[b.id].share - roadsHeld[a.id].share);
+    const close = here ? roadsNear(roadsHeld, here).map((n) => n.road) : ROADS.filter((r) => !roadsHeld[r.id]?.at);
+    return [...new Set([...begun, ...close.slice(0, 6)])].slice(0, 8).map((r) => r.id);
+  }, [roadsHeld, here]);
+  // From a notification, the search or a ride's page: straight to one road's card.
+  const [params] = useSearchParams();
+  const asked = params.get('road');
+  useEffect(() => {
+    if (asked && ROADS.some((r) => r.id === asked)) setLift({ key: `road:${asked}`, source: null, front: true });
+  }, [asked]);
+  const heldCount = roadHeld.length + scanned.length + battleHeld.length + redlineHeld.length + spectreEntries.length;
+  const totalCount = roadAll.length + scanned.length + battleAll.length + redlineAll.length + spectreEntries.length;
+  const lifted = lift ? [...scanned, ...roadAll, ...battleAll, ...redlineAll, ...spectreEntries].find((e) => e.key === lift.key) ?? null : null;
   const open = (entry: Entry, source: HTMLElement | null, front = false) => {
     haptics.light();
     setLift({ key: entry.key, source, front });
@@ -300,6 +343,9 @@ export function CollectedCardsFolder({ spectreBack }: { spectreBack?: SpectreBac
       {/* Scanned: the rider's own cards first, then the ones scanned from other riders */}
       <CardRow icon={<Sparkles className="w-4 h-4 text-accent" />} title={tr("Scanned cards")} entries={scanned} hint={tr("Yours first, then scanned")} empty={tr("Scan another rider's card QR to start your collection.")} lifted={lift?.key} onOpen={open} />
 
+      {/* Road cards: great roads ridden, then the next ones to go for */}
+      <CardRow icon={<MountainSnow className="w-4 h-4 text-accent" />} title={tr("Road cards")} count={roadHeld.length} entries={[...roadHeld, ...roadRow.map(roadEntry)]} hint={tr("Earned by riding them")} lifted={lift?.key} onOpen={open} />
+
       {/* Battle cards: every catalogue card the account holds */}
       <CardRow icon={<Swords className="w-4 h-4 text-accent" />} title={tr("Battle cards")} entries={battleHeld} hint={tr("SwitchBack")} empty={tr("No battle cards yet")} lifted={lift?.key} onOpen={open} />
 
@@ -322,6 +368,7 @@ export function CollectedCardsFolder({ spectreBack }: { spectreBack?: SpectreBac
             </div>
             <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-5" data-no-pull>
               <IndexSection title={tr("Scanned cards")} count={String(scanned.length)} entries={scanned} empty={tr("Scan another rider's card QR to start your collection.")} lifted={lift?.key} onOpen={open} />
+              <IndexSection title={tr("Road cards")} count={tr("{0} of {1} collected", [roadHeld.length, roadAll.length])} entries={[...roadHeld, ...byCountry(roadAll.filter((e) => e.locked))]} note={tr("Roads © OpenStreetMap contributors. Pictures drawn from open elevation data.")} lifted={lift?.key} onOpen={open} />
               <IndexSection title={tr("Battle cards")} count={tr("{0} of {1} collected", [battleHeld.length, battleAll.length])} entries={battleAll} lifted={lift?.key} onOpen={open} />
               <IndexSection title={tr("Redline cards")} count={tr("{0} of {1} collected", [redlineHeld.length, redlineAll.length])} entries={redlineAll} lifted={lift?.key} onOpen={open} />
               {spectreEntries.length > 0 && <IndexSection title={tr("Dog tags")} count={String(spectreEntries.length)} entries={spectreEntries} lifted={lift?.key} onOpen={open} />}
@@ -378,6 +425,12 @@ export function CollectedCardsFolder({ spectreBack }: { spectreBack?: SpectreBac
 }
 
 
+/** Roads still to ride, a country at a time. */
+const byCountry = (entries: Entry[]) => {
+  const of = new Map(ROADS.map((r) => [`road:${r.id}`, countryName(r.country)]));
+  return [...entries].sort((a, b) => of.get(a.key)!.localeCompare(of.get(b.key)!));
+};
+
 /** One card of the vault, however it's shown. */
 interface Entry {
   key: string;
@@ -413,6 +466,7 @@ function CardRow({
   icon,
   title,
   entries,
+  count = entries.length,
   hint,
   empty,
   lifted,
@@ -421,6 +475,8 @@ function CardRow({
   icon: React.ReactNode;
   title: string;
   entries: Entry[];
+  /** How many are held, where the row shows others too. */
+  count?: number;
   hint: string;
   /** What to say when there's nothing in it (rows that hide when empty have none). */
   empty?: string;
@@ -433,7 +489,7 @@ function CardRow({
       <div className="flex items-center gap-2 pb-2">
         {icon}
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
-        <span className="text-xs text-muted-foreground">{entries.length}</span>
+        <span className="text-xs text-muted-foreground">{count}</span>
         <span className="ml-auto text-[10px] text-muted-foreground">{hint}</span>
       </div>
       {entries.length === 0 ? (
@@ -452,7 +508,7 @@ function CardRow({
 }
 
 /** A section of the full vault: its cards five across, as small as a hand in a battle. */
-function IndexSection({ title, count, entries, empty, lifted, onOpen }: { title: string; count: string; entries: Entry[]; empty?: string; lifted?: string; onOpen: (entry: Entry, source: HTMLElement | null) => void }) {
+function IndexSection({ title, count, entries, empty, note, lifted, onOpen }: { title: string; count: string; entries: Entry[]; empty?: string; /** Small print under it. */ note?: string; lifted?: string; onOpen: (entry: Entry, source: HTMLElement | null) => void }) {
   return (
     <section>
       <div className="flex items-baseline gap-2 pb-2">
@@ -468,6 +524,7 @@ function IndexSection({ title, count, entries, empty, lifted, onOpen }: { title:
           ))}
         </div>
       )}
+      {note && <p className="pt-2 text-[11px] text-muted-foreground">{note}</p>}
     </section>
   );
 }

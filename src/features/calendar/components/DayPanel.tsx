@@ -113,6 +113,7 @@ function EventRow({ e }: { e: CalEvent }) {
     if (of && checks[of.id]) actions.push(<Small key="rec" onClick={() => navigate(checksUrl(of.id))}><BadgeCheck className="w-3.5 h-3.5" />{tr("Binder")}</Small>);
   }
   if (e.sale) actions.push(<Small key="sale" onClick={() => navigate(`/garage?logbook=handover&bike=${encodeURIComponent(e.sale!)}`)}>{tr("Sale pack")}</Small>);
+  if (e.road) actions.push(<Small key="card" onClick={() => navigate(`/world?road=${e.road}`)}>{tr("Vault")}</Small>);
   if (e.kind === 'spectre') actions.push(<Small key="v" onClick={() => navigate('/world?vault=1')}>{tr("Vault")}</Small>);
   if (e.partOf) actions.push(<Small key="part" onClick={() => navigate(`/garage?logbook=ledger&bike=${encodeURIComponent(e.partOf!)}`)}>{tr("Logbook")}</Small>);
   if (e.kind === 'serviced' || e.kind === 'logbook') actions.push(<Small key="g" onClick={() => navigate('/garage')}>{tr("Garage")}</Small>);

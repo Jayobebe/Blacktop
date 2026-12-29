@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, MapPin, Plus, X, LocateFixed, Clock, Building2, Bookmark, IdCard, Route as RouteIcon, type LucideIcon } from 'lucide-react';
+import { Search, MapPin, Plus, X, LocateFixed, Clock, Building2, Bookmark, IdCard, MountainSnow, Route as RouteIcon, type LucideIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,7 +13,10 @@ import { getSavedPOIs, type SavedPOI } from '@/features/map';
 import { useSavedRoutes, deleteSavedRoute, type SavedRoute } from '@/features/map/lib/savedRoutes';
 import { kmText } from '@/lib/units';
 import { useSettings } from '@/features/settings';
-import { useCardDrops } from '@/features/cards';
+import { useCardDrops } from '@/features/cards/hooks/useCardDrops';
+import { useFoundRoads } from '@/features/roadcards/hooks/useFoundRoads';
+import { RoadRow } from '@/features/roadcards/components/RoadRow';
+import type { RoadCard } from '@/features/roadcards/lib/roadCards';
 import { useExperience, placeCategories, REFUEL_NOMINATIM } from '@/features/experience';
 
 import { tr } from '@/lib/i18n';
@@ -395,7 +398,8 @@ export function DestinationSearch({
   const { drops: cardDrops } = useCardDrops(cardsEnabled ? userLocation ?? null : null);
   const { vehicles } = useExperience();
   const quickCategories: QuickCategory[] = placeCategories(vehicles);
-  const categories = cardsEnabled ? [...quickCategories, CARDS_CATEGORY] : quickCategories;
+  const roadsOn = settings.collectiblesEnabled && !!onRoute;
+  const categories = cardsEnabled || roadsOn ? [...quickCategories, CARDS_CATEGORY] : quickCategories;
 
 
   useEffect(() => {
@@ -698,7 +702,21 @@ export function DestinationSearch({
   // Saved routes: all of them idle, the ones whose name matches while typing (as in the map's search).
   const routeQ = query.trim().toLowerCase();
   const routeList = !onRoute || activeCategory ? [] : routeQ.length >= 2 ? savedRoutes.filter((r) => r.name.toLowerCase().includes(routeQ)) : showIdle ? savedRoutes : [];
-  const hasDisplayContent = hasSavedPOIs || routeList.length > 0 || displayResults.length > 0 || isSearching;
+  // Road cards: near by with the Cards button lit, or the ones the words name; one picked is the route along it.
+  const roads = useFoundRoads({ on: roadsOn && showResults, near: activeCategory === 'cards', query: activeCategory ? '' : query, at: userLocation });
+  const pickRoad = async (road: RoadCard) => {
+    setShowResults(false);
+    try {
+      const { routeFor } = await import('@/features/roadcards/lib/roadCards');
+      const route = await routeFor(road, userLocation ?? null);
+      setQuery('');
+      setActiveCategory(null);
+      onRoute?.(route);
+    } catch {
+      toast.error(tr("Couldn't open this road. Check your connection."));
+    }
+  };
+  const hasDisplayContent = roads.length > 0 || hasSavedPOIs || routeList.length > 0 || displayResults.length > 0 || isSearching;
   const strip = shortLandscape && showResults && hasDisplayContent;
   const nudging = useStripNudge(strip);
 
@@ -838,6 +856,18 @@ export function DestinationSearch({
               ))}
             </>
           )}
+          {/* Road cards */}
+          {roads.length > 0 && (
+            <>
+              <div className="suggest-head px-4 py-2.5 text-xs text-muted-foreground border-b border-border flex items-center gap-1.5 bg-muted/50">
+                <MountainSnow className="w-3.5 h-3.5" />
+                {tr("Road cards")}
+              </div>
+              {roads.map((f) => (
+                <RoadRow key={f.road.id} found={f} onPick={() => void pickRoad(f.road)} className="px-4" />
+              ))}
+            </>
+          )}
           {/* Saved POIs — idle state only */}
           {hasSavedPOIs && (
             <>
@@ -874,7 +904,7 @@ export function DestinationSearch({
               {tr("Recent destinations")}
             </div>
           )}
-          {activeCategory && !isSearching && (
+          {activeCategory && !isSearching && (activeCategory !== 'cards' || displayResults.length > 0) && (
             <div className="suggest-head px-4 py-2.5 text-xs text-muted-foreground border-b border-border flex items-center gap-1.5 bg-muted/50">
               {(() => {
                 const cat = categories.find((c) => c.id === activeCategory);
@@ -893,7 +923,7 @@ export function DestinationSearch({
               <PixelLoader className="w-6 h-6 mx-auto mb-2" />
               <span className="text-sm">{tr("Finding places...")}</span>
             </div>
-          ) : displayResults.length === 0 && !hasSavedPOIs && !routeList.length ? (
+          ) : displayResults.length === 0 && roads.length > 0 ? null : displayResults.length === 0 && !hasSavedPOIs && !routeList.length ? (
             <div className="p-6 text-center text-muted-foreground">
               <MapPin className="w-6 h-6 mx-auto mb-2 opacity-50" />
               <span className="text-sm">

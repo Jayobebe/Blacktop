@@ -8,8 +8,9 @@ import { useGarage } from '@/features/garage';
 import { useRideHistory, usePeaksHidden, withBurnedRides, PEAK_HIDDEN, analyseCorners, gradeFor } from '@/features/ride';
 import { GForceCircle } from '@/components/GForceCircle';
 import { lifetime } from '../lib/lifetime';
+import { ROADS, heldRoads, useRoadsHeld } from '@/features/roadcards/lib/roadCards';
 import { Arrive, InstrumentCard } from './InstrumentCard';
-import { Bezel, Dial, GradeStamp, HeatGrid, KeyTags, LeanGauge, Mountain, Odometer, ReceiptPile, RoadSign, TogetherRing, WeekBars, niceMax } from './Instruments';
+import { Bezel, Dial, GradeStamp, HeatGrid, KeyTags, LeanGauge, Milestone, Mountain, Odometer, ReceiptPile, RoadSign, TogetherRing, WeekBars, niceMax } from './Instruments';
 
 const EARTH_MI = 24901;
 const EVEREST_M = 8849;
@@ -61,6 +62,8 @@ export function StatsBoard() {
   const { terms, showGroup, canLean, motorised } = useExperience();
   const { bikes } = useGarage();
   const peaksHidden = usePeaksHidden();
+  const roadsHeld = useRoadsHeld();
+  const roads = settings.collectiblesEnabled ? heldRoads(roadsHeld) : [];
   // Every ride ever ridden: rides Burn trips cleared off the phone count too.
   const everyRide = useMemo(() => withBurnedRides(allRides), [allRides]);
   const life = useMemo(() => lifetime(everyRide), [everyRide]);
@@ -112,6 +115,7 @@ export function StatsBoard() {
     'weeks',
     climb && 'climb',
     showPlaces && 'places',
+    roads.length > 0 && 'roads',
     showTop && 'top',
     showLean && 'lean',
     showG && 'g',
@@ -203,6 +207,12 @@ export function StatsBoard() {
           toLabel={tr("Your roads")}
         >
           <Arrive>{(t) => <RoadSign rows={life.places.slice(0, 5).map((p) => ({ label: p.name, text: `${p.rides}×` }))} t={t} />}</Arrive>
+        </InstrumentCard>
+      )}
+
+      {roads.length > 0 && (
+        <InstrumentCard wide={widen('roads')} label={tr("Road cards")} fact={tr("The last one you earned: {0}.", [roads[0].name])} to={`/world?road=${roads[0].id}`} toLabel={tr("Open the vault")}>
+          <Arrive>{(t) => <Milestone figure={Math.round(roads.length * Math.min(1, t))} of={ROADS.length} t={t} />}</Arrive>
         </InstrumentCard>
       )}
 

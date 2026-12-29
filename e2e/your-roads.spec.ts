@@ -76,7 +76,8 @@ test('your roads: each once, the bendy one best, and a new one near by to plan a
   await page.getByRole('button', { name: 'Your roads' }).click();
   // 1.4 km of bends once, however often, and 3 km of straight.
   await expect(page.getByText(/^(3 mi|4 km) of different road$/)).toBeVisible({ timeout: 20_000 });
-  const rows = page.getByRole('listitem');
+  // The great roads within reach with a card to earn have a block of their own above these.
+  const rows = page.locator('li:not([data-road-cards])').and(page.getByRole('listitem'));
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Ridden Pass');
   await expect(rows.first()).toContainText('Ridden 2 times');

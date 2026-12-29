@@ -25,6 +25,7 @@
     "switchback:best": "esbuild scripts/search-switchback-best.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/sb-best.mjs --log-level=warning && node node_modules/.cache/sb-best.mjs",
     "switchback:wild": "esbuild scripts/sim-switchback-wild.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/wild-sim.mjs --log-level=warning && node node_modules/.cache/wild-sim.mjs",
     "switchback:check": "esbuild scripts/check-switchback-balance.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/switchback-check.mjs --log-level=warning && node node_modules/.cache/switchback-check.mjs",
+    "roadcards:build": "esbuild scripts/build-road-cards.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/build-road-cards.mjs --log-level=warning && node node_modules/.cache/build-road-cards.mjs",
     "tracks:build": "esbuild scripts/build-circuit-library.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/build-circuit-library.mjs --log-level=warning && node node_modules/.cache/build-circuit-library.mjs",
     "preview": "vite preview",
     "speech:check": "esbuild scripts/check-speech-detect.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/speech-check.mjs --log-level=warning && node node_modules/.cache/speech-check.mjs",
@@ -43,6 +44,7 @@
     "circuits:check": "esbuild scripts/check-circuits.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/circuits-check.mjs --log-level=warning && node node_modules/.cache/circuits-check.mjs",
     "follow:check": "esbuild scripts/check-follow.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/follow-check.mjs --log-level=warning && node node_modules/.cache/follow-check.mjs",
     "parts:check": "esbuild scripts/check-parts.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/parts-check.mjs --log-level=warning && node node_modules/.cache/parts-check.mjs",
+    "roadcards:check": "esbuild scripts/check-road-cards.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/roadcards-check.mjs --log-level=warning && node node_modules/.cache/roadcards-check.mjs",
     "roads:check": "esbuild scripts/check-roads.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/roads-check.mjs --log-level=warning && node node_modules/.cache/roads-check.mjs",
     "corners:check": "esbuild scripts/check-corners.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/corners-check.mjs --log-level=warning && node node_modules/.cache/corners-check.mjs",
     "pacenotes:check": "esbuild scripts/check-pacenotes.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/pacenotes-check.mjs --log-level=warning && node node_modules/.cache/pacenotes-check.mjs"

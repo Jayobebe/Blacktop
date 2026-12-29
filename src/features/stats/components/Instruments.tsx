@@ -412,6 +412,29 @@ export function RoadSign({ rows, t }: { rows: Array<{ label: string; text: strin
   );
 }
 
+/** A roadside milestone: how many great roads ridden, of how many. */
+export function Milestone({ figure, of, t }: { figure: number; of: number; t: number }) {
+  return (
+    <span className="relative flex flex-col items-center w-full" style={{ transform: `translateY(${(1 - clamp(t)) * 26}px)`, opacity: clamp(t * 2) }}>
+      <span
+        className={cn('relative flex flex-col items-center w-[6.4rem] rounded-t-[3.2rem] rounded-b-[3px] overflow-hidden pb-2.5', INKED, HARD)}
+        style={{ background: 'radial-gradient(rgba(0,0,0,0.10) 1px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(100deg,#f1ede2,#cfc9ba)' }}
+      >
+        <span className="w-full h-9 border-b-[3px] border-black/85" style={{ background: '#c8372d' }}>
+          <svg viewBox="0 0 40 14" className="mx-auto mt-3 h-[14px]" aria-hidden>
+            <path d="M4 13 L14 3 L20 9 L26 4 L36 13 Z" fill="#fff" stroke="#111" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span className="mt-1.5 font-mono text-[34px] leading-none font-black text-[#1a1614]">{figure}</span>
+        <span className="mt-0.5 font-mono text-[12px] font-bold text-[#1a1614]/70">/ {of}</span>
+      </span>
+      <svg viewBox="0 0 120 10" className="w-[8.5rem] -mt-[5px]" aria-hidden>
+        <path d="M2 9 L10 3 L15 9 L22 2 L28 9 L36 4 L44 9 L70 9 L78 3 L84 9 L92 2 L99 9 L108 4 L118 9 Z" fill="#4f7a3a" stroke="#111" strokeWidth="1.8" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
 /** Leather key tags on steel rings: a vehicle a tag, its distance stamped on. */
 export function KeyTags({ rows, t }: { rows: Array<{ label: string; text: string }>; t: number }) {
   return (

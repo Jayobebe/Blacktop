@@ -58,7 +58,7 @@ export default function World() {
   // Back from arranging stickers on Home (?vault=1): straight to the vault, to pick the next one.
   const vaultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (searchParams.get('vault') !== '1') return;
+    if (searchParams.get('vault') !== '1' && !searchParams.get('road')) return;
     const t = window.setTimeout(() => vaultRef.current?.scrollIntoView({ block: 'start' }), 450);
     return () => window.clearTimeout(t);
     // Once, as the page opens.
@@ -206,6 +206,7 @@ export default function World() {
   return (
 
     <div className="min-h-dvh flex flex-col safe-top safe-bottom animate-world-enter overflow-y-auto">
+      <PageTips page="world-roads" scroll when={settings.collectiblesEnabled && !searchParams.get('road')} tips={[{ target: '[data-tip="vault-road"]', text: tr("Road cards are great roads from round the world. The only way to get one is to ride it. Tap one to plan a route there.") }]} />
       {/* First-time tips. The collection is further down the page, so its tips bring it into view. */}
       <PageTips
         page="world"

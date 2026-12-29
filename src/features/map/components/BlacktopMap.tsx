@@ -99,7 +99,10 @@ import { windText } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import { setMapToolbar, useMapToolbar } from "@/lib/mapToolbar";
 import { isThermal } from "@/lib/thermal";
+import type { SavedRoute } from "../lib/savedRoutes";
 import { chooseRouteTrip } from "@/features/ride/lib/trips";
+import { RoadOnMap } from "@/features/roadcards/components/RoadOnMap";
+import type { RoadCard } from "@/features/roadcards/lib/roadCards";
 import { switchLegs, playLegs, inOutCubic, type Cam } from "../lib/switchCamera";
 import { RiderTrack } from "../lib/riderTrack";
 import { RoadSnapper, type LngLat as SnapLngLat } from "../lib/roadSnap";
@@ -3336,6 +3339,28 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
     }
   };
 
+  /**
+   * A saved route, or a road card's road, loads as an imported GPX route does: its start and stops on the way, its
+   * end the destination. A convoy leader's stops are the convoy's waypoints, as from the lobby.
+   */
+  const loadRoute = async (r: SavedRoute) => {
+    quickUpRef.current = false;
+    if (map) clearCategoryPins(map);
+    // With stops it's a trip: an unfinished one carries on from its next leg (ride/lib/trips).
+    const plan = chooseRouteTrip(r);
+    if (isSolo) setSoloRoute({ destination: plan.destination, stops: plan.stops });
+    setDestination({ lat: plan.destination.lat, lng: plan.destination.lng, name: plan.destination.name, address: plan.destination.address });
+    toast.success(tr("Route loaded · {0}", [r.name]), plan.trip ? { description: tr("Leg {0} of {1}", [plan.trip.legsDone + 1, plan.trip.points.length - 1]) } : undefined);
+    if (!isSolo) for (const s of plan.stops) await addWaypoint({ name: s.name, address: s.address ?? "", lat: s.lat, lng: s.lng });
+  };
+
+  // ── A road card picked in the search: its road on the map, with its card ──
+  const [roadCard, setRoadCard] = useState<RoadCard | null>(null);
+  // Another card up, or the map put away: it goes.
+  useEffect(() => {
+    if (pin || selectedStack || !isVisible) setRoadCard(null);
+  }, [pin, selectedStack, isVisible]);
+
   // ── Derived display flags ──────────────────────────────────────────────────
 
   // Solo riders and convoy leaders search to go somewhere; a rider in someone else's convoy searches to ask the
@@ -3655,14 +3680,11 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
                 handlePreview({ id: `route:${r.id}`, name: r.to.name, address: r.to.address ?? "", lat: r.to.lat, lng: r.to.lng }, tr("Saved route"));
                 return;
               }
-              // A saved route loads as an imported GPX route does: its start and stops on the way, its end the destination.
-              quickUpRef.current = false;
-              if (map) clearCategoryPins(map);
-              // With stops it's a trip: an unfinished one carries on from its next leg (ride/lib/trips).
-              const plan = chooseRouteTrip(r);
-              setSoloRoute({ destination: plan.destination, stops: plan.stops });
-              setDestination({ lat: plan.destination.lat, lng: plan.destination.lng, name: plan.destination.name, address: plan.destination.address });
-              toast.success(tr("Route loaded · {0}", [r.name]), plan.trip ? { description: tr("Leg {0} of {1}", [plan.trip.legsDone + 1, plan.trip.points.length - 1]) } : undefined);
+              void loadRoute(r);
+            }}
+            onRoad={(road) => {
+              setSelectedStack(null);
+              setRoadCard(road);
             }}
             clearSeq={searchClearSeq}
             reopenSeq={searchReopenSeq}
@@ -4383,6 +4405,38 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
             )}
           </div>
         </div>
+      )}
+
+      {roadCard && map && (
+        <RoadOnMap
+          key={roadCard.id}
+          map={map}
+          road={roadCard}
+          at={userLocation}
+          riding={rideState.isActive}
+          asking={asksLeader}
+          leader={leaderName}
+          onCamera={() => {
+            lastInteractionAtRef.current = Date.now();
+            freePanRef.current = true;
+            dropFollowPadding(map);
+          }}
+          onRide={(r) => {
+            setRoadCard(null);
+            setSearchClearSeq((n) => n + 1);
+            void loadRoute(r);
+          }}
+          onAsk={() => {
+            const at = userLocation;
+            const [lng, lat] = at ? [...roadCard.ends].sort((a, b) => metersBetween(at, { lng: a[0], lat: a[1] }) - metersBetween(at, { lng: b[0], lat: b[1] }))[0] : roadCard.ends[0];
+            handlePreview({ id: `road:${roadCard.id}`, name: roadCard.name, address: tr("Road card"), lat, lng }, tr("Road card"));
+          }}
+          onBack={() => {
+            setRoadCard(null);
+            setSearchReopenSeq((n) => n + 1);
+          }}
+          onLeave={closeBlacktopMap}
+        />
       )}
 
       {selectedDrop && (

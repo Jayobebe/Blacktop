@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useSettings } from '@/features/settings';
 import { cn } from '@/lib/utils';
 import { useProfile } from '@/features/profile';
+import { RideRoadCards } from '@/features/roadcards/components/RideRoadCards';
 import { RideAgain } from '@/features/ride/components/RideAgain';
 import { CornerReportCard } from '@/features/ride/components/CornerReportCard';
 import { shareRecapCard } from '@/features/ride/lib/recapCard';
@@ -439,6 +440,8 @@ export default function RideDetail() {
             </div>
           </button>
         )}
+
+        {settings.collectiblesEnabled && <RideRoadCards rideId={ride.id} />}
 
         {/* The same roads another day (a circuit isn't one). */}
         {!ride.track && (ride.gpsPoints?.length ?? 0) > 1 && <RideAgain ride={ride} />}

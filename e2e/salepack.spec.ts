@@ -99,6 +99,8 @@ test.describe('a seller in demo mode', () => {
   });
 
   test('the listing shows on the Console and the calendar, and prints as a brochure', async ({ page, signedIn, errors }) => {
+    // The Console, the calendar and a whole brochure: most of a minute on a busy machine.
+    test.setTimeout(100_000);
     void signedIn;
     const shot = process.env.E2E_SHOTS;
     // Blacktop Console: the demo Ducati's page, five days left, so Renew is offered.

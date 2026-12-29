@@ -41,6 +41,7 @@ import { StorageWatch } from "@/components/StorageWatch";
 import { ReceiptFlight } from "@/features/ride/components/ReceiptFlight";
 import { RouteRequestHost } from "@/features/convoy/components/RouteRequestHost";
 import { FollowHost } from "@/features/follow/components/FollowHost";
+import { RoadCardHost } from "@/features/roadcards/components/RoadCardHost";
 import { SpeedLimitFeed } from "@/components/SpeedLimitFeed";
 import { NimiqFullscreenPrompt } from "@/components/NimiqFullscreenPrompt";
 import { BurnReveal } from "@/components/BurnFlameOverlay";
@@ -469,6 +470,8 @@ const App = () => {
                 <RouteRequestHost />
                 {/* Follow my ride: the family's link, sent to while it's on, and its sheet. */}
                 <FollowHost />
+                {/* Great roads ridden: looks through the rides, and shows a road card being earned. */}
+                <RoadCardHost />
                 {/* Inside the router: its notice's button opens /storage. */}
                 <StorageWatch />
                 {/* Hazard warnings ahead + "still there?", on the ride screen or the map. */}

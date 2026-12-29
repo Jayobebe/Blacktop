@@ -12,7 +12,7 @@ import {
   Map as MapIcon, BarChart3, Bell, BookOpen, Bike, CalendarDays, Car, ClipboardList, FileText, Flag, Gamepad2, Gauge, Globe2, HardDrive, Megaphone,
   Play, Receipt, Route, Settings as SettingsIcon, ShieldCheck, ShoppingBag, Sparkles, Swords, Timer, Trophy, Users, Wrench, Zap,
   type LucideProps,
-  Ghost,
+  Ghost, MountainSnow,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { useSettings } from '@/features/settings';
@@ -25,6 +25,7 @@ import { useTrips } from '@/features/ride/lib/trips';
 import { useRideHistory, withBurnedRides } from '@/features/ride';
 import { useCrew, setActiveCrew } from '@/features/crew/useCrew';
 import { useInbox } from '@/lib/inbox';
+import { ROADS, countryName, useRoadsHeld } from '@/features/roadcards';
 
 /** Folded for matching: lower case, accents off, so "cafe" finds "Café". */
 export const fold = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -142,6 +143,7 @@ export function useSearchEverything(query: string): SearchHit[] {
   const crew = useCrew();
   const { items: inbox } = useInbox();
   const circuits = useCircuitHits(query);
+  const roadsHeld = useRoadsHeld();
 
   return useMemo(() => {
     const hit = matcher(query);
@@ -244,9 +246,19 @@ export function useSearchEverything(query: string): SearchHit[] {
       });
     }
 
+    if (settings.collectiblesEnabled) {
+      let roads = 0;
+      for (const r of ROADS) {
+        if (roads >= 6 || query.trim().length < 3) break;
+        if (!hit(r.name, countryName(r.country), tr("Road cards"))) continue;
+        roads += 1;
+        out.push({ key: `road:${r.id}`, label: r.name, caption: [tr("Road card"), roadsHeld[r.id]?.at ? tr("Earned") : countryName(r.country)].join(' · '), Icon: MountainSnow, to: `/world?road=${r.id}` });
+      }
+    }
+
     for (const c of circuits) out.push(c);
     return out;
-  }, [query, settings, exp, bikes, activeBike, viewings, trips, allRides, crew, inbox, circuits]);
+  }, [query, settings, exp, bikes, activeBike, viewings, trips, allRides, crew, inbox, circuits, roadsHeld]);
 }
 
 /** Circuits from the static library (no server), loaded the first time a search could want them. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { takeMapSearch, useMapSearchSeq } from '../lib/mapConsole';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { Search, MapPin, Clock, Bookmark, X, IdCard, Route as RouteIcon, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Search, MapPin, Clock, Bookmark, X, IdCard, MountainSnow, Route as RouteIcon, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useShortLandscape } from '@/hooks/useShortLandscape';
@@ -29,6 +29,9 @@ import { toast } from 'sonner';
 import { resolveWhat3WordsResult } from '@/lib/what3words';
 import { QuickChipRow } from '@/components/QuickChipRow';
 import { PriceSigns } from '@/components/PlaceFacts';
+import { useFoundRoads } from '@/features/roadcards/hooks/useFoundRoads';
+import { RoadRow } from '@/features/roadcards/components/RoadRow';
+import type { RoadCard } from '@/features/roadcards/lib/roadCards';
 import { useStationPrices, perUnitText, rankPrice } from '@/lib/fuelPrices';
 import { getLedger, vehicleLedger } from '@/features/garage/lib/ledger';
 import { getActiveBikeIdSnapshot } from '@/features/garage/hooks/useGarage';
@@ -96,6 +99,8 @@ interface MapSearchBarProps {
   clearSeq?: number;
   /** A saved route picked from the list: the map loads it as the route. */
   onRoute?: (route: SavedRoute) => void;
+  /** A road card picked (the Cards button, or its name typed). */
+  onRoad?: (road: RoadCard) => void;
   /** Bumped by the map on Back from a place picked here: the list comes back, scrolled where it was. */
   reopenSeq?: number;
   /** The hazards quick search's reports, to pull the camera out over (null: it's over, back to the rider). */
@@ -115,14 +120,14 @@ function currentViewBounds(map: MapLibreMap | null): MapViewBounds | null {
   };
 }
 
-export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyCards, inline, autoFocus, onCategory, onPreview, clearSeq, reopenSeq, onRoute, onHazards, onHazardPick }: MapSearchBarProps) {
+export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyCards, inline, autoFocus, onCategory, onPreview, clearSeq, reopenSeq, onRoute, onRoad, onHazards, onHazardPick }: MapSearchBarProps) {
   const savedRoutes = useSavedRoutes();
   const { settings } = useSettings();
   const { vehicles } = useExperience();
-  // The top-up stop and the rest suit the vehicle; card search only for riders who collect.
+  // The top-up stop and the rest suit the vehicle; cards (dropped ones with Blacktop World, road cards) only for riders who collect.
   const quickCategories: Chip[] = [
     ...placeCategories(vehicles),
-    ...(settings.blacktopWorldEnabled && settings.collectiblesEnabled ? [CARDS_CHIP] : []),
+    ...(settings.collectiblesEnabled && (onRoad || settings.blacktopWorldEnabled) ? [CARDS_CHIP] : []),
   ];
   const placeCategory = (id: string | null) => (id ? (quickCategories.find((c) => c.id === id && c.id !== 'cards') as PlaceCategory | undefined) ?? null : null);
   const distanceText = (lat: number, lng: number): string | null => {
@@ -452,6 +457,13 @@ export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyC
     onSelect(result);
   };
 
+  const pickRoad = (road: RoadCard) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    listScrollRef.current = listRef.current?.scrollTop ?? 0;
+    setShowResults(false);
+    onRoad?.(road);
+  };
+
   const handleDeletePOI = (e: React.MouseEvent, poiId: string) => {
     e.stopPropagation();
     // poiId is in the form `poi:{uuid}` — strip the prefix to get the raw id.
@@ -490,8 +502,10 @@ export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyC
     : fuelSearch && cheapestFirst
       ? [...results].sort((a, b) => (priced(a.id) ?? Infinity) - (priced(b.id) ?? Infinity))
       : results;
+  // Road cards: near by with the Cards button lit, or the ones the words name.
+  const roads = useFoundRoads({ on: !!onRoad && settings.collectiblesEnabled && showResults, near: cardsMode, query: activeCategory ? '' : query, at: userLocation });
   const routeMatch = hasRoutes && query.trim().length >= 2 && savedRoutes.some((r) => normaliseName(r.name).includes(normaliseName(query.trim())));
-  const hasSearchContent = !showIdle && (displayResults.length > 0 || isSearching || cardsMode || hazardsMode || routeMatch);
+  const hasSearchContent = !showIdle && (displayResults.length > 0 || isSearching || cardsMode || hazardsMode || routeMatch || roads.length > 0);
 
   const hasDisplayContent = hasIdleContent || hasSearchContent;
   // Landscape (short:) with suggestions up: they run sideways in the top row, right of the search column.
@@ -588,6 +602,19 @@ export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyC
               </>
             );
           })()}
+
+          {/* ── Road cards whose name (or number, or country) was typed ── */}
+          {!cardsMode && roads.length > 0 && (
+            <>
+              <div className="suggest-head px-4 py-2 text-xs text-muted-foreground border-b border-border flex items-center gap-1.5 bg-muted/50">
+                <MountainSnow className="w-3.5 h-3.5" />
+                {tr("Road cards")}
+              </div>
+              {roads.map((f) => (
+                <RoadRow key={f.road.id} found={f} onPick={() => pickRoad(f.road)} />
+              ))}
+            </>
+          )}
 
           {/* ── Saved POIs (idle state only) ── */}
           {showIdle && hasSavedPOIs && (
@@ -689,6 +716,12 @@ export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyC
             </>
           )}
 
+          {cardsMode && displayResults.length > 0 && (
+            <div className="suggest-head px-4 py-2 text-xs text-muted-foreground border-b border-border flex items-center gap-1.5 bg-muted/50">
+              <IdCard className="w-3.5 h-3.5" />
+              {tr("Vehicle cards")}
+            </div>
+          )}
           {/* Fuel search with prices on some stations: cheapest first, on request. */}
           {fuelSearch && stationPrices.size > 0 && !isSearching && (
             <div className="px-3 pt-2 pb-1 flex justify-end">
@@ -709,7 +742,7 @@ export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyC
                 <PixelLoader className="w-5 h-5 mx-auto mb-1.5" />
                 <span className="text-sm">{tr("Finding places...")}</span>
               </div>
-            ) : displayResults.length === 0 ? (
+            ) : displayResults.length === 0 && roads.length > 0 ? null : displayResults.length === 0 ? (
               <div className="p-5 text-center text-muted-foreground text-sm">
                 {cardsMode ? tr("No cards dropped nearby") : hazardsMode ? tr("No hazards reported near you") : tr("No results found")}
                 {!cardsMode && !hazardsMode && (() => {
@@ -832,6 +865,18 @@ export function MapSearchBar({ map, userLocation, countryCode, onSelect, nearbyC
                 );
               })
             )
+          )}
+          {/* ── The Cards button: the great roads near by, after the cards dropped near by ── */}
+          {cardsMode && roads.length > 0 && (
+            <>
+              <div className={cn('suggest-head px-4 py-2 text-xs text-muted-foreground border-b border-border flex items-center gap-1.5 bg-muted/50', displayResults.length > 0 && 'border-t')}>
+                <MountainSnow className="w-3.5 h-3.5" />
+                {tr("Road cards")}
+              </div>
+              {roads.map((f) => (
+                <RoadRow key={f.road.id} found={f} onPick={() => pickRoad(f.road)} />
+              ))}
+            </>
           )}
         </div>
       )}

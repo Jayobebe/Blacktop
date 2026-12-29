@@ -11,7 +11,7 @@
  */
 import { useMemo } from 'react';
 import {
-  Bike, Car, Route as RouteIcon, Award, Trophy, History, Wrench, Check, BookOpen, Bell, MapPin, Flag, Users, Target,
+  Bike, Car, MountainSnow, Route as RouteIcon, Award, Trophy, History, Wrench, Check, BookOpen, Bell, MapPin, Flag, Users, Target,
   ShieldCheck, LifeBuoy, Timer, Building2, BadgeCheck, UserRound, Tag, type LucideIcon,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
@@ -27,6 +27,7 @@ import { partName, useLedger, vehicleLedger } from '@/features/garage/lib/ledger
 import { wornBy } from '@/features/garage/lib/partStory';
 import { checkDates, inspectionName, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { getInheritedLog } from '@/features/logbook/lib/logbookStore';
+import { ROADS, useRoadsHeld } from '@/features/roadcards/lib/roadCards';
 import { useSpectreCards } from '@/features/cards/hooks/useSpectreCards';
 import { challengesForWeek, specialForWeek, monthlyGoalFor, weekKey } from '@/features/crew/challenges';
 import { useCalendarStore, dayKey, addDays, dayStart, reminderDayFrom, reminderName, type CalendarItem, type ReminderItem } from './calendarStore';
@@ -37,7 +38,7 @@ export type CalFilter = 'rides' | 'plans' | 'vehicle' | 'crew' | 'safety';
 export const CAL_FILTERS: CalFilter[] = ['rides', 'plans', 'vehicle', 'crew', 'safety'];
 
 export type CalKind =
-  | 'ride' | 'trip' | 'badge' | 'best' | 'memory' | 'spectre'
+  | 'ride' | 'trip' | 'badge' | 'best' | 'memory' | 'spectre' | 'road'
   | 'service' | 'serviced' | 'logbook' | 'record' | 'sale'
   | 'plan' | 'reminder' | 'track'
   | 'crewEvent' | 'challenge' | 'crewGoal'
@@ -56,6 +57,8 @@ export interface CalEvent {
   /** A CSS colour (the receipts' and the app's own). */
   color: string;
   icon: LucideIcon;
+  /** The road whose card this is. */
+  road?: string;
   /** A ride, trip or route id; a calendar item; a crew plan; a service item. */
   rideId?: string;
   tripId?: string;
@@ -136,6 +139,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
   const bikeStats = useBikeStats(activeBike);
   const ledger = useLedger();
   const { spectres } = useSpectreCards();
+  const roadsHeld = useRoadsHeld();
   const { items, log } = useCalendarStore();
   const { enabled: demo } = useDemoMode();
   const { packs: salePacks } = useSalePacks();
@@ -246,6 +250,14 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
       for (const s of spectres) {
         if (!s.earnedAt) continue;
         push({ id: `spectre:${s.key}`, day: dayKey(s.earnedAt), at: s.earnedAt, kind: 'spectre', filter: 'rides', title: tr("Took {0}'s time", [s.setterName]), sub: s.track, color: COLORS.track, icon: Award });
+      }
+    }
+
+    // Road cards, the day each was earned.
+    if (settings.collectiblesEnabled) {
+      for (const r of ROADS) {
+        const at = roadsHeld[r.id]?.at;
+        if (at) push({ id: `road:${r.id}`, day: dayKey(at), at, kind: 'road', filter: 'rides', title: r.name, sub: tr("Road card earned"), color: COLORS.gold, icon: MountainSnow, road: r.id });
       }
     }
 
@@ -433,7 +445,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
 
     for (const list of byDay.values()) list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
     return { byDay, heat, rideWeeks };
-  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, ledger, spectres, items, log, crewEvents, demo, salePacks]);
+  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, ledger, spectres, roadsHeld, items, log, crewEvents, demo, salePacks]);
 }
 
 function timeOf(day: string, time?: string): number {

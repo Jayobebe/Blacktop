@@ -515,6 +515,13 @@ export default function PassengerMap({
                 setSearching(false);
                 setPick(r);
               }}
+              // A road card: asking for its near end.
+              onRoad={(road) => {
+                const d = ([lng, lat]: [number, number]) => (here ? Math.hypot(lat - here.lat, (lng - here.lng) * Math.cos((lat * Math.PI) / 180)) : 0);
+                const [lng, lat] = d(road.ends[1]) < d(road.ends[0]) ? road.ends[1] : road.ends[0];
+                setSearching(false);
+                setPick({ id: `road:${road.id}`, name: road.name, address: tr("Road card"), lat, lng });
+              }}
               // A saved route: asking for where it ends.
               onRoute={(r) => {
                 setSearching(false);

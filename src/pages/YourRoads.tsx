@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { PixelLoader } from '@/components/PixelLoader';
 import { SlidingPill } from '@/components/SlidingPill';
 import { Button } from '@/components/ui/button';
+import { RoadCardsNear } from '@/features/roadcards/components/RoadCardsNear';
 import { PageTips } from '@/features/guide';
 import { useExperience } from '@/features/experience';
 import { useSettings } from '@/features/settings';
@@ -253,6 +254,7 @@ export default function YourRoads() {
             ))}
           </div>
           <ul className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+            {tab === 'new' && settings.collectiblesEnabled && <RoadCardsNear at={spot} />}
             {tab === 'new' && looking && !rows.length && (
               <li className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
                 <PixelLoader className="w-4 h-4" />

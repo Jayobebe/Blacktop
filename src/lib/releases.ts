@@ -30,6 +30,15 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29j',
+      version: '1.63',
+      lines: [
+        { icon: 'cards', text: tr("Road cards: the world's great roads as cards you can only earn by riding them. Rides already on your phone count too."), to: '/world?vault=1', link: tr("Open the vault") },
+        { icon: 'route', text: tr("Your roads lists the nearest ones still to earn, each with a route ready to plan.") },
+        { icon: 'search', text: tr("Find them on the map too: Cards under the search bar lists the ones near you, and typing a road's name shows it with its card.") },
+      ],
+    },
+    {
       id: '2026-12-29i',
       version: '1.62',
       lines: [
