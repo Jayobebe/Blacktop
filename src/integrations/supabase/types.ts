@@ -14,6 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_owner_secret: {
+        Row: {
+          hash: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          hash: string
+          id?: number
+        }
+        Update: {
+          hash?: string
+          id?: number
+        }
+        Relationships: []
+      }
+      app_owners: {
+        Row: {
+          since: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          since?: string
+          user_id: string
+        }
+        Update: {
+          since?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       blacktank_members: {
         Row: {
           crew_code: string
@@ -2122,6 +2154,79 @@ export type Database = {
         }
         Relationships: []
       }
+      sale_pack_reports: {
+        Row: {
+          created_at: string
+          id: number
+          note: string | null
+          pack_id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          note?: string | null
+          pack_id: string
+          reason: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          note?: string | null
+          pack_id?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_pack_reports_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "sale_packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sale_packs: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          expires_at: string
+          id: string
+          sold_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          vehicle_key: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: NonNullable<Json>
+          expires_at?: string
+          id: string
+          sold_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          vehicle_key: string
+          views?: number
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          expires_at?: string
+          id?: string
+          sold_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          vehicle_key?: string
+          views?: number
+        }
+        Relationships: []
+      }
       speedshop_suggestions: {
         Row: {
           body: string
@@ -2775,6 +2880,7 @@ export type Database = {
           my_vote: boolean
         }[]
       }
+      is_app_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_blacktank_member: {
         Args: { _crew_code: string; _user_id: string }
         Returns: boolean
@@ -2956,9 +3062,39 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      mark_sale_pack_sold: { Args: { _id: string }; Returns: boolean }
       my_card_collection_count: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      my_sale_pack_data: { Args: { _id: string }; Returns: Json }
+      my_sale_packs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          sold_at: string
+          status: string
+          updated_at: string
+          vehicle_key: string
+          views: number
+        }[]
+      }
+      owner_claim: { Args: { _password: string }; Returns: boolean }
+      owner_dismiss_sale_reports: { Args: { _id: string }; Returns: boolean }
+      owner_remove_sale_pack: { Args: { _id: string }; Returns: boolean }
+      owner_sale_packs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          reports: Json
+          status: string
+          title: string
+          views: number
+        }[]
       }
       profile_count: { Args: Record<PropertyKey, never>; Returns: number }
       profile_country_counts: {
@@ -2966,6 +3102,13 @@ export type Database = {
         Returns: {
           country: number
           riders: number
+        }[]
+      }
+      publish_sale_pack: {
+        Args: { _data: Json; _id: string; _vehicle: string }
+        Returns: {
+          expires_at: string
+          id: string
         }[]
       }
       push_call: { Args: { _action: string }; Returns: undefined }
@@ -3000,6 +3143,7 @@ export type Database = {
         Args: { _id: string; _key?: string }
         Returns: undefined
       }
+      renew_sale_pack: { Args: { _id: string }; Returns: string }
       report_fuel_price: {
         Args: {
           _country?: string
@@ -3020,6 +3164,10 @@ export type Database = {
           _lng: number
         }
         Returns: string
+      }
+      report_sale_pack: {
+        Args: { _id: string; _note: string; _reason: string }
+        Returns: boolean
       }
       road_areas_in_bbox: {
         Args: { _east: number; _north: number; _south: number; _west: number }
@@ -3045,6 +3193,7 @@ export type Database = {
         Args: { _display_name: string; _id: string; _status: string }
         Returns: undefined
       }
+      sale_pack_public: { Args: { _id: string }; Returns: Json }
       set_profile_country: { Args: { _country: number }; Returns: undefined }
       set_push_reminders: {
         Args: { _category: string; _reminders: Json }
@@ -3161,6 +3310,7 @@ export type Database = {
         Args: { _id: string; _still_there: boolean }
         Returns: undefined
       }
+      withdraw_sale_pack: { Args: { _id: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
