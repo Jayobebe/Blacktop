@@ -78,8 +78,9 @@ function fresh() {
   fresh();
   const a = P("a"), b = P("b");
   acts.set("a", () => ({ ms: 40 }));
-  acts.set("b", () => ({ ms: 42 }));
-  for (let i = 0; i < 60; i++) await ask([a, b]);
+  // The same to the millisecond: 2 ms apart is a real 5 % lead, and on a machine with fine timers the leader took up to 77 %.
+  acts.set("b", () => ({ ms: 40 }));
+  for (let i = 0; i < 100; i++) await ask([a, b]);
   const aShare = asked.filter((x) => x === "a").length / asked.length;
   check("two providers of a speed share the calls", aShare > 0.25 && aShare < 0.75, `a ${Math.round(aShare * 100)} %`);
 }
