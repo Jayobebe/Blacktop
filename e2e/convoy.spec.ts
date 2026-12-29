@@ -116,7 +116,7 @@ for (const [where, lat, lng, code, discord] of [
         return Math.round(page.viewportSize()!.width - (box.x + box.width));
       })
       .toBeLessThan(30);
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings-${code}.png` });
+    if (process.env.SHOTS) await page.screenshot({ path: test.info().outputPath(`settings-${code}.png`) });
     await expectHealthy(page, errors);
   });
 }
