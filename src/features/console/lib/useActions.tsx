@@ -4,7 +4,7 @@ import { useCheckCountries } from '@/features/garage/hooks/useCheckCountries';
 import { checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import type { ComponentType } from 'react';
 import { useConsoleNavigate } from './consoleNavigate';
-import { BadgeCheck, Receipt, CalendarDays, Sparkles, UserRound,
+import { BadgeCheck, Droplets, Receipt, CalendarDays, Sparkles, UserRound,
   Play, Pause, Users, UserPlus, Navigation, MapPin, Map as MapIcon, SquareParking, Siren, LifeBuoy, Truck, Heart, ShieldCheck, Gauge,
   CloudRain, CloudSun, Wind, Spline, Camera, Volume2, Radio, TriangleAlert, Ban, OctagonX, Coins, Ship, Mountain, Thermometer, Video, Megaphone,
   Bike, Handshake, Music, Timer, Wrench, History, BarChart3, Globe2, Swords, Gamepad2, Settings as SettingsIcon,
@@ -217,6 +217,7 @@ export function useActions(): ConsoleAction[] {
     const id = garage.activeBike.id;
     out.push({ id: 'vehicle.maint', group: 'vehicles', label: tr("Maintenance"), caption: garage.activeBike.name, Icon: Wrench, needs: garageGate, run: () => navigate(`/garage?tab=maint&bike=${id}`) });
     if (exp.motorised && (checkCountries.length > 0 || checked[id])) out.push({ id: 'vehicle.checks', group: 'vehicles', label: tr("Official checks"), caption: garage.activeBike.name, Icon: BadgeCheck, needs: garageGate, run: () => navigate(checksUrl(id)) });
+    if (settings.vehicleGrime !== false && garage.activeBike.photos?.hero) out.push({ id: 'vehicle.wash', group: 'vehicles', label: tr("Wash it"), caption: garage.activeBike.name, Icon: Droplets, needs: garageGate, run: () => navigate(`/garage?wash=1&bike=${id}`) });
     out.push({ id: 'vehicle.ledger', group: 'vehicles', label: tr("Running costs"), caption: garage.activeBike.name, Icon: Receipt, needs: garageGate, run: () => navigate(`/garage?logbook=ledger&bike=${id}`) });
   }
 

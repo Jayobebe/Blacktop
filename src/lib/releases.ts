@@ -30,6 +30,14 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29k',
+      version: '1.64',
+      lines: [
+        { icon: 'garage', text: tr("Living garage: your vehicle picks up dust, spray, bugs and winter salt from the weather it's really ridden in."), to: '/garage', link: tr("Open the Garage") },
+        { icon: 'shape', text: tr("Wash it with your finger or hose it down, or leave it filthy with pride. Settings → Your Blacktop turns it off.") },
+      ],
+    },
+    {
       id: '2026-12-29j',
       version: '1.63',
       lines: [

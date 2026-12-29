@@ -2,6 +2,7 @@ import { Bike } from '../types';
 import { BikeStats } from '../hooks/useBikeStats';
 
 import { tr, lowerName } from '@/lib/i18n';
+import type { VehicleGrime } from '../hooks/useGrime';
 import { kmText, milesText, speedText } from '@/lib/units';
 /**
  * Builds Mecha-Nick's dialogue from the actual state of the garage.
@@ -29,7 +30,7 @@ const UPKEEP_LINE: Record<NickContext['vehicle'], string> = {
   car: tr("Tyre pressures and oil level. Every month. No excuses."),
 };
 
-export function buildNickLines(bike: Bike | null, stats: BikeStats, ctx: NickContext = DEFAULT_CONTEXT): string[] {
+export function buildNickLines(bike: Bike | null, stats: BikeStats, ctx: NickContext = DEFAULT_CONTEXT, dirt: VehicleGrime | null = null): string[] {
   if (!bike) {
     return [
       tr("Garage is empty, partner. Roll something in."),
@@ -60,6 +61,14 @@ export function buildNickLines(bike: Bike | null, stats: BikeStats, ctx: NickCon
   soon.slice(0, 2).forEach(({ m, dueIn }) =>
     lines.push(tr("{0} due in about {1}. Plan for it.", [m.name, kmText(dueIn)])),
   );
+
+  // What it's wearing: only what's really on it.
+  if (dirt) {
+    if (dirt.grime.salt >= 0.25) lines.push(tr("That's road salt on her. Get it washed off before it starts eating metal."));
+    if (dirt.level === 3) lines.push(tr("I can't tell what colour she is any more. Bucket's over there."));
+    else if (dirt.grime.bugs >= 0.35) lines.push(tr("You've brought half the county's bugs home with you."));
+    else if (dirt.level === 0 && dirt.washedAt) lines.push(tr("Look at that. I can see my face in her."));
+  }
 
   if (bike.maintenance.length === 0) {
     lines.push(tr("No service items logged yet. Add some so I can nag properly."));

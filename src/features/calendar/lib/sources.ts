@@ -11,7 +11,7 @@
  */
 import { useMemo } from 'react';
 import {
-  Bike, Car, MountainSnow, Route as RouteIcon, Award, Trophy, History, Wrench, Check, BookOpen, Bell, MapPin, Flag, Users, Target,
+  Bike, Car, MountainSnow, Route as RouteIcon, Award, Trophy, History, Droplets, Wrench, Check, BookOpen, Bell, MapPin, Flag, Users, Target,
   ShieldCheck, LifeBuoy, Timer, Building2, BadgeCheck, UserRound, Tag, type LucideIcon,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
@@ -23,6 +23,7 @@ import { useRideHistory, usePeaksHidden } from '@/features/ride';
 import { useTrips, legCount } from '@/features/ride/lib/trips';
 import { useSavedRoutes } from '@/features/map/lib/savedRoutes';
 import { useGarage, useBikeStats, serviceStatus } from '@/features/garage';
+import { useWashes } from '@/features/garage/lib/washes';
 import { partName, useLedger, vehicleLedger } from '@/features/garage/lib/ledger';
 import { wornBy } from '@/features/garage/lib/partStory';
 import { checkDates, inspectionName, useOfficialChecks } from '@/features/garage/lib/officialChecks';
@@ -138,6 +139,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
   const { activeBike, bikes } = useGarage();
   const bikeStats = useBikeStats(activeBike);
   const ledger = useLedger();
+  const washes = useWashes(activeBike?.id);
   const { spectres } = useSpectreCards();
   const roadsHeld = useRoadsHeld();
   const { items, log } = useCalendarStore();
@@ -307,6 +309,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
         }
         if (item.lastServiceAt) push({ id: `serviced:${item.id}`, day: dayKey(item.lastServiceAt), at: item.lastServiceAt, kind: 'serviced', filter: 'vehicle', title: tr("{0} done", [item.name]), sub: activeBike.name, color: COLORS.done, icon: Check });
       }
+      for (const at of washes) push({ id: `wash:${at}`, day: dayKey(at), at, kind: 'serviced', filter: 'vehicle', title: tr("Washed"), sub: activeBike.name, color: COLORS.done, icon: Droplets });
       // Parts with a life set: when they'll have done it, at the same pace.
       for (const p of vehicleLedger(ledger, activeBike.id).parts) {
         const at = wornBy(p, bikeStats.odometerKm, kmPerDay);
@@ -445,7 +448,7 @@ export function useCalendarData(from: string, to: string, crewEvents: CrewEvent[
 
     for (const list of byDay.values()) list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
     return { byDay, heat, rideWeeks };
-  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, ledger, spectres, roadsHeld, items, log, crewEvents, demo, salePacks]);
+  }, [from, to, rides, allRides, checks, bikes, trips, routes, settings, terms.car, peaksHidden, activeBike, bikeStats.odometerKm, ledger, washes, spectres, roadsHeld, items, log, crewEvents, demo, salePacks]);
 }
 
 function timeOf(day: string, time?: string): number {

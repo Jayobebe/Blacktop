@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { markGarageSeen, useGarageNews } from '@/features/garage/lib/garageNews';
 import { dueItems } from '@/features/garage/lib/serviceReminders';
 import { cn } from '@/lib/utils';
-import { Plus, ChevronLeft, ChevronRight, Trash2, Check, Move, X, BookDown, ClipboardList, KeyRound } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, Trash2, Check, Droplets, Move, X, BookDown, ClipboardList, KeyRound } from 'lucide-react';
 import { LogbookCover, LogbookView, LogbookReceiver } from '@/features/logbook';
 import { BookShell, BOOK_MATERIALS } from '@/components/BookShell';
 import { DEFAULT_BIKE_PLACEMENT, BikePlacement } from '@/features/garage/types';
@@ -38,6 +38,8 @@ import { useCheckCountries } from '@/features/garage/hooks/useCheckCountries';
 import { CHECK_WARN_DAYS, checkDateText, checkDates, forgetCheck, useOfficialChecks } from '@/features/garage/lib/officialChecks';
 import { buildNickLines } from '@/features/garage/lib/nickLines';
 import { toast } from 'sonner';
+import { filthName, grimeList, sinceWash, useGrime } from '@/features/garage/hooks/useGrime';
+import { forgetWashes, markWashed } from '@/features/garage/lib/washes';
 import { useSettings } from '@/features/settings';
 import { useExperience } from '@/features/experience';
 import { HeaderButton } from '@/components/PageHeader';
@@ -121,6 +123,15 @@ export default function Garage() {
   const openReceiverRef = useRef<(() => void) | null>(null);
 
   const stats = useBikeStats(activeBike);
+  // The living garage: what its rides have left on it, until it's washed (`?wash=1` from the Console starts one).
+  const dirt = useGrime(activeBike, true);
+  const [washing, setWashing] = useState(false);
+  useEffect(() => setWashing(false), [activeBikeId, viewingId]);
+  const wantWash = params.get('wash');
+  useEffect(() => {
+    if (wantWash && dirt && dirt.level > 0) setWashing(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantWash]);
 
   const tip = useMemo(() => {
     if (!activeBike) return tr("Add your first vehicle, partner.");
@@ -167,7 +178,7 @@ export default function Garage() {
     rides: exp.terms.rides,
   };
   const nickKey = JSON.stringify(nickCtx);
-  const nickLines = useMemo(() => buildNickLines(activeBike, stats, nickCtx), [activeBike, stats, nickKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nickLines = useMemo(() => buildNickLines(activeBike, stats, nickCtx, dirt), [activeBike, stats, nickKey, dirt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const idx = activeBikeId ? bikes.findIndex((b) => b.id === activeBikeId) : -1;
   // One carousel: the rider's vehicles, then the ones they're going to look at.
@@ -281,6 +292,11 @@ export default function Garage() {
           { target: '[data-tip="garage-tabs"]', text: tr("Three tabs, each with its book first: Statistics and the logbook, Maintenance and the workshop manual, Inspections and the Binder of documents.") },
           { target: '[data-tip="garage-logbook"]', text: tr("The logbook holds every ride and service for this vehicle. Selling it? The hand-over at the back passes the history to the new owner.") },
         ]}
+      />
+      <PageTips
+        page="garage-wash"
+        when={!!dirt && dirt.level > 0 && !viewing && !washing && !addOpen}
+        tips={[{ target: '[data-tip="garage-wash"]', text: tr("Your vehicle wears its rides: dust, spray, bugs and winter salt. Wash it here, or leave it filthy with pride.") }]}
       />
       <PageTips
         page="garage-viewing"
@@ -471,15 +487,37 @@ export default function Garage() {
         nickLines={viewing ? undefined : nickLines}
         editing={placing}
         onPlacementChange={setDraftPlacement}
+        grime={!viewing && dirt && dirt.level > 0 ? dirt.grime : null}
+        washing={washing}
+        onStopWashing={() => setWashing(false)}
+        onWashed={() => {
+          if (activeBike) markWashed(activeBike.id);
+          setWashing(false);
+          toast.success(tr("Good as new. {0} is clean.", [activeBike?.name ?? '']));
+        }}
       />
 
       {activeBike && !viewing && !placing && (
-        <div className="mt-2 flex justify-center">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          {dirt && !washing && activeBike.photos?.hero && (
+            <div data-tip="garage-wash" className="flex w-full items-center gap-3 rounded-2xl bg-card px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{filthName(dirt.level)}</p>
+                {dirt.level > 0 && dirt.kinds.length > 0 && <p className="text-xs text-muted-foreground">{grimeList(dirt.kinds)}</p>}
+                <p className="text-xs text-muted-foreground">{dirt.washedAt ? sinceWash(dirt.rides) : tr("Never washed")}</p>
+              </div>
+              {dirt.level > 0 && (
+                <Button className="h-12 gap-2" onClick={() => setWashing(true)}>
+                  <Droplets className="w-4 h-4" />{" "}{tr("Wash")}
+                </Button>
+              )}
+            </div>
+          )}
           <Button
             size="sm"
             variant="ghost"
             className="h-8 px-3 text-xs gap-1"
-            onClick={() => { setDraftPlacement(activeBike.placement ?? DEFAULT_BIKE_PLACEMENT); setPlacing(true); }}
+            onClick={() => { setWashing(false); setDraftPlacement(activeBike.placement ?? DEFAULT_BIKE_PLACEMENT); setPlacing(true); }}
           >
             <Move className="w-3.5 h-3.5" />{" "}{tr("Adjust placement")}
           </Button>
@@ -696,6 +734,7 @@ export default function Garage() {
                   <AlertDialogAction
                     onClick={() => {
                       forgetCheck(activeBike.id);
+                      forgetWashes(activeBike.id);
                       void deleteDocPhotos(removeOwner(activeBike.id));
                       void deleteStepPhotos(removeVehicleManuals(activeBike.id));
                       deleteBike(activeBike.id);

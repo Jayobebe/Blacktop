@@ -18,7 +18,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** The newest release in lib/releases.ts: moved on with every entry there. */
-export const LATEST_RELEASE = '2026-12-29j';
+export const LATEST_RELEASE = '2026-12-29k';
 
 
 const KEY = 'blacktop_whats_new';

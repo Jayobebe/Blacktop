@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Droplets, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { GrimeLayer } from './GrimeLayer';
+import type { Grime } from '../lib/grimeMaths';
 import { Bike, BikePlacement, DEFAULT_BIKE_PLACEMENT } from '../types';
 import { MechaNick } from './MechaNick';
 import { GARAGE_SHOP } from '@/lib/pictures';
@@ -15,6 +19,12 @@ interface Props {
   onPlacementChange?: (p: BikePlacement) => void;
   /** A viewing: a cardboard price tag hanging off it (not the rider's yet). */
   tag?: string;
+  /** What its rides have left on it (hooks/useGrime). */
+  grime?: Grime | null;
+  /** Being washed: rubbed clean with a finger, or hosed down. */
+  washing?: boolean;
+  onWashed?: () => void;
+  onStopWashing?: () => void;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -26,7 +36,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * When `editing` is true, the bike PNG becomes draggable and a size slider is
  * shown. Position/size are reported back through `onPlacementChange`.
  */
-export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlacementChange, tag }: Props) {
+export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlacementChange, tag, grime, washing = false, onWashed, onStopWashing }: Props) {
+  const [hose, setHose] = useState(0);
+  useEffect(() => setHose(0), [washing]);
   const containerRef = useRef<HTMLDivElement>(null);
   const initial = bike?.placement ?? DEFAULT_BIKE_PLACEMENT;
   const [placement, setPlacement] = useState<BikePlacement>(initial);
@@ -141,6 +153,17 @@ export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlaceme
             }}
             draggable={false}
           />
+          {grime && !editing && (
+            <GrimeLayer
+              src={bike.photos.hero}
+              grime={grime}
+              washing={washing}
+              hose={hose}
+              onClean={onWashed}
+              className={cn('absolute object-contain animate-fade-in', washing && 'z-[2] cursor-grab active:cursor-grabbing')}
+              style={{ left: `${placement.xPct}%`, bottom: `${placement.yPct}%`, height: `${placement.scalePct}%`, maxWidth: '90%', transform: 'translateX(-50%)' }}
+            />
+          )}
         </>
       ) : (
         <div className="absolute left-[38%] bottom-16 -translate-x-1/2 text-center text-foreground/80">
@@ -175,8 +198,8 @@ export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlaceme
 
       {/* Nick — right side, on top */}
       <div className="relative px-4 pt-5 pb-3 h-[360px] sm:h-[400px] flex items-end justify-end pointer-events-none">
-        <div className="pointer-events-auto">
-          <MechaNick tip={tip} lines={nickLines} className="flex-shrink-0 self-end -mr-1" />
+        <div className={cn('transition-opacity duration-300', washing ? 'opacity-0' : 'pointer-events-auto')} aria-hidden={washing || undefined}>
+          <MechaNick key={grime ? 'dirty' : 'clean'} tip={tip} lines={nickLines} className="flex-shrink-0 self-end -mr-1" />
         </div>
       </div>
 
@@ -197,6 +220,20 @@ export function GarageDiorama({ bike, tip, nickLines, editing = false, onPlaceme
             {placement.scalePct}%
           </span>
         </div>
+      )}
+      {washing && (
+        <>
+          <p className="absolute inset-x-3 top-3 z-[3] text-center text-[13px] font-medium text-white pointer-events-none [text-shadow:0_1px_3px_#000,0_0_10px_#000]">{tr("Rub it clean with your finger")}</p>
+          <div className="absolute inset-x-3 bottom-3 z-[3] flex justify-between gap-2">
+            <button type="button" onClick={onStopWashing} aria-label={tr("Stop washing")} className="h-12 w-12 rounded-2xl border border-white/25 bg-black/80 text-white flex items-center justify-center pressable">
+              <X className="w-5 h-5" />
+            </button>
+            <button type="button" onClick={() => setHose((n) => n + 1)} className="h-12 rounded-2xl bg-accent text-accent-foreground px-4 text-sm font-semibold flex items-center gap-2 pressable">
+              <Droplets className="w-5 h-5" />
+              {tr("Hose it down")}
+            </button>
+          </div>
+        </>
       )}
       {editing && (
         <div className="absolute left-3 right-3 bottom-3 text-center text-[11px] uppercase tracking-widest text-accent/90 pointer-events-none">

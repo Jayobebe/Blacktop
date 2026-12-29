@@ -6,11 +6,13 @@ import { useConsoleNavigate } from '../lib/consoleNavigate';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, BadgeCheck,
   Sun, Moon, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Wind, Snowflake, Sunset, Sunrise,
-  Route as RouteIcon, Play, Wrench, Check, CircleParking, Footprints, Repeat2, TrendingUp, TrendingDown, Flame, Award, Users,
+  Route as RouteIcon, Play, Droplets, Wrench, Check, CircleParking, Footprints, Repeat2, TrendingUp, TrendingDown, Flame, Award, Users,
   Eye, Trophy, TriangleAlert, Waypoints, Map as MapIcon, Sparkles, Swords, Lightbulb, Radar, Target, Siren, CalendarDays, Coins, type LucideIcon,
   Ban, Tag, ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { GrimeLayer } from '@/features/garage/components/GrimeLayer';
+import { filthName, grimeList, useGrime } from '@/features/garage/hooks/useGrime';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { haptics } from '@/lib/haptics';
@@ -406,6 +408,7 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
   const { vehicles } = useExperience();
   const stats = useBikeStats(activeBike);
   const checks = useOfficialChecks();
+  const dirt = useGrime(activeBike);
   const ledger = useLedger();
   const worn = activeBike ? vehicleLedger(ledger, activeBike.id).parts.filter((p) => !p.replacedAt && (partWear(p, stats.odometerKm) ?? 0) >= 0.9) : [];
   const parked = useParkedSpot();
@@ -424,7 +427,10 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
 
   if (showBike && activeBike) {
     const photo = activeBike.photos?.hero ? (
-      <img src={activeBike.photos.hero} alt="" className="w-14 h-14 object-contain shrink-0" style={{ imageRendering: 'pixelated' }} />
+      <span className="relative w-14 h-14 shrink-0">
+        <img src={activeBike.photos.hero} alt="" className="absolute inset-0 w-full h-full object-contain" style={{ imageRendering: 'pixelated' }} />
+        {dirt && dirt.level > 0 && <GrimeLayer src={activeBike.photos.hero} grime={dirt.grime} className="absolute inset-0 w-full h-full object-contain" />}
+      </span>
     ) : (
       <div className="w-14 h-14 rounded-xl bg-muted/40 shrink-0" />
     );
@@ -511,6 +517,21 @@ function VehicleCard({ spot, active }: { spot: Spot | null; active: boolean }) {
               {d.bikeId !== activeBike.id ? ` · ${d.bikeName}` : ''}
             </span>
           </button>
+        </div>,
+      );
+    }
+    // Dirty enough to say so: a wash in the Garage.
+    if (dirt && dirt.level >= 2 && activeBike.photos?.hero) {
+      faces.push(
+        <div key="wash">
+          {head}
+          <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-secondary/50 px-3 py-1.5">
+            <Droplets className="w-4 h-4 shrink-0 text-accent-2" />
+            <span className="flex-1 min-w-0 text-[13px] font-semibold leading-snug">{`${filthName(dirt.level)} · ${grimeList(dirt.kinds)}`}</span>
+            <Btn onClick={() => navigate(`/garage?wash=1&bike=${activeBike.id}`)} className="h-9 px-3">
+              {tr("Wash")}
+            </Btn>
+          </div>
         </div>,
       );
     }

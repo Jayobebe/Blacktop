@@ -57,6 +57,8 @@ export interface RideSession {
   roadMatch?: Array<[number, number] | 0>;
   /** The ground's heights along the ride (ride/lib/rideHeights, read once after it's saved): the receipt's profile and Max elevation. */
   elevation?: RideElevation;
+  /** The weather it was ridden in (garage/lib/rideWeather, asked once): what the vehicle picked up. */
+  weather?: { wet: number; temp: number };
   /** Who else is in its convoy replay (ride/lib/convoyReplay holds their lines). */
   convoyWith?: string[];
   starred?: boolean; // Starred rides are never burned from Ride History

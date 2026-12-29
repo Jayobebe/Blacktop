@@ -102,6 +102,7 @@ const SETTINGS: Array<[section: string, label: string, words?: string]> = [
   [tr("Navigation"), tr("Weather routing"), 'rain detour'],
   [tr("Navigation"), tr("Wind warnings"), 'gusts'],
   [tr("Navigation"), tr("Wind on the map"), 'gusts layer'],
+  [tr("Your Blacktop"), tr("Living garage"), 'wash dirt grime clean'],
   [tr("Navigation"), tr("Corner memory"), 'pacenotes smooth rough bends'],
   [tr("Navigation"), tr("Climbs"), 'hills gradient descent'],
   [tr("Navigation"), tr("Road closures"), 'roadworks closed'],

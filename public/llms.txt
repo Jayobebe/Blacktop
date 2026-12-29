@@ -73,6 +73,7 @@ Blacktop suits riders looking for: a motorcycle group ride app, a convoy or road
 ## Garage
 
 - Vehicles with photos, service reminders that count down as you ride, and Mecha-Nick the mechanic.
+- Living garage: the vehicle picks up dust, road spray, bugs and winter salt from the weather it is really ridden in, until it is washed in the app.
 - A logbook per vehicle that writes itself from rides and service, and hands over to the next keeper phone to phone.
 
 ## Crews and Blacktop World (opt-in)

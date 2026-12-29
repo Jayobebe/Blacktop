@@ -96,6 +96,8 @@ export interface AppSettings {
   setOffPromptEnabled: boolean;
   /** Pausing a ride on a vehicle that takes fuel or charge asks "Filling up?" (the logbook's ledger). */
   fillUpPromptEnabled: boolean;
+  /** The living garage: the vehicle in the Garage picks up dirt from its rides until it's washed. */
+  vehicleGrime: boolean;
   /** Riders' vehicle photos on cards (their own and scanned ones) are redrawn in the SwitchBack pixel-art look. The photos themselves are untouched. */
   cardArtStyle: boolean;
   /** When the rider accepted the crash detection disclaimer (ms), or null: auto-rescue can't be on without it. */
@@ -230,6 +232,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   uiSoundsEnabled: true,
   setOffPromptEnabled: false,
   fillUpPromptEnabled: true,
+  vehicleGrime: true,
   cardArtStyle: false,
   autoRescueAcknowledgedAt: null,
   logPeakTelemetry: true,

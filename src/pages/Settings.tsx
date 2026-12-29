@@ -579,6 +579,15 @@ export default function Settings() {
                   <Switch checked={settings.fillUpPromptEnabled !== false} onCheckedChange={(v) => updateSetting('fillUpPromptEnabled', v)} />
                 </div>
               )}
+              {settings.garageEnabled && (
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">{tr("Living garage")}</p>
+                    <p className="text-[10px] text-muted-foreground">{tr("Your vehicle picks up dust, spray, bugs and salt from its rides until you wash it in the Garage. Each ride's weather is looked up once, from roughly where it was.")}</p>
+                  </div>
+                  <Switch checked={settings.vehicleGrime !== false} onCheckedChange={(v) => updateSetting('vehicleGrime', v)} />
+                </div>
+              )}
               {settings.collectiblesEnabled && (
                 <div className="flex items-center justify-between gap-3">
                   <div>

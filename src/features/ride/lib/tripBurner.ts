@@ -39,6 +39,8 @@ export interface BurnedLogRide {
   climb?: { gain: number; loss: number; max: number; min: number; climbs: number };
   /** Corners each way, for what its parts have been through (none on lines burned before 2026-12-29). */
   corners?: { left: number; right: number };
+  /** The weather it was ridden in, for the grime on the vehicle. */
+  weather?: { wet: number; temp: number };
 }
 
 export function readBurnedLog(): Record<string, BurnedLogRide[]> {
@@ -54,6 +56,7 @@ function toBurnedLog(r: RideSession): BurnedLogRide {
     places: r.places?.length ? [...new Set(r.places.map((p) => p.name))] : undefined,
     climb: r.elevation ? { gain: r.elevation.gain, loss: r.elevation.loss, max: r.elevation.max, min: r.elevation.min, climbs: r.elevation.climbs } : undefined,
     corners: cornersOf(r) ?? undefined,
+    weather: r.weather,
   };
 }
 
