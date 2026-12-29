@@ -30,6 +30,14 @@ export interface Release {
 export function releases(): Release[] {
   return [
     {
+      id: '2026-12-29i',
+      version: '1.62',
+      lines: [
+        { icon: 'eye', text: tr("Follow my ride: a private link for your family with a live map of your ride, and your word when you've arrived safe. No app needed. It's the heart in the lobby and on the ride screen.") },
+        { icon: 'convoy', text: tr("Convoy mates show on it only if they've said yes, and nobody's speed is ever shared.") },
+      ],
+    },
+    {
       id: '2026-12-29h',
       version: '1.61',
       lines: [{ icon: 'garage', text: tr("What your tyres have been through: tap a part in the logbook for its distance, corners each way and track days. Sale packs can show it too.") }],

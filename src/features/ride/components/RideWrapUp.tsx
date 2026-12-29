@@ -10,6 +10,7 @@ import { tr } from '@/lib/i18n';
 import { setParkedLevel, setParkedSpot } from '@/lib/parkedSpot';
 import { formatDuration } from '@/lib/format';
 import { milesText } from '@/lib/units';
+import { ArrivedCard } from '@/features/follow/components/ArrivedCard';
 import { placeName } from '../lib/rideNames';
 
 interface RideWrapUpProps {
@@ -23,6 +24,8 @@ interface RideWrapUpProps {
   endSpot: { lat: number; lng: number } | null;
   /** The night's stop just reached, on a planned route. */
   tonight?: { name: string; phone?: string; ref?: string } | null;
+  /** Someone has the family link to this ride (features/follow). */
+  followed?: boolean;
   onContinue: () => void;
 }
 
@@ -38,7 +41,7 @@ type Parking = 'ask' | 'storey' | 'level' | 'done';
  * on to Home by itself (where the receipt flies into History), unless the
  * text is still on offer, which keeps a Continue button.
  */
-export function RideWrapUp({ riderName, distance, duration, targetName, endSpot, tonight, onContinue }: RideWrapUpProps) {
+export function RideWrapUp({ riderName, distance, duration, targetName, endSpot, tonight, followed, onContinue }: RideWrapUpProps) {
   const { settings } = useSettings();
   const { terms } = useExperience();
   const [place, setPlace] = useState<string | null>(targetName ? targetName.split(',')[0].trim() : null);
@@ -70,7 +73,7 @@ export function RideWrapUp({ riderName, distance, duration, targetName, endSpot,
   const parkingAnswered = () => {
     setParking('done');
     // Nothing else on the card: straight on to Home.
-    if (!href && !tonight) onContinue();
+    if (!href && !tonight && !followed) onContinue();
   };
 
   return (
@@ -150,6 +153,8 @@ export function RideWrapUp({ riderName, distance, duration, targetName, endSpot,
           </div>
         )}
 
+        {followed && <ArrivedCard />}
+
         {href && (
           <div className="rounded-2xl bg-card border border-border/40 p-4">
             <div className="flex items-center gap-2 mb-1">
@@ -181,7 +186,7 @@ export function RideWrapUp({ riderName, distance, duration, targetName, endSpot,
           </div>
         )}
 
-        {(href || parking === 'done') && (
+        {(href || followed || parking === 'done') && (
           <Button className="w-full h-12 text-base font-semibold" variant={href && !texted ? 'outline' : 'default'} onClick={onContinue}>
             {tr("Continue")}
           </Button>

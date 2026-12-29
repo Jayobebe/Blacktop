@@ -34,6 +34,16 @@ interface Row {
   riders: Array<{ id: string; name: string; color: string; t: string }>;
 }
 
+/** This rider may be shown on a convoy mate's family map (features/follow; asked in the lobby). */
+export function familyCanSee(): boolean {
+  if (isGuest() || isDemoModeActive()) return false;
+  try {
+    return (JSON.parse(localStorage.getItem('blacktop-settings') ?? '{}') as { familyCanSee?: boolean | null }).familyCanSee === true;
+  } catch {
+    return false;
+  }
+}
+
 /** This rider has said yes, and is one who keeps rides. */
 export function convoyReplayOn(): boolean {
   if (isGuest() || isDemoModeActive()) return false;

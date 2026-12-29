@@ -76,6 +76,7 @@ const SETTINGS: Array<[section: string, label: string, words?: string]> = [
   [tr("Safety"), tr("Stop window after impact"), 'crash'],
   [tr("Safety"), tr("Riders nearby"), 'rescue reach'],
   [tr("Safety"), tr("Emergency contact"), 'sos text family'],
+  [tr("Safety"), tr("Follow my ride"), 'family live location share link'],
   [tr("Safety"), tr("Medical ID"), 'blood allergies medication'],
   [tr("Safety"), tr("Breakdown cover"), 'recovery'],
   [tr("Safety"), tr("Rescue drill"), 'test practice'],

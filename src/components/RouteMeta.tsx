@@ -102,6 +102,7 @@ function metaFor(path: string): Meta {
     [/^\/binder$/, 'Binder'],
     [/^\/whats-new$/, "What's new"],
     [/^\/sale\//, 'For sale'],
+    [/^\/follow\//, 'Follow a ride'],
   ];
   const hit = names.find(([re]) => re.test(p));
   return { title: hit ? tr(hit[1]) : null, index: false };

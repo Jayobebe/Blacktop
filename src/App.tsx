@@ -40,6 +40,7 @@ import { CalendarReminders } from "@/features/calendar/lib/reminders";
 import { StorageWatch } from "@/components/StorageWatch";
 import { ReceiptFlight } from "@/features/ride/components/ReceiptFlight";
 import { RouteRequestHost } from "@/features/convoy/components/RouteRequestHost";
+import { FollowHost } from "@/features/follow/components/FollowHost";
 import { SpeedLimitFeed } from "@/components/SpeedLimitFeed";
 import { NimiqFullscreenPrompt } from "@/components/NimiqFullscreenPrompt";
 import { BurnReveal } from "@/components/BurnFlameOverlay";
@@ -77,7 +78,7 @@ installBuildCheck(() => {
   } catch {
     return true;
   }
-  return /^\/(ride|pillion|track|lobby|solo|spectate)/.test(location.pathname);
+  return /^\/(ride|pillion|track|lobby|solo|spectate|follow)/.test(location.pathname);
 });
 // A recovery code made just before the app closed may have signed this phone out: sign back in with it.
 void resumePendingRecovery();
@@ -149,6 +150,7 @@ const StoragePage = lazyPage(() => import("./pages/Storage"));
 const BinderPage = lazyPage(() => import("./pages/BinderPage"));
 const WhatsNewPage = lazyPage(() => loadLocaleExtra().then(() => import("./pages/WhatsNew")));
 const SalePage = lazyPage(() => import("./pages/SalePage"));
+const Follow = lazyPage(() => import("./pages/Follow"));
 const PrivacyPolicy = lazyPage(() => loadLocaleExtra().then(() => import("./pages/PrivacyPolicy")));
 const Terms = lazyPage(() => loadLocaleExtra().then(() => import("./pages/Terms")));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
@@ -318,6 +320,7 @@ function AppRoutes() {
         <Route path="/lobby" element={<Lobby />} />
         <Route path="/ride" element={<ActiveRide />} />
         <Route path="/pillion" element={<PillionRide />} />
+        <Route path="/follow/:id" element={<Follow />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="*" element={<GuestHome />} />
@@ -341,6 +344,7 @@ function AppRoutes() {
         <Route path="/enterprise" element={<EnterpriseWelcome />} />
         <Route path="/enterprise/demo/:tier" element={<EnterpriseDemo />} />
         <Route path="/sale/:id" element={<SalePage />} />
+        <Route path="/follow/:id" element={<Follow />} />
         {/* A convoy's QR opened by a phone's own camera, with no profile here: join the ride as a guest. */}
         <Route path="/join" element={<JoinLink />} />
         <Route path="/join-convoy" element={<GuestJoin />} />
@@ -414,6 +418,7 @@ function AppRoutes() {
       <Route path="/binder" element={<BinderPage />} />
       <Route path="/whats-new" element={<WhatsNewPage />} />
       <Route path="/sale/:id" element={<SalePage />} />
+      <Route path="/follow/:id" element={<Follow />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/setup" element={<Setup />} />
@@ -462,6 +467,8 @@ const App = () => {
                 <PushNudge />
                 <ReceiptFlight />
                 <RouteRequestHost />
+                {/* Follow my ride: the family's link, sent to while it's on, and its sheet. */}
+                <FollowHost />
                 {/* Inside the router: its notice's button opens /storage. */}
                 <StorageWatch />
                 {/* Hazard warnings ahead + "still there?", on the ride screen or the map. */}

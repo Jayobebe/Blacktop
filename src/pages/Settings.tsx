@@ -51,6 +51,7 @@ import { BurnFlameOverlay, markBurnReveal } from '@/components/BurnFlameOverlay'
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { PageTips } from '@/features/guide';
 import { useServerCap } from '@/lib/serverCaps';
+import { FollowRow, useFollowOffered } from '@/features/follow';
 import { getBlocked, clearBlocked } from '@/features/proximity';
 import { clearParkedSpot } from '@/lib/parkedSpot';
 import { CollapsibleSection } from '@/features/settings/components/CollapsibleSection';
@@ -90,6 +91,7 @@ export default function Settings() {
   const { burnAllData, stats } = useRideHistory();
   const { burnGarage } = useGarage();
   const exp = useExperience();
+  const followOffered = useFollowOffered();
   const roadRatings = useServerCap('roadRatings');
   // The same on every render of a build, so the hook order never changes.
   // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -858,6 +860,22 @@ export default function Settings() {
             <div className="pt-4 border-t border-border/30">
               <EmergencyContactSettings />
             </div>
+
+            {/* The family's link, and whether mates' families see this rider. */}
+            {followOffered && (
+              <div className="pt-4 border-t border-border/30 space-y-3" data-tip="settings-follow">
+                <FollowRow />
+                {exp.showGroup && (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="pr-2">
+                      <p className="text-sm font-medium">{tr("Show me on friends' family maps")}</p>
+                      <p className="text-[11px] text-muted-foreground">{tr("When a convoy mate shares their ride with family, your name and place show on that map too, never your speed.")}</p>
+                    </div>
+                    <Switch checked={settings.familyCanSee === true} onCheckedChange={(v) => updateSetting('familyCanSee', v)} aria-label={tr("Show me on friends' family maps")} />
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* What someone helping after a crash should know, on the crash screens. */}
             <div className="pt-4 border-t border-border/30" data-tip="settings-medical">
@@ -1775,6 +1793,12 @@ export default function Settings() {
 
       <LanguagePicker open={languageOpen} onOpenChange={setLanguageOpen} />
       {/* Medical ID, once Safety is open and it's on screen. */}
+      <PageTips
+        page="settings-follow"
+        when={!languageOpen}
+        scroll
+        tips={[{ target: '[data-tip="settings-follow"]', text: tr("Make a link before you set off and your family can follow the ride on a live map, no app needed.") }]}
+      />
       <PageTips
         page="settings-medical"
         when={!languageOpen}

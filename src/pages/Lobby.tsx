@@ -5,6 +5,7 @@ import { useActiveRide } from '@/features/ride';
 import { useVoiceChannel, unlockIOSAudio } from '@/features/voice';
 import { useRideRole, getRideRole, convoyQr } from '@/features/pillion';
 import { ReplayAsk } from '@/features/convoy/components/ReplayAsk';
+import { FamilyAsk, FollowButton } from '@/features/follow';
 import { LobbyChat } from '@/features/convoy/components/LobbyChat';
 import { useWaypoints, WaypointList, DestinationSearch } from '@/features/waypoints';
 import { useSettings } from '@/features/settings';
@@ -601,6 +602,7 @@ export default function Lobby() {
         ]}
       />
       {/* Things nobody finds by themselves: their own set, so riders past the first tips still get them. */}
+      <PageTips page="lobby-follow" when={!showQR && !showLeaveConfirm && !showAddWaypoint} tips={[{ target: '[data-tip="follow"]', text: tr("Send your family a private link before you set off: they follow the ride on a live map, no app needed.") }]} />
       <PageTips
         page="lobby-more"
         when={!showQR && !showLeaveConfirm && !showAddWaypoint}
@@ -664,6 +666,7 @@ export default function Lobby() {
         
         {/* Voice Toggle */}
         <div className="flex items-center gap-2">
+          <FollowButton variant="icon" />
           {/* Voice Toggle */}
           <button
             data-tip="lobby-voice"
@@ -709,6 +712,7 @@ export default function Lobby() {
       </header>
 
       <ReplayAsk />
+      <FamilyAsk />
 
       {/* QR Code Overlay - tap to dismiss or auto-hide after 15s */}
       {showQR && convoy.code && (

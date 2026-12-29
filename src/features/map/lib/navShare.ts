@@ -33,17 +33,19 @@ export interface NavShare {
   /** Metres to `next`. */
   distanceToNext: number | null;
   camera: SharedCamera | null;
+  /** When they'll be there (ms, to the half minute), for the family's page (features/follow). */
+  arriveAt: number | null;
   /** What this phone remembers of the corners on the route (lib/cornerNotes), for the passenger's cards. */
   marks: CornerMark[];
 }
 
 const NO_MARKS: CornerMark[] = [];
-let state: NavShare = { route: null, along: null, next: null, distanceToNext: null, camera: null, marks: NO_MARKS };
+let state: NavShare = { route: null, along: null, next: null, distanceToNext: null, camera: null, arriveAt: null, marks: NO_MARKS };
 const listeners = new Set<() => void>();
 
 export function setNavShare(patch: Partial<NavShare>) {
   const next = { ...state, ...patch };
-  if (next.route === state.route && next.along === state.along && next.next === state.next && next.distanceToNext === state.distanceToNext && next.camera === state.camera && next.marks === state.marks) return;
+  if (next.route === state.route && next.along === state.along && next.next === state.next && next.distanceToNext === state.distanceToNext && next.camera === state.camera && next.arriveAt === state.arriveAt && next.marks === state.marks) return;
   state = next;
   listeners.forEach((l) => l());
 }

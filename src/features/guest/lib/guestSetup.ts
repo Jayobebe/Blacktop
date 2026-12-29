@@ -56,6 +56,7 @@ export function guestSettings(vehicle: VehicleType): Partial<AppSettings> {
     trackPackEnabled: false,
     rateRoads: false,
     convoyReplay: false,
+    familyCanSee: false,
     alwaysUnlockRides: false,
   };
 }

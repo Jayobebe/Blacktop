@@ -28,6 +28,7 @@ import { useRideUpdates } from '@/features/ride/hooks/useRideUpdates';
 import { resetRadio } from '@/features/radio/hooks/useRadioPlayer';
 import { useRideOrientationLock } from '@/features/ride/hooks/useRideOrientationLock';
 import { useSpectateBroadcast } from '@/features/spectate';
+import { FollowButton, useFollow } from '@/features/follow';
 import { clearParkedSpot } from '@/lib/parkedSpot';
 import { useBatterySaver } from '@/features/ride/hooks/useBatterySaver';
 import { AUTO_RESCUE_ACK_TIMEOUT_SEC } from '@/features/settings/hooks/useSettings';
@@ -533,10 +534,12 @@ export default function ActiveRide() {
   const wrapUpText = settings.safeArrivalText && !!cleanPhone(settings.emergencyContactPhone ?? '');
   const wrapUpPark = settings.parkedSpotEnabled && !!endSpot;
   const tonight = showSummary ? nightReached() : null;
-  const showWrapUp = showSummary && !finishing && (wrapUpText || wrapUpPark || !!tonight);
+  // Whoever has the family link is told the rider's safe only by the rider.
+  const followed = !!useFollow().link?.rode;
+  const showWrapUp = showSummary && !finishing && (wrapUpText || wrapUpPark || !!tonight || followed);
   useEffect(() => {
-    if (showSummary && savedRideId && !wrapUpText && !wrapUpPark && !tonight) setFinishing(true);
-  }, [showSummary, savedRideId, wrapUpText, wrapUpPark, tonight]);
+    if (showSummary && savedRideId && !wrapUpText && !wrapUpPark && !tonight && !followed) setFinishing(true);
+  }, [showSummary, savedRideId, wrapUpText, wrapUpPark, tonight, followed]);
   // Home once the overlay video (if any) is stored: the receipt flies into History there.
   useEffect(() => {
     if (!finishing || !savedRideId || pendingOverlay) return;
@@ -975,6 +978,7 @@ export default function ActiveRide() {
         targetName={endTarget?.name ?? null}
         endSpot={wrapUpPark ? endSpot : null}
         tonight={tonight}
+        followed={followed}
         onContinue={() => setFinishing(true)}
       />
     );
@@ -1271,6 +1275,7 @@ export default function ActiveRide() {
             {(rideState.isConvoyMode ? !!convoy.code : showGroup) && (
               <ConvoyQrButton code={convoy.isActive ? convoy.code : null} getCode={rideState.isConvoyMode ? undefined : openSoloRideToConvoy} />
             )}
+            <FollowButton variant="pill" />
             {rideState.isPaused && (
               <span className="flex items-center gap-1 text-warning text-xs font-medium px-2 py-0.5 bg-warning/10 rounded animate-pulse">
                 <Pause className="w-3 h-3" />

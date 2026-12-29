@@ -73,6 +73,8 @@ export interface AppSettings {
   rateRoads: boolean;
   /** Convoy replays (ride/lib/convoyReplay): this rider's line kept by the convoy's phones and theirs by this one. Null: not asked yet (the lobby asks), which is no. */
   convoyReplay: boolean | null;
+  /** On a convoy mate's family map (features/follow). Null: not asked yet, which is no. */
+  familyCanSee: boolean | null;
   /** Route preferences: steer routes off these where there's another way. */
   navAvoidMotorways: boolean;
   navAvoidTolls: boolean;
@@ -215,6 +217,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   roadClosuresEnabled: true,
   rateRoads: false,
   convoyReplay: null,
+  familyCanSee: null,
   navAvoidMotorways: false,
   navAvoidTolls: false,
   navAvoidFerries: false,

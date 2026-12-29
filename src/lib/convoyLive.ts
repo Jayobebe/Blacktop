@@ -24,6 +24,8 @@ export interface LiveStats {
   heardAt?: number;
   /** They've agreed to be in the convoy's replays (ride/lib/convoyReplay). */
   replay?: boolean;
+  /** They've agreed to be on a convoy mate's family map (features/follow). */
+  family?: boolean;
 }
 
 interface Wire {
@@ -38,6 +40,8 @@ interface Wire {
   h?: number | null;
   /** 1: may be kept for a convoy replay. */
   k?: 1;
+  /** 1: may be shown to a convoy mate's family. */
+  f?: 1;
 }
 
 /** A channel dropped and picked straight up again (ride screen to lobby) is the same one. */
@@ -100,6 +104,7 @@ function take(p: Partial<Wire> | null | undefined, own = false) {
     heading: typeof p.h === 'number' && Number.isFinite(p.h) ? ((p.h % 360) + 360) % 360 : null,
     heardAt: Date.now(),
     replay: p.k === 1,
+    family: p.f === 1,
   };
   heard.set(p.u, stats);
   onStats?.(p.u, stats);
@@ -157,7 +162,7 @@ export function holdConvoyLive(convoyId: string): () => void {
 /** This rider's own figures, to the convoy (and to this phone's own member list). */
 export function sendConvoyLive(convoyId: string, userId: string, s: LiveStats) {
   if (channelConvoy !== convoyId || !channel) return;
-  const payload: Wire = { u: userId, s: s.currentSpeed, t: s.topSpeed, d: s.distanceDriven, w: s.stationaryTime, lat: s.currentLat, lng: s.currentLng, h: s.heading ?? null, ...(s.replay ? { k: 1 as const } : {}) };
+  const payload: Wire = { u: userId, s: s.currentSpeed, t: s.topSpeed, d: s.distanceDriven, w: s.stationaryTime, lat: s.currentLat, lng: s.currentLng, h: s.heading ?? null, ...(s.replay ? { k: 1 as const } : {}), ...(s.family ? { f: 1 as const } : {}) };
   take(payload, true);
   // Not joined, the client would post it over HTTP instead: the next one is seconds away.
   if (joined) void channel.send({ type: 'broadcast', event: 'stats', payload });

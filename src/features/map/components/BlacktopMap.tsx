@@ -2745,9 +2745,10 @@ export function BlacktopMap({ initialDestination, onContextLost, isVisible, rese
       next: next ? { type: next.type, modifier: next.modifier ?? undefined, side: next.side } : null,
       distanceToNext: next && navProgressNow ? Math.round(navProgressNow.distanceToNext / 10) * 10 : null,
       along: guiding && navProgressNow ? Math.round(navProgressNow.along / 10) * 10 : null,
+      arriveAt: guiding && navProgressNow ? Math.round((Date.now() + navProgressNow.remainingSeconds * 1000) / 30_000) * 30_000 : null,
     });
   }, [guiding, turnByTurn.arrived, navProgressNow]);
-  useEffect(() => () => setNavShare({ route: null, along: null, next: null, distanceToNext: null, camera: null, marks: [] }), []);
+  useEffect(() => () => setNavShare({ route: null, along: null, next: null, distanceToNext: null, camera: null, arriveAt: null, marks: [] }), []);
   // A convoy's next stop can be a shaping point (twisty leg): reaching it isn't an arrival.
   const arrivedAtDestination = turnByTurn.arrived && finalStopName != null;
 

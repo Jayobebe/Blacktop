@@ -18,6 +18,7 @@ import { useCrew } from '@/features/crew/useCrew';
 import { useExperience } from '@/features/experience';
 import { PageHeader, HeaderButton } from '@/components/PageHeader';
 import { PageTips } from '@/features/guide';
+import { FollowButton } from '@/features/follow';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { tr } from '@/lib/i18n';
 import { chooseRouteTrip } from '@/features/ride/lib/trips';
@@ -236,6 +237,8 @@ export default function SoloLobby() {
         subtitle={isUnlocked ? tr("Open to crew {0}", [crew.code]) : tr("Set a destination and hit the road")}
         backTo="/"
         right={
+          <>
+          <FollowButton variant="icon" />
           <HeaderButton
             data-tip="solo-lock"
             {...lockHold.handlers}
@@ -253,6 +256,7 @@ export default function SoloLobby() {
             <span aria-hidden className={cn('crew-lock-fill', lockHold.holding && 'holding')} />
             {isUnlocked ? <Unlock className="relative w-[18px] h-[18px]" /> : <Lock className="relative w-[18px] h-[18px]" />}
           </HeaderButton>
+          </>
         }
       />
 
@@ -272,6 +276,8 @@ export default function SoloLobby() {
         when={!showAddStop}
         tips={[{ target: '[data-tip="solo-lock"]', text: tr("Hold the lock to keep every ride you lead unlocked for your crew. Hold it again to stop.") }]}
       />
+
+      <PageTips page="lobby-follow" when={!showAddStop} tips={[{ target: '[data-tip="follow"]', text: tr("Send your family a private link before you set off: they follow the ride on a live map, no app needed.") }]} />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col gap-4 min-h-0 overflow-y-auto">

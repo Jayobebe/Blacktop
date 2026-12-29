@@ -5,13 +5,15 @@ import { checksUrl, useOfficialChecks } from '@/features/garage/lib/officialChec
 import type { ComponentType } from 'react';
 import { useConsoleNavigate } from './consoleNavigate';
 import { BadgeCheck, Receipt, CalendarDays, Sparkles, UserRound,
-  Play, Pause, Users, UserPlus, Navigation, MapPin, Map as MapIcon, SquareParking, Siren, LifeBuoy, Truck, ShieldCheck, Gauge,
+  Play, Pause, Users, UserPlus, Navigation, MapPin, Map as MapIcon, SquareParking, Siren, LifeBuoy, Truck, Heart, ShieldCheck, Gauge,
   CloudRain, CloudSun, Wind, Spline, Camera, Volume2, Radio, TriangleAlert, Ban, OctagonX, Coins, Ship, Mountain, Thermometer, Video, Megaphone,
   Bike, Handshake, Music, Timer, Wrench, History, BarChart3, Globe2, Swords, Gamepad2, Settings as SettingsIcon,
   Route as RouteIcon, Waypoints as RoutePlus, HardDrive,
 } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { useSettings, type AppSettings } from '@/features/settings';
+import { openFollowSheet, useFollow, useFollowOffered } from '@/features/follow';
+import { isGoing } from '@/features/follow/lib/followMaths';
 import { useExperience, placeCategories } from '@/features/experience';
 import { useActiveRide, setSoloRoute, clearSoloRoute } from '@/features/ride';
 import { openBlacktopMap } from '@/features/map/hooks/useMapOverlay';
@@ -100,6 +102,8 @@ export function useActions(): ConsoleAction[] {
   const { settings, updateSetting } = useSettings();
   const { rain: rainShown } = useMapToolbar();
   const exp = useExperience();
+  const followOffered = useFollowOffered();
+  const follow = useFollow();
   const { startRide, rideState } = useActiveRide();
   const garage = useGarage();
   // Official checks: only where this rider's country has a register to ask, or one was already looked up.
@@ -244,6 +248,7 @@ export function useActions(): ConsoleAction[] {
   }
   // Held to arm, as every alarm button is: a tap only says so.
   out.push({ id: 'safety.alarm', group: 'safety', label: tr("Anti-theft alarm"), Icon: Siren, burn: true, hold: true, run: () => armAlarm(), onTap: () => toast(tr("Hold to arm the alarm")) });
+  if (followOffered) out.push({ id: 'safety.follow', group: 'safety', label: tr("Follow my ride"), caption: isGoing(follow.link) ? tr("Your link is on") : undefined, on: isGoing(follow.link), Icon: Heart, run: () => openFollowSheet() });
   out.push({ id: 'safety.drill', group: 'safety', label: tr("Rescue drill"), Icon: LifeBuoy, run: () => openRescueDrill() });
   // The breakdown sleeve's number, rung without the Binder's pattern (a stranded rider shouldn't need it).
   const cover = breakdownCover(binderDocs);

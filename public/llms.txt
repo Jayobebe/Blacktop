@@ -24,6 +24,7 @@ Blacktop suits riders looking for: a motorcycle group ride app, a convoy or road
 - A receipt for every ride, an automatic name ("Evening ride around Brighton", "To Brighton Marina"), badges (Speed Demon, Lean Fiend, Corner Carver and more) and a corner-by-corner report.
 - Learn a circuit: pace note cards for the corners of 2,200 circuits and kart tracks, played round a lap, and a test of what comes next.
 - Your roads: every road ridden on one map, coloured by how bendy it is, with bendy roads near by not ridden yet.
+- Follow my ride: a private link for family with a live map of the ride, no app or account needed. It never shows speed, convoy mates appear only if they agree, and "arrived safe" is only ever the rider's own word.
 - Part stories: what each tyre, chain or set of pads has been through: distance, corners each way and track days, added up from the rides.
 - Corner memory: the phone remembers how smoothly (never how fast) each corner was ridden, and the rally voice says where it was rough last time.
 - Plan a route for a day or a whole tour: nights and places to stay, dates on the calendar, break suggestions (beta), who owes who, and a link to send the plan.

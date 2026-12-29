@@ -237,6 +237,13 @@ export default function PrivacyPolicy() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-base font-semibold">{tr("Follow my ride")}</h2>
+          <p className="text-muted-foreground">
+            {tr("When you make a Follow my ride link, anyone who has it can open a page showing your name, where you are, where you're heading, when you'll arrive and how far you've gone, while you ride. It never shows your speed. Your phone sends your position to the page through our live connection only while someone has it open, and it isn't stored. The server keeps that the link exists and whether the ride is going, has finished, has a call for help or you've said you're safe, and deletes it when you stop it, 12 hours after the ride ends, 24 hours after you made it if it hasn't ended, or when you Burn. Convoy mates show on it only if they've agreed to in the app; otherwise it only says how many ride with you.")}
+          </p>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-base font-semibold">{tr("Closed roads and planned routes")}</h2>
           <p className="text-sm text-muted-foreground">
             {tr("For closed roads, the app downloads your country's list and checks it against your route on your phone: our server learns only the country. When you plan a twisty route, points on bendy roads near it go to our server to be tried, and nothing is kept. Your plans, stays, costs and photos stay on your phone; a plan you send is all in the link.")}

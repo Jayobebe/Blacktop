@@ -63,6 +63,8 @@ export function removeSoloStopAt(index: number) {
   emit();
 }
 
+export const getSoloRoute = (): SoloRouteState => state;
+
 export function useSoloRoute(): SoloRouteState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

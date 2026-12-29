@@ -1,7 +1,7 @@
 import { isGuest, setGuestReceipt, guestReceiptOf } from '@/features/guest/lib/guest';
 import { takePendingTrackReceipt } from '@/lib/trackReceipt';
 import { takeTripLeg, getTrip } from '../lib/trips';
-import { convoyReplayOn, startConvoyReplay, takeConvoyReplay } from '../lib/convoyReplay';
+import { convoyReplayOn, familyCanSee, startConvoyReplay, takeConvoyReplay } from '../lib/convoyReplay';
 import { mergeGVector, type GMax } from '@/lib/gForceVector';
 import { useCallback, useRef, useSyncExternalStore, useEffect } from 'react';
 import { Geolocation, Position, CallbackID } from '@capacitor/geolocation';
@@ -718,6 +718,7 @@ async function syncConvoyStats() {
     currentLng: lastPosition?.lng ?? null,
     heading: rideHeading(),
     replay: convoyReplayOn(),
+    family: familyCanSee(),
   };
 
   const user = await sessionUser();
