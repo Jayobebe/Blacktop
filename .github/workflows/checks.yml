@@ -1,0 +1,75 @@
+# Every test and check, on every push to main and every pull request.
+#
+#   Checks:      types, lint, every made-up ride in `npm run check`, translations, and the store build.
+#   Smoke tests: `npm run e2e`, the production build in a phone-sized Chromium, split over two machines.
+#                A test that fails is tried once more; one that then passes is listed as flaky.
+#                When any fail, their traces are under the run's Artifacts (npx playwright show-trace <file>).
+#
+# Needs no secrets: the tests play the Supabase server themselves.
+name: Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Each runs whatever the one before it said, so one push shows everything that's wrong.
+      - name: Types and every made-up ride
+        run: npm run check
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint -- --quiet
+      - name: Translations complete, and their generated files committed
+        if: ${{ !cancelled() }}
+        shell: bash   # with pipefail, so the check's own failure counts through tee
+        run: |
+          npm run -s i18n:check | tee i18n.txt
+          if grep -q ' missing' i18n.txt; then echo "::error::Some text isn't translated in every language"; exit 1; fi
+          git diff --exit-code --stat -- scripts/i18n/keys.json supabase/functions/send-push/strings.ts
+      - name: Store build carries no payments
+        if: ${{ !cancelled() }}
+        run: npm run store:check
+
+  e2e:
+    name: Smoke tests (${{ matrix.shard }} of 2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-test-traces-${{ matrix.shard }}
+          path: test-results
+          retention-days: 7

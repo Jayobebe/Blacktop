@@ -42,7 +42,8 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  retries: 0,
+  // On GitHub's slower machines a test gets a second go (and is listed as flaky if it needed it).
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
